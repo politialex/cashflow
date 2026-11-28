@@ -1,337 +1,139 @@
-# Cashflow Studio — Piano delle funzionalità
+# Cashflow Studio feature plan
 
-Ultimo aggiornamento: 24 novembre 2026.
+The plan recorded on November 24, 2026 guides Linear milestones, product decisions and implementation. Use it to keep features compatible with the same data model.
 
-Questo documento trasforma le idee di prodotto in un piano eseguibile. Deve essere usato come riferimento per creare milestone e issue in Linear, discutere le scelte ancora aperte e implementare le funzionalità senza introdurre modelli dati incompatibili tra loro.
+## Implementation principles
 
-## Principi di esecuzione
+1. Keep the board as the primary interface.
+2. Preserve pan, zoom, grid snapping, connections, quick editing and simulation.
+3. Use a single time model for amounts, frequencies and dates.
+4. Build shared foundations before dependent features.
+5. Cover every financial engine change with unit tests.
+6. Check canvas interactions on desktop and mobile.
+7. The November 28 decision for BIT-198 starts the React and Mantine migration with shared tokens and the catalog in `ui-lab/`. Review React Bits licensing, accessibility and performance before adopting effects. Reuse components, preserve the financial engine and validate the foundations before migrating screens.
 
-1. Conservare la board come interfaccia principale.
-2. Non compromettere pan, zoom, snap alla griglia, collegamenti, modifica rapida e simulazione esistenti.
-3. Trattare importi, frequenze e date con un unico modello temporale.
-4. Implementare prima le fondamenta condivise e poi le funzioni che ne dipendono.
-5. Accompagnare ogni modifica al motore finanziario con test unitari.
-6. Verificare ogni interazione della canvas su desktop e mobile.
-7. Decisione 28 novembre 2026 (BIT-198): migrare a React con Mantine partendo dal catalogo UI e dai token condivisi in `ui-lab/`. Usare React Bits selettivamente nel prodotto dopo verifica di licenza, accessibilità e performance; non duplicare componenti o riscrivere il motore finanziario. Validare le fondamenta prima della migrazione delle schermate.
+## Effort estimates
 
-## Definizione degli effort
+**Low** covers an isolated, low-risk change without a data migration. **Medium** spans components or extends the data model slightly. **High** changes architecture, persistence or the financial model and requires a product decision first.
 
-- **Low**: modifica isolata, senza migrazione dati e con rischio contenuto.
-- **Medium**: coinvolge più componenti o richiede una piccola estensione del modello dati.
-- **High**: cambia architettura, persistenza o modello finanziario e richiede una decisione di prodotto preliminare.
+## Milestone 1 — Polish and quick wins
 
-## Milestone 1 — Polish & Quick Wins
+These items can be scheduled independently.
 
-Queste attività possono essere pianificate indipendentemente.
+### Check Noto Sans and board sharpness — Low
 
-### Verificare Noto Sans e la nitidezza — Low
+Compare text legibility with the existing font at 75% zoom. Completed in v3.3.0 with Noto Sans for text and Noto Sans Mono for values.
 
-**Stato**: completato in v3.3.0 con Noto Sans per i testi e Noto Sans Mono per i valori.
+### Simplify transfer labels — Low
 
-**Obiettivo**: capire se Noto Sans migliora la leggibilità residua della board.
+Show one absolute amount per connection, omit the sign and use the arrowhead to communicate direction. Preserve currency and frequency where relevant. Completed in v3.3.0.
 
-**Istruzioni**:
+### Standardize corner radii — Low
 
-- confrontare Noto Sans e il font corrente allo zoom 75%, 100% e 125%;
-- verificare canvas, pannelli, input e valori monetari;
-- evitare il caricamento remoto del font se peggiora prestazioni o privacy;
-- adottare il font solo se il confronto visivo mostra un miglioramento reale.
+The v3.3.0 release applied a maximum radius of 4 px to nodes, panels, buttons, inputs, dialogs, popovers, toolbars and empty states, with an exception for circular indicators. The subsequent BIT-198 Phase 1 catalog follows the 4/8/12/16/full scale in specification 0.2.1. [Catalog and validation](ui-lab/README.md)
 
-**Criteri di accettazione**:
+### Distinguish positive and negative amounts — Low
 
-- nessun testo tagliato o sovrapposto;
-- valori monetari leggibili a tutti gli zoom supportati;
-- assenza di regressioni nei layout desktop e mobile.
+Use accessible green for positive amounts, red for negative amounts and a neutral color for zero. Keep numeric signs visible. Apply the rule to financial nodes outside the duotone styles and to relevant summaries. Completed in v3.3.0.
 
-### Mostrare il valore assoluto sulle frecce — Low
+### Show the board boundary — Low
 
-**Stato**: completato in v3.3.0.
+Distinguish the border and outer area while preserving the grid, pan and zoom. The visual change shipped in v3.3.0. Enforcing the boundary is a separate Medium item.
 
-**Obiettivo**: semplificare le etichette dei trasferimenti.
+### Smooth out interactions — Low / Medium
 
-**Istruzioni**:
+Use short transitions of 120 to 180 ms for selection, panel opening, dragging and toolbar interactions. Prefer transform and opacity, respect `prefers-reduced-motion` and use the React catalog’s motion tokens. Decorative effects alone do not justify migration. The first iteration shipped in v3.3.0.
 
-- mostrare un solo importo senza segni `+` o `−`;
-- usare la punta della freccia per comunicare la direzione;
-- mantenere formato valuta e frequenza, quando rilevante.
+## Milestone 2 — Flow model v2
 
-**Criterio di accettazione**: ogni collegamento presenta un solo valore assoluto e la direzione rimane inequivocabile.
+The time model supports recurring and one-time expenses, projections and scenarios.
 
-Per la Phase 1 di BIT-198 il catalogo segue la scala 4/8/12/16/full della specifica 0.2.1. La voce seguente documenta la release storica. [Catalogo e validazione](ui-lab/README.md)
+### Introduce a shared time model — Medium / High
 
-### Uniformare i border radius — Low
+Represent each flow with `amount`, `frequency`, `startMonth`, optional `endMonth` and optional `occurrences`. Start with monthly, annual, one-time and every-N-months frequencies. Convert events to monthly movements while retaining the user’s original amount.
 
-**Stato**: completato in v3.3.0.
+**Open decision:** Should an annual salary be spread across twelve payments or credited in specific months? Support both in the model even if the first release exposes one option.
 
-**Obiettivo**: usare un raggio massimo di 4 px in tutta l'interfaccia.
+Acceptance requires tests for every frequency, deterministic monetary rounding, compatibility with existing saves or a migration, and consistent projections over at least 24 months.
 
-**Istruzioni**: aggiornare nodi, pannelli, pulsanti, input, dialog, popover, toolbar e stati vuoti.
+### Schedule a one-time expense — Medium
 
-**Criterio di accettazione**: nessun componente applicativo supera `4px`, esclusi indicatori intenzionalmente circolari.
+Depends on the shared time model. Let the user choose the debit month with a month picker. Apply the expense exactly once in a simulation.
 
-### Colorare gli importi positivi e negativi — Low
+### Split an expense — Low / Medium
 
-**Stato**: completato in v3.3.0.
+Store `totalAmount`, `participantCount` and `personalShare`. Calculate the personal share and use it in the individual’s flow. Show the total, participant count and applied share on the card.
 
-**Obiettivo**: rendere immediato lo stato dei conti.
+## Milestone 3 — Canvas interactions v2
 
-**Istruzioni**:
+### Select and move multiple nodes — Medium
 
-- verde accessibile per importi positivi;
-- rosso accessibile per importi negativi;
-- colore neutro per zero;
-- non affidarsi esclusivamente al colore: conservare sempre il segno numerico.
+Support Shift-click and rectangle selection, show selection on every affected node, preserve relative positions during group drag and snap the group to the grid. Esc clears the selection. Undo and redo must treat a group move as one operation.
 
-**Criterio di accettazione**: la regola è applicata ai nodi finanziari non duotone e ai riepiloghi pertinenti.
+### Connect by dragging a node onto another — Medium
 
-### Rendere visibili i confini della board — Low
+Highlight valid targets during drag and create the connection on release. Prevent self-connections, duplicates and accidental links during repositioning. Choose a gesture, time threshold or modifier key to distinguish the two actions.
 
-**Stato**: completato in v3.3.0 per la parte visiva.
+### Create a node by dropping an arrow on empty space — Medium
 
-**Obiettivo**: comunicare chiaramente l'area utilizzabile.
+Keep the source, direction and drop coordinates. Open the node-type picker near the drop point and connect the new node automatically. Cancellation must leave no partial connection.
 
-**Istruzioni**: mostrare bordo e area esterna senza interferire con griglia, pan o zoom.
+### Reconnect an arrow endpoint — High
 
-**Nota**: impedire realmente agli elementi di oltrepassare il confine è una issue Medium separata.
+Dragging the first half changes the source. Dragging the second half changes the destination. Preview the connection and indicate valid targets. Preserve the amount, frequency and metadata, and support undo and redo.
 
-### Migliorare la fluidità percepita — Low / Medium
+### Keep elements inside the board — Medium
 
-**Stato**: prima iterazione completata in v3.3.0 con micro-transizioni e reduced motion.
+Enforce bounds during individual and group drags, creation, auto-layout and restoration of saved data.
 
-**Obiettivo**: rendere selezione, apertura pannelli, drag e toolbar più fluidi.
+## Milestone 4 — Information architecture
 
-**Istruzioni**:
+### Group the left panel by account — Medium
 
-- usare transizioni brevi tra 120 e 180 ms;
-- animare `transform` e `opacity` quando possibile;
-- rispettare `prefers-reduced-motion`;
-- applicare i token di movimento del catalogo React; evitare una migrazione motivata soltanto da effetti decorativi.
+Give each main account an accordion listing connected income and expenses. Provide sections for unconnected items and shared nodes. Identify repeated references to the same node.
 
-## Milestone 2 — Flow Model v2
+### Add providers to nodes — Medium
 
-Questa milestone è la fondazione per frequenze, spese una tantum, simulazioni temporali e scenari.
+Start with a provider name, category and locally generated initials or avatar in a compact card layout. A later phase can cover logo lookup, caching and fallbacks after checking the source’s licensing, availability and privacy practices.
 
-### Introdurre un modello temporale unico — Medium / High
+## Milestone 5 — Scenario planning
 
-Ogni flusso deve poter rappresentare almeno:
+### Show simulations on the canvas — High
 
-```text
-amount
-frequency
-startMonth
-endMonth opzionale
-occurrences opzionale
-```
+Use month pickers for start and end months. Provide an action to simulate another period for comparison. Preserve the current scenario’s data and distinguish current values from projections. Decide between node overlays, temporary visual copies and a canvas timeline.
 
-Le frequenze iniziali consigliate sono:
+### Support multiple scenarios — High
 
-- mensile;
-- annuale;
-- una tantum;
-- ogni N mesi.
+Support creation, duplication, renaming, confirmed deletion, switching and comparison of two scenarios. Store boards and simulations separately.
 
-Il motore deve convertire ogni evento in movimenti mensili senza perdere l'importo originale inserito dall'utente.
+### Explore linked scenarios — Discovery / High
 
-**Decisione richiesta**: uno stipendio annuale deve essere distribuito in dodici quote oppure accreditato in mesi specifici? Il modello dovrebbe supportare entrambe le modalità, anche se la prima release ne espone una sola.
+Define the relationship before implementation. Possibilities include derivation from another scenario, a transition over time, inherited changes, a comparison or an event dependency. Record the decision with examples and expected behavior.
 
-**Criteri di accettazione**:
+## Milestone 6 — Product research
 
-- test per tutte le frequenze;
-- arrotondamento monetario deterministico;
-- compatibilità o migrazione dei dati salvati esistenti;
-- simulazione coerente su almeno 24 mesi.
+### Estimate Italian take-home pay — Discovery / High
 
-### Supportare una spesa una tantum — Medium
+Define supported employment arrangements, contributions, taxes, deductions, regional and municipal surtaxes, thirteenth and fourteenth salary payments, the tax year and the update policy. Define the disclaimer and accuracy limits. Present the first version as an estimate supported by verifiable regulatory sources.
 
-**Dipendenza**: modello temporale unico.
+## Suggested sequence
 
-**Istruzioni**: permettere di scegliere il mese dell'addebito tramite month picker e applicare la spesa una sola volta nelle simulazioni.
+1. Independent quick wins.
+2. Shared time model.
+3. Frequencies, one-time expenses and expense splitting.
+4. Multiple selection and canvas interactions.
+5. Time-based simulation on the canvas.
+6. Multiple scenarios.
+7. Discovery for linked scenarios and gross-to-net pay.
 
-### Dividere una spesa tra più persone — Low / Medium
+## Product discussion for November 27, 2026
 
-Memorizzare:
+Decide how to allocate annual amounts, distinguish connection gestures, represent simulations on the canvas, structure and compare scenarios, and define a linked scenario. Agree on the scope of Italian net-pay estimates and the source and handling of provider logos.
 
-```text
-totalAmount
-participantCount
-personalShare
-```
+## Linear issue structure
 
-`personalShare` deve essere calcolata dal sistema e usata nel flusso personale. La card deve mostrare chiaramente totale, partecipanti e quota applicata.
+Create the milestones above in the Cashflow Studio project. Give each feature its own issue with an outcome-oriented title, description and rationale, effort (Low, Medium, High or Discovery), explicit dependencies, verifiable acceptance criteria and required tests. Start in Backlog and link the GitHub issue or pull request when development starts. Track financial engine changes, canvas interactions and styling separately.
 
-## Milestone 3 — Canvas Interactions v2
+## Definition of done
 
-### Selezione multipla e spostamento di gruppo — Medium
-
-**Istruzioni**:
-
-- supportare `Shift+click` e rettangolo di selezione;
-- mostrare stato selezionato su tutti i nodi coinvolti;
-- trascinare il gruppo conservando le distanze relative;
-- applicare snap alla griglia al gruppo;
-- permettere `Esc` per deselezionare.
-
-**Criteri di accettazione**: undo e redo trattano lo spostamento come una singola operazione.
-
-### Collegare trascinando un nodo sopra un altro — Medium
-
-**Istruzioni**:
-
-- mostrare una destinazione valida durante il drag;
-- creare il collegamento al rilascio;
-- impedire auto-collegamenti e duplicati;
-- non collegare accidentalmente durante un normale riposizionamento.
-
-**Decisione richiesta**: definire gesto, soglia temporale o tasto modificatore che distingua spostamento e collegamento.
-
-### Creare un nodo da una freccia rilasciata nel vuoto — Medium
-
-**Istruzioni**:
-
-- conservare origine, direzione e posizione finale;
-- aprire il selettore dei tipi di nodo vicino al punto di rilascio;
-- collegare automaticamente il nodo appena creato;
-- annullare senza lasciare collegamenti incompleti.
-
-### Riconnettere le estremità di una freccia — High
-
-**Istruzioni**:
-
-- trascinando la metà iniziale si modifica l'origine;
-- trascinando la metà finale si modifica la destinazione;
-- mostrare preview e destinazioni valide;
-- mantenere invariati importo, frequenza e metadati;
-- integrare undo e redo.
-
-### Impedire agli elementi di uscire dalla board — Medium
-
-Applicare i limiti durante drag singolo, drag multiplo, creazione, auto-layout e ripristino dei dati salvati.
-
-## Milestone 4 — Information Architecture
-
-### Raggruppare il pannello sinistro per conto — Medium
-
-**Istruzioni**:
-
-- creare un accordion per ogni conto principale;
-- mostrare sotto ogni conto entrate e uscite collegate;
-- prevedere sezioni per elementi non collegati e nodi condivisi;
-- non duplicare un nodo senza indicare che è un riferimento allo stesso elemento.
-
-### Aggiungere il provider ai nodi — Medium
-
-Prima fase:
-
-- nome provider;
-- categoria;
-- sigla o avatar generato localmente;
-- visualizzazione compatta nella card.
-
-Fase successiva separata:
-
-- ricerca del logo;
-- cache e fallback;
-- verifica di licenze, disponibilità e privacy della fonte dati.
-
-## Milestone 5 — Scenario Planning
-
-### Portare la simulazione sulla canvas — High
-
-**Istruzioni**:
-
-- usare esclusivamente month picker;
-- mostrare un mese iniziale e uno finale;
-- permettere `+ Simula periodo` per aggiungere confronti;
-- non alterare i dati dello scenario corrente;
-- rappresentare chiaramente valori correnti e simulati.
-
-**Decisione richiesta**: scegliere tra sovrapposizione sui nodi, duplicazione visuale temporanea o modalità timeline della canvas.
-
-### Supportare scenari multipli — High
-
-Funzioni minime:
-
-- crea;
-- duplica;
-- rinomina;
-- elimina con conferma;
-- cambia scenario;
-- confronta due scenari;
-- conserva separatamente board e simulazioni.
-
-### Esplorare scenari collegati — Discovery / High
-
-Non implementare prima di definire quale relazione rappresentano:
-
-- scenario derivato da un altro;
-- transizione temporale;
-- ereditarietà delle modifiche;
-- semplice confronto;
-- dipendenza tra eventi.
-
-Produrre prima una decisione scritta con esempi e comportamento atteso.
-
-## Milestone 6 — Product Research
-
-### Calcolo lordo-netto italiano — Discovery / High
-
-Prima dell'implementazione definire:
-
-- tipologie di rapporto supportate;
-- contributi e imposte considerate;
-- detrazioni;
-- addizionali regionali e comunali;
-- tredicesima e quattordicesima;
-- anno fiscale e strategia di aggiornamento;
-- disclaimer e limiti di accuratezza.
-
-La prima versione dovrebbe essere dichiaratamente orientativa e basata su fonti normative verificabili.
-
-## Ordine consigliato
-
-1. Quick wins indipendenti.
-2. Modello temporale unico.
-3. Frequenze, spese una tantum e divisione spese.
-4. Selezione multipla e interazioni canvas.
-5. Simulazione temporale sulla canvas.
-6. Scenari multipli.
-7. Discovery su scenari collegati e lordo-netto.
-
-## Discussione di prodotto — 27 novembre 2026
-
-La sessione dovrebbe chiudere almeno queste decisioni:
-
-1. Semantica di un importo annuale e mesi di erogazione.
-2. Gesto per collegare due nodi durante il trascinamento.
-3. Rappresentazione della simulazione sulla canvas.
-4. Struttura e confronto degli scenari.
-5. Significato di scenario collegato.
-6. Perimetro accettabile del calcolo lordo-netto italiano.
-7. Origine e trattamento dei loghi provider.
-
-## Struttura delle issue Linear
-
-Creare le milestone indicate sopra nel progetto Cashflow Studio. Ogni funzionalità di secondo livello deve diventare una issue separata con:
-
-- titolo orientato al risultato;
-- descrizione e motivazione;
-- effort `Low`, `Medium`, `High` o `Discovery`;
-- dipendenze esplicite;
-- criteri di accettazione verificabili;
-- test richiesti;
-- stato iniziale `Backlog`;
-- collegamento alla relativa issue o pull request GitHub quando lo sviluppo inizia.
-
-Non creare issue aggregate che combinino motore finanziario, interazione canvas e stile nella stessa attività.
-
-## Definition of Done
-
-Una funzionalità è completata quando:
-
-- i criteri di accettazione sono soddisfatti;
-- lint, build e test terminano correttamente;
-- i nuovi calcoli hanno test unitari;
-- l'interazione è verificata nel browser;
-- desktop e mobile non presentano regressioni;
-- README o documentazione sono aggiornati quando necessario;
-- issue Linear e attività GitHub sono collegate e aggiornate.
+A feature meets its acceptance criteria, passes lint, build and tests, and includes unit tests for new calculations. Verify interactions in the browser and check for desktop and mobile regressions. Update the README or other documentation as needed, and link and update the Linear and GitHub records.

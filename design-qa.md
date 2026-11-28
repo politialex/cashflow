@@ -1,52 +1,31 @@
 # Design QA
 
-## Target
+## Board design and verification
 
-Canvas finanziario desktop ispirato ai riferimenti allegati: superficie scura puntinata, gerarchia tra card principali e nodi compatti, collegamenti curvi, pannelli laterali e toolbar flottante.
+The desktop references show a dark dotted canvas, large account cards, compact flow nodes, curved connections, side panels and a floating toolbar. The recorded review covered desktop at 1440 × 900 and mobile at 390 × 844.
 
-## Verifica
+- Account, deposit, investment and savings cards show a name, available balance and return. Income and expense nodes show signed amounts.
+- Connections make the incoming and outgoing ends distinguishable. Drag a port to connect nodes. Nodes snap to the grid when moved. Double-click a node or a selectable arrow to edit it.
+- Pan, zoom, fit to view, simulation and mobile panels worked in the review. The build, lint checks, engine tests and Chromium smoke test passed.
 
-- Viewport desktop verificato a 1440 × 900.
-- Viewport mobile verificato a 390 × 844.
-- I conti, depositi, investimenti e risparmi sono card grandi con nome, disponibilità e rendimento.
-- Entrate e spese sono nodi compatti con importo firmato.
-- I collegamenti mostrano uscita e ingresso a colpo d’occhio.
-- I nodi si collegano trascinando una porta, si spostano con snap alla griglia e sono modificabili con doppio click.
-- Le frecce sono selezionabili e modificabili con doppio click.
-- Pan, zoom, adattamento alla vista, simulazione e pannelli mobile sono funzionanti.
-- Build, lint, test del motore e smoke test Chromium sono superati.
+## Design refinements
 
-## Rifinitura Product Design
+The review strengthened the hierarchy of labels and figures on financial cards and reduced the visual weight of the side panels. Hover, focus and selection used a consistent acid-green accent. The toolbar, zoom controls, dialogs and contextual editor shared the same surface treatment. Density and contrast passed review at both viewport sizes.
 
-- Gerarchia tipografica e numerica rafforzata sulle card finanziarie.
-- Pannelli laterali resi più discreti per lasciare centralità al canvas.
-- Stati hover, focus e selezione armonizzati sul verde acido.
-- Toolbar, zoom, dialog ed editor contestuale riallineati allo stesso sistema di superfici.
-- Densità e contrasto verificati nei viewport desktop e mobile.
+## Release notes
 
-## Esito
+### v3.3.0
 
-final result: passed
+- Noto Sans is used for text and Noto Sans Mono for amounts, percentages and tabular values.
+- Each arrow shows one absolute amount. Its head indicates direction.
+- Components use a 4 px corner radius, with circular indicators retaining their shape.
+- Positive and negative balances retain their signs and use accessible semantic colors.
+- The board boundary is visible against the surrounding area. Short transitions respect `prefers-reduced-motion`.
 
-## Quick wins — v3.3.0
+### v3.2.1
 
-- Noto Sans è applicato ai testi e Noto Sans Mono a importi, percentuali e valori tabellari.
-- Le frecce mostrano un singolo importo assoluto; la direzione è affidata alla punta.
-- I raggi applicativi sono uniformati a 4 px, preservando soltanto gli indicatori circolari.
-- I saldi positivi e negativi usano colori semantici accessibili e conservano il segno.
-- La board finita è distinguibile dall'area esterna e le micro-transizioni rispettano `prefers-reduced-motion`.
+Income nodes use a deep green surface, a mid-green border and light text. Expense nodes use the equivalent red palette. Both treatments maintain high text contrast. Board zoom uses browser layout zoom. Camera coordinates round to whole pixels to keep text and borders sharp.
 
-## Nitidezza e nodi duotone — v3.2.1
+### v3.2.0
 
-- Entrata usa fondo verde profondo, bordo verde medio e testo chiaro ad alto contrasto.
-- Spesa usa fondo rosso profondo, bordo rosso medio e testo chiaro ad alto contrasto.
-- Lo zoom della board usa il layout zoom del browser al posto della rasterizzazione `transform: scale()`.
-- Le coordinate visive della camera sono arrotondate ai pixel interi per mantenere nitidi testo e bordi.
-
-## Direzione Framer / Figma — v3.2.0
-
-- Palette riallineata al riferimento con canvas nero neutro, pannelli grafite e accento blu.
-- Chrome compattato a 48 px, pannelli più densi e controlli con raggi ridotti.
-- Rimossi gli effetti decorativi verdi e ridotte le ombre per ottenere un editor più tecnico.
-- Nodi e collegamenti mantengono la codifica semantica dei tipi finanziari.
-- Stato focus, selezione, modali e controlli flottanti condividono lo stesso linguaggio visivo.
+The Framer and Figma references informed the neutral black canvas, graphite panels and blue accent. The application chrome was reduced to 48 px, with denser panels and smaller corner radii. Decorative green effects were removed and shadows reduced. Nodes and connections retained their financial type colors. Focus, selection, dialogs and floating controls adopted consistent styling.

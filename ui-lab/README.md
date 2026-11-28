@@ -1,10 +1,10 @@
 # Cashflow Component Playground
 
-Catalogo privato per la revisione della Phase 1 di BIT-198. Le demo usano dati sintetici in memoria. Il bundle Vite funziona sotto un percorso relativo e include Noto Sans e Noto Sans Mono.
+This private catalog is the review surface for Phase 1 of BIT-198. Its demos use synthetic data in memory. Vite builds static assets with relative paths and bundles Noto Sans and Noto Sans Mono locally.
 
-## Avvio e verifica
+## Run and verify
 
-Da questa cartella con Node 24:
+From this directory, using Node.js 24, run the following commands.
 
 ```sh
 npm ci
@@ -16,17 +16,17 @@ npm run qa
 npm run preview -- --host 127.0.0.1
 ```
 
-Aprire l’indirizzo locale stampato da Vite. Per usare Chromium già installato, impostare `CHROMIUM_PATH` al percorso dell’eseguibile. Durante lo sviluppo usare `npm run dev`.
+Open the local address printed by Vite. To use an installed Chromium binary, set `CHROMIUM_PATH` to its executable path. Use `npm run dev` during development.
 
-## Fondamenti e proprietà
+## Design and implementation
 
-- La specifica 0.2.1-spec definisce la direzione Soft Minimal / Technical. Dal prototipo Grok provengono la base dei token e la geometria quadratica delle connessioni. I controlli, l’editor contestuale, le card e i formatter estendono il catalogo GitHub esistente.
-- `src/ui/tokens.css` definisce temi, tipografia, dimensioni, focus e motion. Il tema Mantine legge le variabili CSS. I bordi sottili separano le superfici. I raggi sono 4, 8, 12, 16 px e pillola.
-- `src/domain/FinanceCard.jsx` gestisce card e valori monetari. La privacy globale sostituisce gli importi e rimuove l’input numerico. La preferenza di sistema e il controllo del playground disattivano gli effetti anche nei portal.
-- `src/app/effects/` contiene gli adattamenti applicativi TypeScript di StatusMark, SpringCheck e WarmTooltip. Mantengono rispettivamente il glifo SVG a stati, la dinamica spring controllata da Motion e il gruppo di tooltip con timer condiviso e posizionamento in portal. La libreria generica non li esporta.
-- Upstream verificato al commit [8252a56](https://github.com/DavidHDev/react-bits/tree/8252a56864a29d98e990b88e7c45bb0ddb81a124/src/ts-default/Micro). I componenti usano React, React DOM e Motion. SpringCheck usa un tracciato locale per il segno di spunta. Gli adattamenti applicano colori semantici, riduzione del movimento, controllo da tastiera e testo di stato. Le animazioni SVG di StatusMark e SpringCheck disegnano tratti locali. Le dimensioni del tooltip cambiano istantaneamente durante il passaggio tra azioni.
-- La licenza MIT + Commons Clause consente l’inclusione in applicazioni e limita la redistribuzione dei componenti. Il testo integrale e le licenze OFL dei font sono in `public/notices/` e nella build.
+- Specification 0.2.1-spec sets the Soft Minimal / Technical direction. The Grok prototype supplied the initial tokens and quadratic connection geometry. Controls, the contextual editor, cards and formatters build on the existing GitHub catalog.
+- `src/ui/tokens.css` defines themes, typography, sizing, focus and motion. Mantine reads the CSS variables. Thin borders separate surfaces. Corner radii are 4, 8, 12 and 16 px, plus a pill radius.
+- `src/domain/FinanceCard.jsx` renders financial cards and amounts. Global privacy mode replaces amounts and removes the numeric input. The system reduced-motion preference and the playground override also apply inside portals.
+- `src/app/effects/` holds application-specific TypeScript adaptations of StatusMark, SpringCheck and WarmTooltip. StatusMark draws an SVG glyph for each state. SpringCheck uses a Motion spring. WarmTooltip groups triggers with shared timers and positions the tooltip in a portal. These components are scoped to the application.
+- The upstream components use React, React DOM and Motion. SpringCheck uses a local checkmark path. Adaptations cover semantic colors, reduced motion, keyboard operation and status text. StatusMark and SpringCheck animate local SVG strokes. Tooltip dimensions update immediately when switching actions. [Verified upstream revision](https://github.com/DavidHDev/react-bits/tree/8252a56864a29d98e990b88e7c45bb0ddb81a124/src/ts-default/Micro)
+- The MIT + Commons Clause license permits inclusion in applications and restricts redistribution of the components. The full terms and the fonts’ OFL notices are in `public/notices/` and the build output.
 
-## Revisione
+## Review the playground
 
-Provare i tre temi, selezionare i nodi, aggiornare l’importo e attivare la privacy. Con Tab, Spazio, Invio ed Esc verificare checkbox, tooltip, dialogo ed editor. La suite Chromium usa il percorso /cashflow/, verifica le larghezze 390 e 1440 px ed esegue axe nei tre temi. I test unitari misurano contrasto di testo, focus, bordi essenziali e connessioni. La decisione estetica e l’avvio della migrazione richiedono approvazione.
+Try all three themes, select a node, update its amount and turn privacy on. Use Tab, Space, Enter and Esc to check the checkbox, tooltips, dialog and editor. Chromium QA covers the /cashflow/ base path at 390 and 1440 px and runs axe in each theme. Unit tests check contrast for text, focus indicators, essential borders and connections. Visual approval is the next decision before product migration.
