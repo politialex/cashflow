@@ -1,23 +1,32 @@
-# Cashflow UI Lab — foundation 0.1 (BIT-198)
+# Cashflow Component Playground
 
-Standalone React + Mantine component catalog. No financial engine, actual persistence or deployment changes. All fixtures synthetic. Run from this directory with Node 24: `npm install`, `npm run dev`, `npm test`, `npm run build`. Commit the generated package-lock after resolving dependencies; use npm ci thereafter. Catalog is a review surface, not production.
+Catalogo privato per la revisione della Phase 1 di BIT-198. Le demo usano dati sintetici in memoria. Il bundle Vite funziona sotto un percorso relativo e include Noto Sans e Noto Sans Mono.
 
-## Direction: technical editorial
-Figma/Framer-like density, dark neutral-blue surfaces, restrained semantic color, crisp borders; light and high contrast are first-class. Preserve current Cashflow palette and Noto Sans/Mono preference (system fallback until local font assets are configured). 4 px radius, 8 px rhythm (4 px subdivisions). No permanent glow, noisy gradient, or animated board background.
+## Avvio e verifica
 
-## API and ownership
-- `src/ui/tokens.css`: semantic colors ported from existing CSS, typography, spacing, radius, motion.
-- `theme.js`: Mantine provider defaults. Use Mantine directly for basic accessible controls; compose only when recurring behavior warrants it.
-- `components.jsx`: shared buttons, surfaces, money, financial cards, anchored editor, status, empty state.
-- `index.js`: public internal export surface; no feature imports vendor internals for these shared patterns.
-- `main.jsx`: isolated playground. No duplicate product feature implementations.
-- Preserve source domain modules and existing data migrations in production. A component renders state and emits intent; it never calculates or persists financial state.
+Da questa cartella con Node 24:
 
-## Motion
-120 ms hover/press, 180 ms focus/overlay/value feedback, 240 ms for larger transitions when justified. Transform/opacity where possible; no perpetual animation, no animation during graph pan/drag or simulation recomputation. Reduced motion must include Mantine transitions and any imported effects. Never animate obscured amounts or expose them through accessible names or hidden DOM. Use stable layout and no color-only status.
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run qa
+npm run preview -- --host 127.0.0.1
+```
 
-## React Bits adoption
-Verified upstream README and LICENSE.md (MIT + Commons Clause): app usage allowed, standalone redistribution of components restricted. The generic library remains independent of React Bits. Selectively integrate app-specific copies only after license and accessibility review, record upstream commit and copyright/notice in third-party notices. Do not repackage vendor components. Candidates: StatusMark, WarmTooltip, SpringCheck, GlideSelect, RubberSegment, CountUp (demo only until privacy and precision verified), ScrubField (only with keyboard alternative and explicit commit). No copied React Bits code yet; CSS motion currently original and functional. Avoid WebGL backgrounds, continuous effects, flashy cards. Prefer Mantine for semantics and focus behavior. See https://github.com/DavidHDev/react-bits and https://github.com/DavidHDev/react-bits/blob/main/LICENSE.md.
+Aprire l’indirizzo locale stampato da Vite. Per usare Chromium già installato, impostare `CHROMIUM_PATH` al percorso dell’eseguibile. Durante lo sviluppo usare `npm run dev`.
 
-## Acceptance before product migration
-Review dark/light/contrast, 390px and 1440px widths, keyboard/focus/escape, reduced motion, text/non-text contrast, privacy DOM, overlay near edges. Add component tests and visual regression before promoting to production. Test cursor-based virtual anchors separately. Add canvas handles, edge labels, multi-selection and simulation patterns only after primitives are accepted and React Flow spike is complete. Existing PDF layout is binding for product, not for the catalog. No merge/deploy until approval. No new standalone npm package until actual cross-project reuse exists.
+## Fondamenti e proprietà
+
+- La specifica 0.2.1-spec definisce la direzione Soft Minimal / Technical. Dal prototipo Grok provengono la base dei token e la geometria quadratica delle connessioni. I controlli, l’editor contestuale, le card e i formatter estendono il catalogo GitHub esistente.
+- `src/ui/tokens.css` definisce temi, tipografia, dimensioni, focus e motion. Il tema Mantine legge le variabili CSS. I bordi sottili separano le superfici. I raggi sono 4, 8, 12, 16 px e pillola.
+- `src/domain/FinanceCard.jsx` gestisce card e valori monetari. La privacy globale sostituisce gli importi e rimuove l’input numerico. La preferenza di sistema e il controllo del playground disattivano gli effetti anche nei portal.
+- `src/app/effects/` contiene gli adattamenti applicativi TypeScript di StatusMark, SpringCheck e WarmTooltip. Mantengono rispettivamente il glifo SVG a stati, la dinamica spring controllata da Motion e il gruppo di tooltip con timer condiviso e posizionamento in portal. La libreria generica non li esporta.
+- Upstream verificato al commit [8252a56](https://github.com/DavidHDev/react-bits/tree/8252a56864a29d98e990b88e7c45bb0ddb81a124/src/ts-default/Micro). I componenti usano React, React DOM e Motion. SpringCheck usa un tracciato locale per il segno di spunta. Gli adattamenti applicano colori semantici, riduzione del movimento, controllo da tastiera e testo di stato. Le animazioni SVG di StatusMark e SpringCheck disegnano tratti locali. Le dimensioni del tooltip cambiano istantaneamente durante il passaggio tra azioni.
+- La licenza MIT + Commons Clause consente l’inclusione in applicazioni e limita la redistribuzione dei componenti. Il testo integrale e le licenze OFL dei font sono in `public/notices/` e nella build.
+
+## Revisione
+
+Provare i tre temi, selezionare i nodi, aggiornare l’importo e attivare la privacy. Con Tab, Spazio, Invio ed Esc verificare checkbox, tooltip, dialogo ed editor. La suite Chromium usa il percorso /cashflow/, verifica le larghezze 390 e 1440 px ed esegue axe nei tre temi. I test unitari misurano contrasto di testo, focus, bordi essenziali e connessioni. La decisione estetica e l’avvio della migrazione richiedono approvazione.

@@ -57,6 +57,8 @@ Queste attività possono essere pianificate indipendentemente.
 
 **Criterio di accettazione**: ogni collegamento presenta un solo valore assoluto e la direzione rimane inequivocabile.
 
+Per la Phase 1 di BIT-198 il catalogo segue la scala 4/8/12/16/full della specifica 0.2.1. La voce seguente documenta la release storica. [Catalogo e validazione](ui-lab/README.md)
+
 ### Uniformare i border radius — Low
 
 **Stato**: completato in v3.3.0.
