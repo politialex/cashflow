@@ -16,7 +16,7 @@
     "eslint": "10.0.3",
     "globals": "17.4.0"
   },
-  "description": "Board per modellare flussi di denaro e simulare saldi futuri",
+  "description": "A visual board for modeling cash flows and projecting account balances",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/politialex/cashflow.git"
