@@ -138,6 +138,7 @@ body {
   --edge-top: max(16px, env(safe-area-inset-top));
   --edge-bottom: max(16px, env(safe-area-inset-bottom));
   --header-bottom: 112px;
+  --panel-top: calc(var(--header-bottom) + 8px);
   --toolbar-height: 64px;
   --panel-width: 224px;
 }
@@ -219,7 +220,7 @@ main, .workspace, .board-surface { position: absolute; inset: 0; }
 .workspace { --actions-size: 44px; --actions-inset: var(--edge-left); }
 .nodes-panel {
   position: absolute;
-  inset: calc(var(--header-bottom) + 8px) auto calc(var(--edge-bottom) + var(--toolbar-height) + 8px) var(--edge-left);
+  inset: var(--panel-top) auto calc(var(--edge-bottom) + var(--toolbar-height) + 8px) var(--edge-left);
   z-index: 6;
   width: var(--panel-width);
   min-width: 0;
@@ -334,7 +335,7 @@ h3 { font-size: .76rem; }
 .board-tools {
   position: absolute;
   z-index: 5;
-  top: calc((100% + var(--header-bottom)) / 2);
+  top: var(--panel-top);
   left: var(--actions-inset);
   display: grid;
   gap: 4px;
@@ -343,7 +344,6 @@ h3 { font-size: .76rem; }
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   box-shadow: var(--overlay-shadow);
-  transform: translateY(-50%);
 }
 .workspace:has(.nodes-panel:not([hidden])) .board-tools { left: calc(var(--edge-left) + var(--panel-width) + 8px); }
 .board-tools button {
