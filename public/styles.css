@@ -1,3 +1,17 @@
+@font-face {
+  font-family: "Noto Sans";
+  src: url("./noto-sans-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans Mono";
+  src: url("./noto-sans-mono-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   font-family: "Noto Sans", "Segoe UI", system-ui, sans-serif;
