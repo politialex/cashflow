@@ -547,16 +547,20 @@ h3 { font-size: var(--font-sm); }
   background: var(--panel);
 }
 .zoom-controls .icon-button:focus-visible { outline-offset: 2px; }
+.zoom-pair { overflow: hidden; }
 .zoom-pair .icon-button {
   width: 100%;
   height: auto;
   min-width: 0;
   min-height: 0;
   aspect-ratio: 1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
-.zoom-pair .icon-button { border: 0; }
-.zoom-pair .icon-button + .icon-button { border-top: 1px solid var(--border); }
 .zoom-controls .icon-button:hover { background: var(--control-hover); }
+.zoom-pair .icon-button:is(:hover, :focus-visible) { background: var(--control-hover); }
 .zoom-controls .icon-button svg { display: block; width: 19px; height: 19px; margin: auto; }
 #toggle-fullscreen[aria-pressed="false"] .fullscreen-exit,
 #toggle-fullscreen[aria-pressed="true"] .fullscreen-enter { display: none; }
@@ -640,6 +644,29 @@ dialog { border-radius: var(--radius-lg); } dialog::backdrop { background: var(-
   #desktop-required::backdrop { background: var(--canvas); backdrop-filter: none; }
   #desktop-required h1 { margin-bottom: 8px; font-size: 1.1rem; }
   #desktop-required p { color: var(--muted); }
+}
+
+@media (max-width: 600px) {
+  .site-header { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .scenario-bar { max-width: none; min-width: 0; }
+  .scenario-strip {
+    --scenario-fade: calc(var(--space-4) + var(--space-2));
+    --scenario-mask-start: 0px;
+    --scenario-mask-end: 0px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--scenario-fade);
+    scrollbar-width: none;
+  }
+  .scenario-strip::-webkit-scrollbar { display: none; height: 0; }
+  .scenario-strip.is-overflow-start { --scenario-mask-start: var(--scenario-fade); }
+  .scenario-strip.is-overflow-end { --scenario-mask-end: var(--scenario-fade); }
+  .scenario-strip.is-overflow-start,
+  .scenario-strip.is-overflow-end {
+    -webkit-mask-image: linear-gradient(to right, transparent, var(--text) var(--scenario-mask-start), var(--text) calc(100% - var(--scenario-mask-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, var(--text) var(--scenario-mask-start), var(--text) calc(100% - var(--scenario-mask-end)), transparent);
+  }
+  #scenario-tabs [role="tab"] { max-width: none; scroll-margin-inline: var(--scenario-fade); }
 }
 
 @media (max-height: 480px) {
