@@ -9,16 +9,6 @@ function hexToRgb(hex) {
   return hex.slice(1).match(/../g).map((channel) => Number.parseInt(channel, 16));
 }
 
-function rgbToHex(channels) {
-  return '#' + channels.map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('');
-}
-
-function mixSrgb(left, right, leftPercent) {
-  const a = hexToRgb(left);
-  const b = hexToRgb(right);
-  return rgbToHex(a.map((channel, index) => channel * leftPercent + b[index] * (1 - leftPercent)));
-}
-
 function luminance(hex) {
   const [r, g, b] = hexToRgb(hex).map((channel) => {
     const value = channel / 255;
@@ -33,33 +23,18 @@ function contrastRatio(foreground, background) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-const accountInk = {
-  bank: 'bank',
-  deposit: 'deposit',
-  investment: 'attention',
-  savings: 'warning',
-  cash: 'warning',
-};
-
 function nodePairs(theme) {
-  const pairs = [];
-  const sourceFill = mixSrgb(theme.surface, theme.income, 0.88);
-  const expenseFill = mixSrgb(theme.surface, theme.expense, 0.88);
-  pairs.push(['Testo su entrata', theme.text, sourceFill, 4.5]);
-  pairs.push(['Testo secondario su entrata', theme['text-secondary'], sourceFill, 4.5]);
-  pairs.push(['Etichetta entrata', theme.income, sourceFill, 4.5]);
-  pairs.push(['Testo su spesa', theme.text, expenseFill, 4.5]);
-  pairs.push(['Testo secondario su spesa', theme['text-secondary'], expenseFill, 4.5]);
-  pairs.push(['Etichetta spesa', theme.expense, expenseFill, 4.5]);
-  for (const [type, token] of Object.entries(accountInk)) {
-    const fill = mixSrgb(theme['surface-elevated'], theme[token], 0.9);
-    pairs.push([`Testo su ${type}`, theme.text, fill, 4.5]);
-    pairs.push([`Testo secondario su ${type}`, theme['text-secondary'], fill, 4.5]);
-    pairs.push([`Tasso/accento su ${type}`, theme[token], fill, 4.5]);
-    pairs.push([`Bordo tipo su ${type}`, theme[token], fill, 3]);
-    pairs.push([`Saldo positivo su ${type}`, theme.positive, fill, 4.5]);
-    pairs.push([`Saldo negativo su ${type}`, theme.negative, fill, 4.5]);
-  }
+  const fill = theme['surface-elevated'];
+  const pairs = [
+    ['Testo su nodo', theme.text, fill, 4.5],
+    ['Testo secondario su nodo', theme['text-secondary'], fill, 4.5],
+    ['Importo entrata su nodo', theme.income, fill, 4.5],
+    ['Importo spesa su nodo', theme.expense, fill, 4.5],
+    ['Barra conti su nodo', theme.bank, fill, 3],
+    ['Barra investimento su nodo', theme.attention, fill, 3],
+    ['Barra entrata su nodo', theme.income, fill, 3],
+    ['Barra spesa su nodo', theme.expense, fill, 3],
+  ];
   for (const background of ['canvas', 'surface', 'surface-elevated']) {
     pairs.push([`Bordo marcato su ${background}`, theme['border-strong'], theme[background], 3]);
   }

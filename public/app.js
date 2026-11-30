@@ -786,7 +786,6 @@ function renderBoard(firstMonth) {
     card.style.left = node.x + 'px';
     card.style.top = node.y + 'px';
     const balance = createAmount('node-balance', account ? money(result.balance) : (signedFlow(node) >= 0 ? '+' : '−') + money(Math.abs(signedFlow(node))));
-    if (account && result.balance !== 0) balance.classList.add(result.balance > 0 ? 'positive' : 'negative');
     const provider = providerName(node);
     const metadata = createText('node-type', provider ? types[node.type] + ' · ' + provider : types[node.type]);
     if (provider) metadata.title = provider;
@@ -860,7 +859,8 @@ function renderEditorSummary(node) {
     const amount = document.createElement('dd');
     term.textContent = label;
     writeAmount(amount, money(value));
-    if (label === 'Disponibilità' && value !== 0) amount.className = value > 0 ? 'positive' : 'negative';
+    if (label === 'Entrate' && value > 0) amount.className = 'positive';
+    if (label === 'Uscite' && value > 0) amount.className = 'negative';
     details.append(term, amount);
   }
   const summary = get('quick-node-summary');
@@ -972,10 +972,19 @@ function drawProjection(periods, selection) {
     name.scope = 'row';
     name.textContent = nodeName(result.id);
     row.append(name);
-    for (const value of [result.opening, result.inflow, result.outflow, result.interest, result.balance]) {
+    const columns = [
+      ['opening', result.opening],
+      ['inflow', result.inflow],
+      ['outflow', result.outflow],
+      ['interest', result.interest],
+      ['balance', result.balance],
+    ];
+    for (const [key, value] of columns) {
       const cell = row.insertCell();
       writeAmount(cell, money(value));
-      if (value < 0) cell.className = 'negative';
+      if (key === 'inflow' && value > 0) cell.className = 'positive';
+      if ((key === 'outflow' && value > 0) || (key === 'interest' && value < 0)) cell.className = 'negative';
+      if (key === 'interest' && value > 0) cell.className = 'positive';
     }
     return row;
   }));
@@ -1972,13 +1981,18 @@ function makeDemoBoard() {
   Object.assign(deposit, { name: 'Conto deposito', openingCents: 500_000, annualRate: 2 });
   const investment = makeNode('investment', 950, 820);
   Object.assign(investment, { name: 'Investimenti', openingCents: 800_000, annualRate: 4 });
+  const savings = makeNode('savings', 160, 800);
+  Object.assign(savings, { name: 'Fondo risparmio', openingCents: 300_000 });
+  const cash = makeNode('cash', 160, 200);
+  Object.assign(cash, { name: 'Contanti', openingCents: 40_000 });
   const transfers = [
     { ...makeTransfer(salary, bank), mode: 'percent', amountCents: 0, percent: 100 },
     { ...makeTransfer(bank, bills), amountCents: 135_000 },
     { ...makeTransfer(bank, deposit), amountCents: 60_000 },
     { ...makeTransfer(bank, investment), amountCents: 30_000 },
+    { ...makeTransfer(bank, savings), amountCents: 20_000 },
   ];
-  return { nodes: [salary, bank, bills, deposit, investment], transfers };
+  return { nodes: [salary, bank, bills, deposit, investment, savings, cash], transfers };
 }
 
 const canvasSim = get('canvas-simulation');
