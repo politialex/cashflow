@@ -564,8 +564,9 @@ function bestSides(from, to) {
   const toSize = nodeSize(to);
   const dx = (to.x + toSize.width / 2) - (from.x + fromSize.width / 2);
   const dy = (to.y + toSize.height / 2) - (from.y + fromSize.height / 2);
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ['right', 'left'] : ['left', 'right'];
-  return dy >= 0 ? ['bottom', 'top'] : ['top', 'bottom'];
+  const fromSide = dy > 0 && (dx <= 0 || dy >= dx) ? 'bottom' : 'right';
+  const toSide = fromSide === 'bottom' ? (dy >= 0 ? 'top' : 'bottom') : (dx >= 0 ? 'left' : 'right');
+  return [fromSide, toSide];
 }
 
 function edgeCurve(start, end, startSide) {
@@ -1705,12 +1706,14 @@ function positionScenarioActions() {
 
 function positionScenarioControls() {
   const tab = scenarioTabs.querySelector('[aria-selected="true"]');
-  const left = tab.offsetLeft;
-  const width = tab.offsetWidth;
-  const gap = 3;
-  scenarioOptions.style.left = (left + width - scenarioOptions.offsetWidth - gap) + 'px';
-  scenarioRenameForm.style.left = left + 'px';
-  scenarioRenameForm.style.width = width + 'px';
+  const parent = scenarioOptions.offsetParent ?? scenarioOptions.parentElement;
+  const tabBox = tab.getBoundingClientRect();
+  const parentBox = parent.getBoundingClientRect();
+  const inset = 4;
+  scenarioOptions.style.left = Math.floor(tabBox.right - parentBox.left - scenarioOptions.offsetWidth - inset) + 'px';
+  scenarioOptions.style.top = Math.round(tabBox.top - parentBox.top + (tabBox.height - scenarioOptions.offsetHeight) / 2) + 'px';
+  scenarioRenameForm.style.left = (tabBox.left - parentBox.left) + 'px';
+  scenarioRenameForm.style.width = tabBox.width + 'px';
   positionScenarioActions();
 }
 
