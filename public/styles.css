@@ -17,37 +17,37 @@
   font-family: "Noto Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--text);
   background: var(--canvas);
-  --canvas: var(--design-canvas, #000000);
-  --chrome: var(--design-surface, #0a0a0a);
-  --panel: var(--design-surface, #0a0a0a);
-  --raised: var(--design-surface-elevated, #1a1a1a);
-  --card: var(--design-surface-elevated, #1a1a1a);
+  --canvas: var(--design-canvas, #0b0d12);
+  --chrome: var(--design-surface, #12141a);
+  --panel: var(--design-surface, #12141a);
+  --raised: var(--design-surface-elevated, #1c1f28);
+  --card: var(--design-surface-elevated, #1c1f28);
   --control: var(--raised);
-  --control-hover: var(--design-surface-selected, #253858);
-  --border: var(--design-border, #2a2a2a);
-  --border-strong: var(--design-border-strong, #2a2a2a);
-  --text: var(--design-text, #ffffff);
-  --muted: var(--design-text-secondary, #cccccc);
+  --control-hover: var(--design-surface-selected, #243552);
+  --border: var(--design-border, #6d7382);
+  --border-strong: var(--design-border-strong, #8b93a3);
+  --text: var(--design-text, #f5f7fa);
+  --muted: var(--design-text-secondary, #c5cbd6);
   --accent: var(--design-interactive, #fca311);
   --accent-hover: var(--design-interactive-hover, #ffc264);
   --accent-ink: var(--design-accent-ink, #000000);
-  --positive: var(--design-positive, #72e0ac);
-  --danger: var(--design-negative, #ffa0a0);
+  --positive: var(--design-positive, #3ee0a0);
+  --danger: var(--design-negative, #ff7d86);
   --outside-board: color-mix(in srgb, var(--canvas), var(--text) 8%);
   --overlay-shadow: 0 8px 28px rgb(0 0 0 / 36%), 0 0 20px color-mix(in srgb, var(--outside-board) 55%, transparent);
-  --board-dot: var(--design-canvas-dot, #18243a);
-  --edge: var(--design-connection, #93a8c9);
+  --board-dot: var(--design-canvas-dot, #2a3142);
+  --edge: var(--design-connection, #d5dae3);
   --inset: var(--canvas);
   --source-card: color-mix(in srgb, var(--panel) 88%, var(--source-ink));
-  --source-ink: var(--design-income, #72e0ac);
+  --source-ink: var(--design-income, #3ee0a0);
   --expense-card: color-mix(in srgb, var(--panel) 88%, var(--expense-ink));
-  --bank: var(--design-bank, #a3bff2);
-  --deposit: var(--design-deposit, #d0b5fb);
-  --investment: var(--design-attention, #ffb184);
-  --savings: var(--design-warning, #ffd383);
-  --cash: var(--design-warning, #ffd383);
+  --bank: var(--design-bank, #5b9dff);
+  --deposit: var(--design-deposit, #c084fc);
+  --investment: var(--design-attention, #ff8f4a);
+  --savings: var(--design-warning, #ffc44d);
+  --cash: var(--design-warning, #ffc44d);
   --focus: var(--design-focus, #fca311);
-  --expense-ink: var(--design-expense, #ffa0a0);
+  --expense-ink: var(--design-expense, #ff7d86);
   --control-border: #858585;
   --space-2: var(--design-space-2, 4px);
   --space-4: var(--design-space-4, 8px);
@@ -61,36 +61,36 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --canvas: var(--design-canvas, #e5e5e5);
+  --canvas: var(--design-canvas, #e8eaee);
   --chrome: var(--design-surface, #ffffff);
   --panel: var(--design-surface, #ffffff);
-  --raised: var(--design-surface-elevated, #f5f5f5);
-  --card: var(--design-surface-elevated, #f5f5f5);
-  --control-hover: var(--design-surface-selected, #e3e9f4);
-  --border: var(--design-border, #c1c9d5);
-  --border-strong: var(--design-border-strong, #5b6780);
+  --raised: var(--design-surface-elevated, #f3f5f8);
+  --card: var(--design-surface-elevated, #f3f5f8);
+  --control-hover: var(--design-surface-selected, #e3ebf8);
+  --border: var(--design-border, #7d848f);
+  --border-strong: var(--design-border-strong, #5a6578);
   --text: var(--design-text, #14213d);
-  --muted: var(--design-text-secondary, #47546b);
+  --muted: var(--design-text-secondary, #3e4a5c);
   --accent: var(--design-interactive, #14213d);
   --accent-hover: var(--design-interactive-hover, #273956);
   --accent-ink: var(--design-accent-ink, #ffffff);
   --positive: var(--design-positive, #006340);
-  --danger: var(--design-negative, #9b2834);
+  --danger: var(--design-negative, #c0152d);
   --outside-board: color-mix(in srgb, var(--canvas), var(--text) 9%);
   --overlay-shadow: 0 8px 24px rgb(32 53 82 / 18%), 0 0 20px color-mix(in srgb, var(--outside-board) 55%, transparent);
-  --board-dot: var(--design-canvas-dot, #c5cbd5);
-  --edge: var(--design-connection, #5b6780);
+  --board-dot: var(--design-canvas-dot, #b8bec8);
+  --edge: var(--design-connection, #5a6578);
   --inset: var(--canvas);
   --source-card: color-mix(in srgb, var(--panel) 88%, var(--source-ink));
   --source-ink: var(--design-income, #006340);
   --expense-card: color-mix(in srgb, var(--panel) 88%, var(--expense-ink));
-  --bank: var(--design-bank, #254f96);
-  --deposit: var(--design-deposit, #62348f);
-  --investment: var(--design-attention, #843b14);
-  --savings: var(--design-warning, #735000);
-  --cash: var(--design-warning, #735000);
+  --bank: var(--design-bank, #1558c0);
+  --deposit: var(--design-deposit, #6d28d9);
+  --investment: var(--design-attention, #b33c00);
+  --savings: var(--design-warning, #8a4b00);
+  --cash: var(--design-warning, #8a4b00);
   --focus: var(--design-focus, #805000);
-  --expense-ink: var(--design-expense, #9b2834);
+  --expense-ink: var(--design-expense, #c0152d);
   --control-border: var(--border-strong);
 }
 
@@ -108,23 +108,23 @@
   --accent: var(--design-interactive, #fca311);
   --accent-hover: var(--design-interactive-hover, #ffd383);
   --accent-ink: var(--design-accent-ink, #000000);
-  --positive: var(--design-positive, #86ffc6);
-  --danger: var(--design-negative, #ffb3b3);
+  --positive: var(--design-positive, #3dffb0);
+  --danger: var(--design-negative, #ff8a8a);
   --outside-board: color-mix(in srgb, var(--canvas), var(--text) 8%);
   --overlay-shadow: 0 8px 24px #000;
   --board-dot: var(--design-canvas-dot, #3b4b65);
   --edge: var(--design-connection, #ffffff);
   --inset: var(--canvas);
   --source-card: color-mix(in srgb, var(--panel) 88%, var(--source-ink));
-  --source-ink: var(--design-income, #86ffc6);
+  --source-ink: var(--design-income, #3dffb0);
   --expense-card: color-mix(in srgb, var(--panel) 88%, var(--expense-ink));
-  --bank: var(--design-bank, #bbd2ff);
-  --deposit: var(--design-deposit, #e3ceff);
-  --investment: var(--design-attention, #ffc5a5);
-  --savings: var(--design-warning, #ffd383);
-  --cash: var(--design-warning, #ffd383);
+  --bank: var(--design-bank, #7eb0ff);
+  --deposit: var(--design-deposit, #d4a5ff);
+  --investment: var(--design-attention, #ff9a4d);
+  --savings: var(--design-warning, #ffd24a);
+  --cash: var(--design-warning, #ffd24a);
   --focus: var(--design-focus, #ffffff);
-  --expense-ink: var(--design-expense, #ffb3b3);
+  --expense-ink: var(--design-expense, #ff8a8a);
   --control-border: var(--border-strong);
 }
 
@@ -272,7 +272,7 @@ h3 { font-size: .76rem; }
 .board-viewport.is-panning { cursor: grabbing; }
 .board-viewport.connect-mode { cursor: crosshair; }
 .selection-box { position: absolute; z-index: 2; pointer-events: none; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.board-canvas { position: absolute; top: 0; left: 0; width: 6400px; height: 4400px; overflow: hidden; background-color: var(--canvas); background-image: radial-gradient(circle, var(--board-dot) 1px, transparent 1.1px); background-size: 20px 20px; outline: 1px solid var(--border); box-shadow: 0 0 0 1px #000, 0 18px 70px #000b; transform-origin: 0 0; }
+.board-canvas { position: absolute; top: 0; left: 0; width: 6400px; height: 4400px; overflow: hidden; background-color: var(--canvas); background-image: radial-gradient(circle, var(--board-dot) 1px, transparent 1.1px); background-size: 20px 20px; outline: 1px solid var(--border-strong); transform-origin: 0 0; }
 #board-edges, #board-nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
 #board-edges { overflow: visible; }
 #board-nodes { pointer-events: none; }
@@ -294,27 +294,68 @@ h3 { font-size: .76rem; }
   display: grid;
   align-content: center;
   color: var(--text);
-  background: var(--card);
+  background: color-mix(in srgb, var(--card) 90%, var(--node-color));
   border: 1px solid var(--border-strong);
-  border-left: 2px solid var(--node-color);
-  border-radius: 4px;
-  box-shadow: 0 8px 24px #0007;
+  border-left: 4px solid var(--node-color);
+  border-radius: var(--radius-sm);
   line-height: 1.15;
   pointer-events: auto;
   user-select: none;
   cursor: grab;
-  transition: background-color .14s ease, border-color .14s ease, box-shadow .14s ease;
+  transition: background-color .14s ease, border-color .14s ease, outline-color .14s ease, border-radius .14s ease;
 }
 .board-node:active { cursor: grabbing; }
-.account-node { width: 240px; height: 124px; grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px; }
-.compact-node { width: 176px; height: 74px; padding: 10px 14px; border-radius: 4px; }
-.board-node[data-type="source"] { background: var(--source-card); border-color: var(--type-color); }
+.account-node { width: 240px; height: 124px; grid-template-columns: minmax(0, 1fr) auto; padding: 14px 28px 14px 16px; }
+.compact-node { width: 176px; height: 74px; padding: 10px 26px 10px 14px; }
+.board-node::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  background: var(--node-color);
+  pointer-events: none;
+}
+.board-node[data-type="bank"] { border-radius: var(--radius-sm); }
+.board-node[data-type="bank"]::before { border-radius: var(--radius-xs); }
+.board-node[data-type="deposit"] { border-radius: var(--radius-md); }
+.board-node[data-type="deposit"]::before { border-radius: 2px; }
+.board-node[data-type="investment"] { border-radius: 12px; border-left-style: dashed; }
+.board-node[data-type="investment"]::before {
+  background: transparent;
+  border: 2px solid var(--node-color);
+  transform: rotate(45deg);
+}
+.board-node[data-type="savings"] { border-radius: 16px; }
+.board-node[data-type="savings"]::before { border-radius: 50%; }
+.board-node[data-type="cash"] { border-radius: 16px; border-style: dotted; border-left: 4px solid var(--node-color); }
+.board-node[data-type="cash"]::before { width: 12px; height: 6px; border-radius: 6px; }
+.board-node[data-type="source"] { background: var(--source-card); border-color: var(--type-color); border-radius: 16px; }
 .board-node[data-type="source"] .node-type,
 .board-node[data-type="source"] .node-caption { color: var(--source-ink); }
-.board-node[data-type="expense"] { background: var(--expense-card); border-color: var(--type-color); }
+.board-node[data-type="source"]::before {
+  width: 0;
+  height: 0;
+  background: none;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 8px solid var(--node-color);
+}
+.board-node[data-type="expense"] { background: var(--expense-card); border-color: var(--type-color); border-radius: var(--radius-xs); }
 .board-node[data-type="expense"] .node-type,
 .board-node[data-type="expense"] .node-caption { color: var(--danger); }
-.board-node[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 12px 30px #000b; }
+.board-node[data-type="expense"]::before {
+  width: 0;
+  height: 0;
+  background: none;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 8px solid var(--node-color);
+}
+.board-node[data-type="other"] { border-radius: var(--radius-sm); border-left-style: dashed; }
+.board-node[data-type="other"]::before { background: transparent; border: 2px solid var(--node-color); }
+.board-node[aria-selected="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 .board-node.is-connect-target { outline: 2px dashed var(--accent); outline-offset: 4px; }
 .node-type { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 4px; color: var(--muted); font-size: .63rem; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; }
 .node-title { min-width: 0; overflow: hidden; font-size: .9rem; font-weight: 760; letter-spacing: -.012em; text-overflow: ellipsis; white-space: nowrap; }
