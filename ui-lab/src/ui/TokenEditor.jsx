@@ -74,6 +74,21 @@ function asPickerColor(value) {
 export default function TokenEditor({ mode }) {
   const [values, setValues] = useState(readSaved);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [published, setPublished] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const url = new URL("../public/design-tokens.js", document.baseURI);
+    import(/* @vite-ignore */ url.href)
+      .then(async ({ applyDesignTokens, loadDesignTokens }) => {
+        const data = await loadDesignTokens();
+        if (active) {
+          applyDesignTokens(data, "lab");
+          setPublished(data);
+        }
+      })
+      .catch(() => { /* Standalone catalog uses its bundled defaults. */ });
+    return () => { active = false; };
+  }, []);
   const current = values[mode] ?? {};
   const numeric = values.sizes ?? {};
   useEffect(() => {
@@ -84,12 +99,12 @@ export default function TokenEditor({ mode }) {
     }
   }, [values]);
   const colorValue = (key, theme = mode) => {
-    const value = defaults[theme][key];
+    const value = published?.themes[theme][key] ?? defaults[theme][key];
     const overrides = values[theme] ?? {};
     const reference = value.match(/^var\(--cf-([\w-]+)\)$/)?.[1];
     return asPickerColor(overrides[key] ?? (reference ? overrides[reference] ?? defaults[theme][reference] : value));
   };
-  const sizeValue = (key) => numeric[key] ?? parseInt(defaultSizes[key], 10);
+  const sizeValue = (key) => numeric[key] ?? published?.sizes[key] ?? parseInt(defaultSizes[key], 10);
   const update = (group, key, value) => setValues((previous) => ({
     ...previous,
     [group]: { ...previous[group], [key]: value },
