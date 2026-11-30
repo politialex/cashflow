@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
-  <link rel="stylesheet" href="./public/styles.css?v=design-source">
-  <script src="./public/app.js?v=design-source" type="module"></script>
+  <link rel="stylesheet" href="./public/styles.css?v=figma-desktop">
+  <script src="./public/app.js?v=figma-desktop" type="module"></script>
 </head>
 <body>
+  <dialog id="desktop-required" aria-labelledby="desktop-required-title" aria-describedby="desktop-required-help">
+    <h1 id="desktop-required-title">Apri Cashflow su uno schermo più grande</h1>
+    <p id="desktop-required-help">La board richiede una finestra larga almeno 1024 pixel.</p>
+  </dialog>
   <a class="skip-link" href="#board-viewport">Vai alla board</a>
   <header class="site-header">
     <a class="brand" href="#board-viewport" aria-label="Cashflow Studio">
@@ -21,7 +25,7 @@
         <div id="scenario-tabs" role="tablist" aria-label="Scenari"></div>
         <button id="scenario-options" class="icon-button" type="button" popovertarget="scenario-actions" aria-label="Azioni scenario" hidden>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <path d="m4 12.5 9-9 3.5 3.5-9 9L3 17zM11.5 5l3.5 3.5"></path>
+            <circle cx="4" cy="10" r="1" fill="currentColor"/><circle cx="10" cy="10" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/>
           </svg>
         </button>
         <form id="scenario-inline-form" hidden>
@@ -33,7 +37,6 @@
       <button id="scenario-create" class="icon-button" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor">+</button>
     </div>
     <div class="header-actions">
-      <button id="toggle-nodes" type="button" aria-controls="nodes-panel" aria-expanded="false">Nodi</button>
       <button id="toggle-theme" class="icon-button" type="button" popovertarget="theme-picker" aria-label="Tema: Scuro" title="Tema: Scuro">
         <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
           <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
@@ -55,10 +58,7 @@
   <main>
     <section id="scenario-panel" class="workspace" role="tabpanel" aria-label="Mappa dei flussi finanziari">
       <aside id="nodes-panel" class="nodes-panel" aria-labelledby="nodes-heading" hidden>
-        <div class="panel-heading">
-          <h1 id="nodes-heading">Elementi</h1>
-          <button id="close-nodes" class="icon-button" type="button" aria-label="Chiudi pannello Elementi"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M8 4v12"/></svg></button>
-        </div>
+        <h1 id="nodes-heading" class="visually-hidden">Elementi</h1>
         <p id="node-list-empty" class="empty-copy">Aggiungi conti, entrate e spese. Compariranno qui.</p>
         <div id="node-list" class="node-list"></div>
       </aside>
@@ -90,6 +90,8 @@
           <output id="zoom-level" aria-label="Livello di zoom">100%</output>
         </div>
         <div class="board-tools" role="group" aria-label="Azioni della board">
+          <button id="toggle-nodes" class="icon-button" type="button" aria-label="Apri pannello Elementi" aria-controls="nodes-panel" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+          <button id="close-nodes" class="icon-button" type="button" aria-label="Chiudi pannello Elementi" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
           <div class="board-action-pair">
           <button id="add-node" class="primary-button icon-button" type="button" aria-label="Aggiungi" aria-haspopup="dialog" aria-controls="new-node-dialog">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
@@ -205,12 +207,12 @@
       <h2 id="new-node-title" class="visually-hidden">Cosa vuoi aggiungere?</h2><button id="close-new-node" class="icon-button visually-hidden" type="button" aria-label="Chiudi selettore">×</button>
       <div class="node-chooser-content">
         <div class="node-type-grid">
+          <button type="submit" name="type" value="source"><span class="type-icon" aria-hidden="true">+</span><span><strong>Entrata</strong><small>Stipendio o altra fonte</small></span></button>
+          <button type="submit" name="type" value="expense"><span class="type-icon" aria-hidden="true">−</span><span><strong>Uscita</strong><small>Uscita mensile</small></span></button>
           <button type="submit" name="type" value="bank"><span class="type-icon" aria-hidden="true">▤</span><span><strong>Conto</strong><small>Saldo e movimenti</small></span></button>
           <button type="submit" name="type" value="deposit"><span class="type-icon" aria-hidden="true">▣</span><span><strong>Deposito</strong><small>Saldo e rendimento</small></span></button>
           <button type="submit" name="type" value="investment"><span class="type-icon" aria-hidden="true">↗</span><span><strong>Investimento</strong><small>Capitale e rendimento</small></span></button>
           <button type="submit" name="type" value="savings"><span class="type-icon" aria-hidden="true">◇</span><span><strong>Risparmio</strong><small>Disponibilità accantonata</small></span></button>
-          <button type="submit" name="type" value="source"><span class="type-icon" aria-hidden="true">+</span><span><strong>Entrata</strong><small>Stipendio o altra fonte</small></span></button>
-          <button type="submit" name="type" value="expense"><span class="type-icon" aria-hidden="true">−</span><span><strong>Spesa</strong><small>Uscita mensile</small></span></button>
         </div>
       </div>
     </form>
