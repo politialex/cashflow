@@ -1,6 +1,13 @@
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
 import { currentMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
+import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
+
+try {
+  applyDesignTokens(await loadDesignTokens(), 'board');
+} catch (error) {
+  console.warn('Palette predefinita in uso.', error);
+}
 
 const cameraKey = 'cashflow-studio.camera.v1';
 const privacyKey = 'cashflow-studio.privacy.v1';
