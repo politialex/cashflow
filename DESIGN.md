@@ -52,7 +52,6 @@ rounded:
   sm: "4px"
   md: "8px"
   lg: "12px"
-  xl: "16px"
   full: "9999px"
 spacing:
   space-2: "4px"
@@ -115,7 +114,7 @@ Full-window canvas with a dotted background (`canvas-dot`) covering the whole vi
 
 ## Elevation & Depth
 
-**Zero shadows on everything in the plane:** nodes, header, panels, toolbar, zoom, Simula. They are separated by surface + 1px border. One token, `--cf-shadow-overlay` (small), only for overlay layers (popover, menu, dialog). High contrast: no shadows, 2px borders. Selection is an outline, not a shadow.
+**Zero shadows on everything in the plane:** nodes, header, panels, toolbar, zoom, Simula. They are separated by surface + 1px border. One token, `--cf-shadow-overlay` (small), only for overlay layers (popovers, menus). No backdrops. High contrast: no shadows, 2px borders. Selection is an outline, not a shadow.
 
 ## Shapes
 
@@ -123,9 +122,9 @@ Scale (change the token, never the component):
 - `sm` 4: controls, chips, text buttons, tabs.
 - `md` 8: inputs, cards, nodes (every type; type is never told by radius).
 - `lg` 12: popovers, menus.
-- `xl` 16: dialogs (being removed: Alessandro decided to replace every modal with an anchored popover, see `modali.md` in the audit).
+- No modals. Scenario, backup and currency are anchored popovers (`lg` 12, `--cf-shadow-overlay`). The simulation is a bottom-docked panel (`md` 8 on the top corners, no shadow, 1px top border). Below 1024 CSS pixels a full-screen section, not a dialog, asks for a wider window.
 - `full`: icon-only buttons (circle, min 32px, 44px for touch), toolbar groups, zoom and the Simula control (pill, Figma frame).
-- `radius-sm/md/lg` live in `design-tokens.json`; `xl`, `full`, the type scale and `--cf-shadow-overlay` are CSS custom properties until the token schema v2 also updates UI Lab.
+- `radius-sm/md/lg` live in `design-tokens.json`; `full`, the type scale and `--cf-shadow-overlay` are CSS custom properties until the token schema v2 also updates UI Lab.
 
 ## Components
 

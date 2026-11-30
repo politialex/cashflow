@@ -18,6 +18,7 @@ const resources = new Map([
   ['/public/flow-calendar.js', ['public/flow-calendar.js', 'text/javascript']],
   ['/public/board-storage.js', ['public/board-storage.js', 'text/javascript']],
   ['/public/anchored-popover.js', ['public/anchored-popover.js', 'text/javascript']],
+  ['/public/sim-panel.js', ['public/sim-panel.js', 'text/javascript']],
 ]);
 
 const server = createServer(async (request, response) => {

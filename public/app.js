@@ -2,6 +2,7 @@ import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from 
 import { currentMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
+import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
 import { createPopoverController, describeRestore, isCurrencyDirty, validateScenarioName } from './anchored-popover.js';
 
 const popovers = createPopoverController();
@@ -12,19 +13,23 @@ try {
   console.warn('Palette predefinita in uso.', error);
 }
 
-const desktopRequired = document.getElementById('desktop-required');
 const desktopViewport = matchMedia('(min-width: 1024px)');
 
 function updateViewportAvailability() {
-  if (desktopViewport.matches) desktopRequired.close();
-  else if (!desktopRequired.open) desktopRequired.showModal();
+  const desktop = desktopViewport.matches;
+  for (const child of document.body.children) {
+    if (child.id === 'desktop-required') continue;
+    child.inert = !desktop;
+  }
 }
 
-desktopRequired.addEventListener('cancel', (event) => event.preventDefault());
 desktopViewport.addEventListener('change', updateViewportAvailability);
 updateViewportAvailability();
 if (!desktopViewport.matches) await new Promise((resolve) => {
-  desktopViewport.addEventListener('change', resolve, { once: true });
+  desktopViewport.addEventListener('change', () => {
+    updateViewportAvailability();
+    resolve();
+  }, { once: true });
 });
 
 const cameraKey = 'cashflow-studio.camera.v1';
@@ -416,7 +421,7 @@ function centerBoard(centerX = viewport.clientWidth / 2, centerY = viewport.clie
 function visibleFitAreas() {
   const frame = viewport.getBoundingClientRect();
   const overlays = [nodesPanel, mapControls,
-    boardTools, header, get('open-simulation'), get('canvas-simulation')];
+    boardTools, header, get('open-simulation'), get('canvas-simulation'), get('simulation')];
   let areas = [{ left: 0, top: 0, right: frame.width, bottom: frame.height }];
   for (const overlay of overlays) {
     if (!overlay) continue;
@@ -1081,6 +1086,7 @@ function render() {
     ? previous : String(Math.min(Number(previous) || horizon, horizon));
   projectionMonth.disabled = board.nodes.length === 0;
   drawProjection(periods, projectionMonth.value);
+  updatePanelSummary(periods);
   applyCamera();
 }
 
@@ -2276,30 +2282,102 @@ get('add-simulation-period').addEventListener('click', () => {
   canvasTargets.push('');
   renderCanvasTargets(canvasTargets.length - 1);
 });
+// Simulation: bottom-docked, non-blocking panel (replaces the old modal).
+let panel = initialPanel(window.innerHeight);
+const panelHandle = get('sim-panel-handle');
+const panelToggle = get('sim-panel-toggle');
+const panelTriggers = [get('simulation-details'), get('open-table')];
+function applyPanel() {
+  simulation.hidden = !panel.open;
+  simulation.classList.toggle('is-collapsed', panel.collapsed);
+  panel.height = clampPanelHeight(panel.height, window.innerHeight);
+  document.documentElement.style.setProperty('--sim-panel-height', panel.height + 'px');
+  panelHandle.setAttribute('aria-valuenow', String(Math.round(panel.height / window.innerHeight * 100)));
+  panelHandle.setAttribute('aria-valuetext', Math.round(panel.height / window.innerHeight * 100) + '% dell’altezza');
+  panelToggle.setAttribute('aria-expanded', String(!panel.collapsed));
+  panelToggle.setAttribute('aria-label', panel.collapsed ? 'Espandi simulazione' : 'Comprimi simulazione');
+  for (const trigger of panelTriggers) trigger.setAttribute('aria-expanded', String(panel.open));
+  document.documentElement.style.setProperty('--sim-top', Math.round(header.getBoundingClientRect().bottom + 8) + 'px');
+  const offset = !panel.open ? 0 : simulation.getBoundingClientRect().height;
+  document.documentElement.style.setProperty('--sim-offset', offset + 'px');
+}
+function dispatchPanel(action) {
+  panel = panelReducer(panel, action);
+  applyPanel();
+}
+function updatePanelSummary(periods) {
+  const { months, finalBalance } = panelSummary(periods, board.nodes, (node) => accountTypes.has(node.type));
+  const summary = get('sim-panel-summary');
+  summary.replaceChildren(months + ' mesi · Disponibilità finale ');
+  const amount = document.createElement('strong');
+  amount.dataset.privateAmount = '';
+  amount.textContent = money(finalBalance);
+  summary.append(amount);
+}
+function openPanel(month) {
+  if (month !== undefined) {
+    get('projection-month').value = String(month);
+    drawProjection(simulateBoard(board, horizon, projectionStart), String(month));
+  }
+  dispatchPanel('open');
+  get('projection-start').focus({ preventScroll: true });
+}
 get('simulation-details').addEventListener('click', () => {
   if (canvasProjection) {
     const months = monthIndex(canvasProjection.date) - monthIndex(canvasSimStart) + 1;
+    horizon = Math.max(horizon, months);
     projectionStart = canvasSimStart;
-    horizon = months;
     get('projection-start').value = projectionStart;
     get('projection-length').value = horizon;
     render();
-    get('projection-month').value = String(months);
-    drawProjection(simulateBoard(board, horizon, projectionStart), String(months));
+    openPanel(months);
+  } else {
+    openPanel();
   }
-  simulation.showModal();
 });
 get('open-table').addEventListener('click', () => {
   get('projection-event-details').open = true;
-  if (canvasProjection) {
-    get('simulation-details').click();
-  } else {
-    get('projection-month').value = '1';
-    drawProjection(simulateBoard(board, horizon, projectionStart), '1');
-    simulation.showModal();
-  }
+  if (canvasProjection) get('simulation-details').click();
+  else openPanel(1);
 });
-get('close-simulation').addEventListener('click', () => simulation.close());
+get('close-simulation').addEventListener('click', () => {
+  const returnTo = panelTriggers.find((trigger) => trigger.offsetParent) ?? get('open-table');
+  dispatchPanel('close');
+  returnTo.focus({ preventScroll: true });
+});
+panelToggle.addEventListener('click', () => dispatchPanel('toggle'));
+simulation.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || panel.collapsed) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dispatchPanel('escape');
+  panelToggle.focus({ preventScroll: true });
+});
+panelHandle.addEventListener('keydown', (event) => {
+  const height = resizeByKey(event.key, panel.height, window.innerHeight);
+  if (height === null) return;
+  event.preventDefault();
+  panel.height = height;
+  applyPanel();
+});
+panelHandle.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  panelHandle.setPointerCapture(event.pointerId);
+  const move = (moveEvent) => {
+    panel.height = clampPanelHeight(window.innerHeight - moveEvent.clientY, window.innerHeight);
+    applyPanel();
+  };
+  const end = () => {
+    panelHandle.removeEventListener('pointermove', move);
+    panelHandle.removeEventListener('pointerup', end);
+    panelHandle.removeEventListener('pointercancel', end);
+  };
+  panelHandle.addEventListener('pointermove', move);
+  panelHandle.addEventListener('pointerup', end);
+  panelHandle.addEventListener('pointercancel', end);
+});
+window.addEventListener('resize', applyPanel);
+new ResizeObserver(applyPanel).observe(simulation);
 get('simulation-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
@@ -2317,7 +2395,7 @@ get('simulation-form').addEventListener('submit', (event) => {
 get('projection-month').addEventListener('change', () => drawProjection(simulateBoard(board, horizon, projectionStart), get('projection-month').value));
 
 document.addEventListener('keydown', (event) => {
-  if (desktopRequired.open || popovers.current || event.target.matches('input, select, textarea') || quickTarget || nodeDraft) return;
+  if (!desktopViewport.matches || popovers.current || event.target.matches('input, select, textarea') || quickTarget || nodeDraft) return;
   if (drag?.kind === 'node' && event.key !== 'Escape') return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
