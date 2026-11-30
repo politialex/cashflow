@@ -70,10 +70,16 @@ npm exec --package=./politialex-cashflow-studio-3.3.0.tgz -- cashflow-studio
 
 Il pacchetto è disponibile anche in [GitHub Packages](https://github.com/politialex/cashflow/pkgs/npm/cashflow-studio) nell’ambito `@politialex`. Per installarlo dal registro serve un account autorizzato e configurato per `https://npm.pkg.github.com`.
 
+## Edit design tokens
+
+Open [design-tokens.json](design-tokens.json) and use GitHub's edit button to change the colors or sizes. You can also download the JSON from the UI Lab and replace the file on a branch. Open a pull request and check the **Validate design tokens** workflow. It checks the schema and key contrast pairs. After merging, GitHub Pages serves the file to both the board and UI Lab.
+
+UI Lab edits are saved in the current browser. Reset the selected theme or shared sizes in UI Lab to see the published baseline. For local validation, run `npm run check:tokens`.
+
 ## Hosted UI Lab preview
 
 The static review snapshot under `ui-lab/` uses the foundation commit
-[`840b10a`](https://github.com/politialex/cashflow/commit/1ebf5eb6598842012856b1817c1eee83bd9916fb).
+[`840b10a`](https://github.com/politialex/cashflow/commit/8fc7ab19f35b73b4dd75dc1467f7a91e3df5ea8f).
 The public preview patch adds board navigation and uses Mantine controls in
 place of the adapted React Bits effects. Only GitHub Pages hosts this snapshot.
 

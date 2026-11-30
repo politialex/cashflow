@@ -8,6 +8,8 @@ const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? '127.0.0.1';
 const resources = new Map([
   ['/', ['index.html', 'text/html']],
+  ['/design-tokens.json', ['design-tokens.json', 'application/json']],
+  ['/public/design-tokens.js', ['public/design-tokens.js', 'text/javascript']],
   ['/public/styles.css', ['public/styles.css', 'text/css']],
   ['/public/noto-sans-latin.woff2', ['public/noto-sans-latin.woff2', 'font/woff2']],
   ['/public/noto-sans-mono-latin.woff2', ['public/noto-sans-mono-latin.woff2', 'font/woff2']],
