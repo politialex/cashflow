@@ -9,6 +9,8 @@ const host = process.env.HOST ?? '127.0.0.1';
 const resources = new Map([
   ['/', ['index.html', 'text/html']],
   ['/public/styles.css', ['public/styles.css', 'text/css']],
+  ['/public/noto-sans-latin.woff2', ['public/noto-sans-latin.woff2', 'font/woff2']],
+  ['/public/noto-sans-mono-latin.woff2', ['public/noto-sans-mono-latin.woff2', 'font/woff2']],
   ['/public/app.js', ['public/app.js', 'text/javascript']],
   ['/public/board-model.js', ['public/board-model.js', 'text/javascript']],
   ['/public/flow-calendar.js', ['public/flow-calendar.js', 'text/javascript']],
@@ -31,7 +33,7 @@ const server = createServer(async (request, response) => {
   try {
     const body = await readFile(new URL(directory + file, import.meta.url));
     response.writeHead(200, {
-      'Content-Type': contentType + '; charset=utf-8',
+      'Content-Type': contentType.startsWith('text/') ? contentType + '; charset=utf-8' : contentType,
       'Content-Length': body.length,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-cache',
