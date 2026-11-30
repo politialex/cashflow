@@ -78,6 +78,7 @@ const restoreBackupButton = get('restore-backup');
 const mobilePanels = matchMedia('(max-width: 900px)');
 const nodesPanel = get('nodes-panel');
 const toggleNodes = get('toggle-nodes');
+const closeNodes = get('close-nodes');
 const grid = 20;
 const minZoom = .01;
 const world = { width: 6400, height: 4400 };
@@ -318,9 +319,10 @@ function redo() {
 function updatePanels(open = false) {
   const mobile = mobilePanels.matches;
   const visible = mobile ? open : desktopNodesOpen;
-  if (!visible && nodesPanel.contains(document.activeElement)) toggleNodes.focus();
+  const restoreFocus = !visible && nodesPanel.contains(document.activeElement);
   nodesPanel.hidden = !visible;
   toggleNodes.setAttribute('aria-expanded', String(visible));
+  if (restoreFocus) toggleNodes.focus();
 }
 
 function screenToWorld(clientX, clientY) {
@@ -455,7 +457,7 @@ function fitSelection() {
 
 function updateFitControl() {
   const centered = Boolean(selected);
-  fitButton.textContent = centered ? 'Centra' : 'Adatta';
+  fitButton.title = centered ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
   fitButton.setAttribute('aria-label', centered ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi');
 }
 
@@ -861,7 +863,7 @@ function renderEditorSummary(node) {
 
 function renderNodeList(firstMonth) {
   const list = get('node-list');
-  const collapsed = new Set([...list.querySelectorAll('details:not([open])')].map((section) => section.dataset.group));
+  const previousGroups = new Map([...list.querySelectorAll('details')].map((section) => [section.dataset.group, section.open]));
   const results = new Map(firstMonth.nodes.map((result) => [result.id, result]));
   const accounts = new Map(board.nodes.filter(nodeIsAccount).map((node) => [node.id, { node, incoming: [], outgoing: [] }]));
   const linkedAccounts = new Map();
@@ -895,7 +897,12 @@ function renderNodeList(firstMonth) {
     item.setAttribute('aria-pressed', String(isNodeSelected(node.id)));
     if (label !== node.name) item.setAttribute('aria-label', label + ': ' + node.name);
     const result = results.get(node.id);
-    item.append(createText('list-name', label), createAmount('list-value', nodeIsAccount(node) ? money(result.balance) : money(Math.abs(signedFlow(node)))));
+    const flow = signedFlow(node);
+    const cashFlow = !nodeIsAccount(node);
+    const sign = flow < 0 ? '− ' : '+ ';
+    const amount = cashFlow ? sign + money(Math.abs(flow)) : money(result.balance);
+    const amountClass = 'list-value' + (cashFlow ? (flow < 0 ? ' is-outgoing' : ' is-incoming') : '');
+    item.append(createText('list-name', label), createAmount(amountClass, amount));
     item.addEventListener('click', () => {
       updateSelection({ kind: 'node', id: node.id });
       if (mobilePanels.matches) updatePanels();
@@ -914,11 +921,11 @@ function renderNodeList(firstMonth) {
     return item;
   }
 
-  function makeGroup(key, title, items) {
+  function makeGroup(key, title, items, defaultOpen = true) {
     const section = document.createElement('details');
     section.dataset.group = key;
     section.className = 'node-list-group';
-    section.open = !collapsed.has(key);
+    section.open = previousGroups.get(key) ?? defaultOpen;
     const summary = document.createElement('summary');
     summary.textContent = title;
     const contents = document.createElement('div');
@@ -928,13 +935,10 @@ function renderNodeList(firstMonth) {
     return section;
   }
 
-  const groups = [...accounts.values()].map(({ node, incoming, outgoing }) => {
-    const items = [makeItem(node, 'Vai al conto')];
-    for (const [label, flows] of [['Entrate', incoming], ['Uscite', outgoing]]) {
-      if (flows.length) items.push(createText('node-list-category', label), ...flows.map((flow) => makeItem(flow)));
-    }
-    return makeGroup('account-' + node.id, node.name, items);
-  });
+  const groups = [...accounts.values()].map(({ node, incoming, outgoing }, index) => makeGroup(
+    'account-' + node.id, node.name, [makeItem(node, 'Saldo'), ...incoming.map((flow) => makeItem(flow)),
+      ...outgoing.map((flow) => makeItem(flow))], index === 0,
+  ));
   if (shared.length) groups.push(makeGroup('shared', 'Collegati a più conti', shared.map((node) => makeItem(node))));
   if (unassigned.length) groups.push(makeGroup('unassigned', 'Senza conto', unassigned.map((node) => makeItem(node))));
   get('node-list-empty').hidden = board.nodes.length > 0;
@@ -1036,7 +1040,6 @@ function pointAnchor(x, y) {
 function openNewNode(clientX = null, clientY = null, origin = connectFrom, trigger = viewport) {
   const center = clientX === null ? visibleBoardCenter() : { x: clientX, y: clientY };
   nodeDraft = { position: screenToWorld(center.x, center.y), origin: origin?.id, trigger };
-  get('new-node-preview').replaceChildren();
   const anchor = clientX === null && trigger !== viewport ? trigger.getBoundingClientRect() : pointAnchor(center.x, center.y);
   placePopover(newNodeDialog, anchor);
   get('new-node-form').querySelector('button[name="type"]').focus({ preventScroll: true });
@@ -1047,20 +1050,6 @@ function closeNewNode(restoreFocus = true) {
   nodeDraft = null;
   newNodeDialog.hidePopover();
   if (restoreFocus) (trigger.isConnected ? trigger : viewport).focus({ preventScroll: true });
-}
-
-function showNodePreview(button) {
-  if (!button || !nodeDraft) return;
-  const type = button.value;
-  const account = accountTypes.has(type);
-  const preview = get('new-node-preview');
-  preview.dataset.type = type;
-  preview.replaceChildren(
-    createText('preview-type', types[type]),
-    createText('preview-title', button.querySelector('strong').textContent + ' di esempio'),
-    createAmount('preview-amount', money(account ? 120000 : type === 'source' ? 250000 : -50000)),
-    createText('preview-caption', account ? 'Disponibilità' : type === 'source' ? 'Entrata mensile' : 'Uscita mensile'),
-  );
 }
 
 function updateScheduleFields() {
@@ -1450,6 +1439,11 @@ viewport.addEventListener('dblclick', (event) => {
 toggleNodes.addEventListener('click', () => {
   if (!mobilePanels.matches) desktopNodesOpen = !desktopNodesOpen;
   updatePanels(nodesPanel.hidden);
+  if (!nodesPanel.hidden) closeNodes.focus();
+});
+closeNodes.addEventListener('click', () => {
+  if (!mobilePanels.matches) desktopNodesOpen = false;
+  updatePanels();
 });
 mobilePanels.addEventListener('change', () => updatePanels());
 updatePanels();
@@ -1537,15 +1531,9 @@ restoreBackupButton.addEventListener('click', async () => {
   writeStatus('Board ripristinata.');
 });
 
-for (const id of ['add-node', 'panel-add-node']) {
-  get(id).addEventListener('click', (event) => openNewNode(null, null, connectFrom, event.currentTarget));
-}
+get('add-node').addEventListener('click', (event) => openNewNode(null, null, connectFrom, event.currentTarget));
 get('close-new-node').addEventListener('click', () => closeNewNode());
-
 const newNodeForm = get('new-node-form');
-for (const eventName of ['pointerover', 'focusin']) {
-  newNodeForm.addEventListener(eventName, (event) => showNodePreview(event.target.closest('button[name="type"]')));
-}
 newNodeForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const type = event.submitter?.value;
@@ -1682,7 +1670,7 @@ function setDisplayCurrency(code, rate) {
   displayFormatter = new Intl.NumberFormat('it-IT', { style: 'currency', currency: code });
   const button = get('open-currency');
   if (button) {
-    button.querySelector('[data-currency-code]')?.replaceChildren(code);
+    button.querySelector('[data-currency-code]')?.replaceChildren(({ EUR: '€', USD: '$', GBP: '£' })[code] ?? code);
     button.setAttribute('aria-label', 'Valuta di visualizzazione: ' + code);
   }
 }
@@ -1810,6 +1798,7 @@ async function changeScenario(operation, replaceBoard = true) {
     if (replaceBoard) {
       canvasProjection = null;
       canvasSim.hidden = true;
+      canvasSimButton.hidden = false;
       canvasSimButton.setAttribute('aria-expanded', 'false');
       board = boardStorage.board;
       loadDisplayCurrency();
@@ -1988,13 +1977,35 @@ function makeDemoBoard() {
 const canvasSim = get('canvas-simulation');
 const canvasSimButton = get('open-simulation');
 const targetList = get('canvas-sim-targets');
+const extraTargets = get('canvas-sim-extra');
+const simOptions = get('canvas-sim-options');
+function configureMonthInput(input) {
+  if (input.type !== 'month') {
+    input.classList.add('month-fallback');
+    input.placeholder = 'AAAA-MM';
+    input.pattern = '[0-9]{4}-[0-9]{2}';
+  }
+}
+
+configureMonthInput(get('canvas-sim-start'));
+const monthFormat = new Intl.DateTimeFormat('it-IT', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+function monthCaption(month, fallback) {
+  if (!month) return fallback;
+  const date = new Date(month + '-01T00:00:00Z');
+  if (!Number.isFinite(date.valueOf())) return fallback;
+  const label = monthFormat.format(date);
+  return label[0].toUpperCase() + label.slice(1);
+}
 
 function calculateCanvasProjection() {
   const target = canvasTargets[canvasTargetIndex];
   canvasProjection = null;
   const status = get('canvas-sim-status');
   status.textContent = '';
+  status.classList.add('visually-hidden');
   get('add-simulation-period').disabled = true;
+  simOptions.hidden = !canvasTargets[0] && canvasTargets.length === 1;
   if (canvasSim.hidden) return;
   if (target && canvasSimStart) {
     try {
@@ -2005,6 +2016,7 @@ function calculateCanvasProjection() {
       get('add-simulation-period').disabled = false;
     } catch (error) {
       status.textContent = error.message;
+      status.classList.remove('visually-hidden');
     }
   } else {
     status.textContent = 'Scegli il mese di arrivo.';
@@ -2012,38 +2024,42 @@ function calculateCanvasProjection() {
 }
 
 function renderCanvasTargets(focusIndex = null) {
-  targetList.replaceChildren(...canvasTargets.map((date, index) => {
+  const rows = canvasTargets.map((date, index) => {
     const row = document.createElement('div');
     row.className = 'canvas-sim-target';
-    const field = document.createElement('div');
-    field.className = 'field';
     const label = document.createElement('label');
+    label.className = 'simulation-month';
+    const caption = document.createElement('span');
+    caption.setAttribute('aria-hidden', 'true');
+    caption.textContent = monthCaption(date, 'Mese di arrivo');
     const input = document.createElement('input');
     input.type = 'month';
+    configureMonthInput(input);
     input.id = 'canvas-target-' + index;
     input.value = date;
-    label.htmlFor = input.id;
-    label.textContent = index === 0 ? '→ Mese di arrivo' : 'Mese di arrivo ' + (index + 1);
+    input.setAttribute('aria-label', index === 0 ? 'Mese di arrivo' : 'Mese di arrivo ' + (index + 1));
     input.addEventListener('change', () => {
       canvasTargets[index] = input.value;
+      caption.textContent = monthCaption(input.value, 'Mese di arrivo');
       canvasTargetIndex = index;
-      for (const [i, button] of [...targetList.querySelectorAll('[data-show-target]')].entries()) {
-        button.setAttribute('aria-pressed', String(i === index));
-        button.disabled = !canvasTargets[i];
+      for (const button of extraTargets.querySelectorAll('[data-show-target]')) {
+        const targetIndex = Number(button.dataset.showTarget);
+        button.setAttribute('aria-pressed', String(targetIndex === index));
+        button.disabled = !canvasTargets[targetIndex];
       }
       render();
     });
-    field.append(label, input);
+    label.append(caption, input);
     const show = document.createElement('button');
     show.type = 'button';
-    show.dataset.showTarget = '';
+    show.dataset.showTarget = index;
     show.textContent = 'Mostra';
     show.disabled = !date;
     show.setAttribute('aria-label', 'Mostra proiezione ' + (index + 1) + ' sulla board');
     show.setAttribute('aria-pressed', String(index === canvasTargetIndex));
     show.addEventListener('click', () => {
       canvasTargetIndex = index;
-      for (const item of targetList.querySelectorAll('[data-show-target]')) item.setAttribute('aria-pressed', String(item === show));
+      for (const item of extraTargets.querySelectorAll('[data-show-target]')) item.setAttribute('aria-pressed', String(item === show));
       render();
     });
     const remove = document.createElement('button');
@@ -2058,14 +2074,21 @@ function renderCanvasTargets(focusIndex = null) {
       renderCanvasTargets(canvasTargetIndex);
       render();
     });
-    row.append(field, show, remove);
-    return row;
-  }));
+    if (index === 0) {
+      if (canvasTargets.length > 1) show.textContent = 'Mostra primo periodo';
+      return { label, controls: canvasTargets.length > 1 ? show : null };
+    }
+    row.append(label, show, remove);
+    return { label, controls: row };
+  });
+  targetList.replaceChildren(rows[0].label);
+  extraTargets.replaceChildren(...rows.flatMap(({ controls }) => controls ? [controls] : []));
   if (focusIndex !== null) get('canvas-target-' + focusIndex).focus();
 }
 
 function closeCanvasSimulation(restoreFocus = true) {
   canvasSim.hidden = true;
+  canvasSimButton.hidden = false;
   canvasSimButton.setAttribute('aria-expanded', 'false');
   canvasProjection = null;
   if (restoreFocus) canvasSimButton.focus({ preventScroll: true });
@@ -2078,9 +2101,12 @@ canvasSimButton.addEventListener('click', () => {
     return;
   }
   canvasSim.hidden = false;
+  canvasSimButton.hidden = true;
+  simOptions.open = false;
   canvasSimButton.setAttribute('aria-expanded', 'true');
   canvasSimStart = currentMonth();
   get('canvas-sim-start').value = canvasSimStart;
+  get('canvas-sim-start-caption').textContent = monthCaption(canvasSimStart, 'Mese iniziale');
   canvasTargets = [''];
   canvasTargetIndex = 0;
   renderCanvasTargets(0);
@@ -2095,6 +2121,7 @@ canvasSim.addEventListener('keydown', (event) => {
 });
 get('canvas-sim-start').addEventListener('change', (event) => {
   canvasSimStart = event.currentTarget.value;
+  get('canvas-sim-start-caption').textContent = monthCaption(canvasSimStart, 'Mese iniziale');
   render();
 });
 get('add-simulation-period').addEventListener('click', () => {
