@@ -2,6 +2,9 @@ import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from 
 import { currentMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
+import { createPopoverController, describeRestore, isCurrencyDirty, validateScenarioName } from './anchored-popover.js';
+
+const popovers = createPopoverController();
 
 try {
   applyDesignTokens(await loadDesignTokens(), 'board');
@@ -1521,20 +1524,36 @@ new ResizeObserver(() => {
   const focused = document.activeElement;
   if (mapControls.contains(focused)) focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }).observe(mapControls);
-get('open-backup').addEventListener('click', () => {
+const backupConfirm = get('backup-confirm');
+let backupFileName = '';
+function resetBackupConfirm() {
+  backupConfirm.hidden = true;
+  restoreBackupButton.hidden = false;
+}
+get('open-backup').addEventListener('click', (event) => {
+  if (popovers.isOpen(backupDialog)) {
+    popovers.close();
+    return;
+  }
   pendingBackup = undefined;
   backupFile.value = '';
   backupStatus.textContent = '';
   restoreBackupButton.disabled = true;
-  backupDialog.showModal();
+  resetBackupConfirm();
+  popovers.open(backupDialog, {
+    trigger: event.currentTarget,
+    anchor: event.currentTarget,
+    placement: 'right-start',
+    focus: get('export-backup'),
+    // After a file is chosen the restore is destructive: no light dismiss.
+    isLocked: () => Boolean(pendingBackup) || restoringBackup,
+    canClose: () => !restoringBackup,
+    onClose: () => { backupRead += 1; pendingBackup = undefined; resetBackupConfirm(); },
+  });
 });
-get('close-backup').addEventListener('click', () => backupDialog.close());
-backupDialog.addEventListener('cancel', (event) => {
-  if (restoringBackup) event.preventDefault();
-});
-backupDialog.addEventListener('close', () => { backupRead += 1; });
+get('close-backup').addEventListener('click', () => popovers.close());
 
-get('export-backup').addEventListener('click', () => {
+function downloadBackup() {
   const json = JSON.stringify(createBoardBackup(board), null, 2);
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const link = document.createElement('a');
@@ -1544,6 +1563,11 @@ get('export-backup').addEventListener('click', () => {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+get('export-backup').addEventListener('click', downloadBackup);
+get('export-backup-before').addEventListener('click', () => {
+  downloadBackup();
+  backupStatus.textContent = 'Backup della board corrente scaricato.';
 });
 
 backupFile.addEventListener('change', async () => {
@@ -1551,22 +1575,37 @@ backupFile.addEventListener('change', async () => {
   const file = backupFile.files[0];
   pendingBackup = undefined;
   restoreBackupButton.disabled = true;
+  resetBackupConfirm();
   backupStatus.textContent = file ? 'Verifica del file…' : '';
   if (!file) return;
+  backupFileName = file.name;
 
   try {
     const restored = readBoardBackup(JSON.parse(await file.text()), validateSavedBoard);
     if (read !== backupRead) return;
     pendingBackup = restored;
     restoreBackupButton.disabled = false;
-    backupStatus.textContent = 'Backup valido. Conferma per sostituire la board.';
+    backupStatus.textContent = 'Backup valido.';
   } catch {
     if (read !== backupRead) return;
     backupStatus.textContent = 'File non valido o versione non supportata.';
   }
 });
 
-restoreBackupButton.addEventListener('click', async () => {
+restoreBackupButton.addEventListener('click', () => {
+  if (!pendingBackup || restoringBackup) return;
+  get('backup-confirm-text').textContent = describeRestore(backupFileName, pendingBackup.nodes.length);
+  restoreBackupButton.hidden = true;
+  backupConfirm.hidden = false;
+  backupStatus.textContent = '';
+  popovers.position();
+  get('export-backup-before').focus();
+});
+get('cancel-restore').addEventListener('click', () => {
+  resetBackupConfirm();
+  restoreBackupButton.focus();
+});
+get('confirm-restore').addEventListener('click', async () => {
   if (!pendingBackup || restoringBackup) return;
   restoringBackup = true;
   const controls = [...backupDialog.querySelectorAll('button, input')];
@@ -1577,7 +1616,7 @@ restoreBackupButton.addEventListener('click', async () => {
   for (const control of controls) control.disabled = false;
   if (!saved) {
     backupStatus.textContent = 'Ripristino non riuscito. La board corrente è ancora disponibile.';
-    restoreBackupButton.focus();
+    get('confirm-restore').focus();
     return;
   }
 
@@ -1588,7 +1627,8 @@ restoreBackupButton.addEventListener('click', async () => {
   setConnectMode(false);
   if (quickEditor.matches(':popover-open')) quickEditor.hidePopover();
   quickTarget = null;
-  backupDialog.close();
+  pendingBackup = undefined;
+  popovers.close({ force: true });
   render();
   fitView();
   writeStatus('Board ripristinata.');
@@ -1768,17 +1808,30 @@ function showRateField() {
   get('currency-rate-label').textContent = '1 EUR = … ' + code;
   get('currency-error').textContent = '';
 }
-get('open-currency')?.addEventListener('click', () => {
+let currencyInitial = { code: 'EUR', rate: '' };
+get('open-currency')?.addEventListener('click', (event) => {
+  if (popovers.isOpen(currencyDialog)) {
+    popovers.close();
+    return;
+  }
   currencySelect.value = displayCurrency;
   rateInput.value = displayCurrency === 'EUR' ? '' : decimalInput(displayRate);
   showRateField();
-  currencyDialog.showModal();
+  currencyInitial = { code: currencySelect.value, rate: rateInput.value };
+  popovers.open(currencyDialog, {
+    trigger: event.currentTarget,
+    anchor: event.currentTarget,
+    placement: 'right-start',
+    focus: currencySelect,
+    isDirty: () => isCurrencyDirty(currencyInitial, { code: currencySelect.value, rate: rateInput.value }),
+  });
 });
 currencySelect.addEventListener('change', () => {
   rateInput.value = currencySelect.value === displayCurrency && displayCurrency !== 'EUR' ? decimalInput(displayRate) : '';
   showRateField();
+  popovers.position();
 });
-get('close-currency').addEventListener('click', () => currencyDialog.close());
+get('close-currency').addEventListener('click', () => popovers.close());
 get('currency-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const code = currencySelect.value;
@@ -1793,7 +1846,7 @@ get('currency-form').addEventListener('submit', (event) => {
     }
     setDisplayCurrency(code, rate);
     render();
-    currencyDialog.close();
+    popovers.close({ force: true });
   } catch (error) {
     get('currency-error').textContent = error.message;
   }
@@ -1885,11 +1938,11 @@ async function changeScenario(operation, replaceBoard = true) {
       render();
       fitView();
     }
-    if (scenarioEditor.open) scenarioEditor.close();
+    if (popovers.isOpen(scenarioEditor)) popovers.close({ restoreFocus: false, force: true });
     renderScenarioTabs(true);
     return true;
   } catch (error) {
-    if (scenarioEditor.open) get('scenario-error').textContent = error.message;
+    if (popovers.isOpen(scenarioEditor)) get('scenario-error').textContent = error.message;
     else writeStatus(error.message);
     return false;
   } finally {
@@ -1945,7 +1998,8 @@ scenarioStrip.addEventListener('scroll', () => {
 });
 window.addEventListener('resize', positionScenarioControls);
 
-function openScenarioEditor(action) {
+let scenarioInitialName = '';
+function openScenarioEditor(action, trigger) {
   const { activeId, scenarios } = boardStorage.archive;
   const active = scenarios.find(({ id }) => id === activeId);
   scenarioAction = action;
@@ -1958,8 +2012,18 @@ function openScenarioEditor(action) {
   get('scenario-keep-links').checked = true;
   const name = get('scenario-name');
   name.value = action === 'copy' ? (active.name + ' (copia)').slice(0, 60) : '';
-  scenarioEditor.showModal();
-  name.focus();
+  scenarioInitialName = name.value;
+  const createButton = get('scenario-create');
+  popovers.open(scenarioEditor, {
+    trigger,
+    focusReturn: action === 'copy' ? scenarioOptions : createButton,
+    anchor: action === 'copy' ? () => scenarioTabs.querySelector('[aria-selected="true"]') ?? scenarioOptions : createButton,
+    placement: 'bottom-start',
+    focus: name,
+    isDirty: () => name.value !== scenarioInitialName,
+    isLocked: () => scenarioChanging,
+    canClose: () => !scenarioChanging,
+  });
   name.select();
 }
 
@@ -1974,10 +2038,14 @@ function duplicateBoard(keepLinks) {
   };
 }
 
-get('scenario-create').addEventListener('click', () => openScenarioEditor('create'));
+get('scenario-create').addEventListener('click', (event) => {
+  if (popovers.isOpen(scenarioEditor)) popovers.close();
+  else openScenarioEditor('create', event.currentTarget);
+});
 get('scenario-rename').addEventListener('click', () => startScenarioRename(scenarioTabs.querySelector('[aria-selected="true"]'), scenarioOptions));
-get('scenario-copy').addEventListener('click', () => openScenarioEditor('copy'));
-get('scenario-cancel').addEventListener('click', () => scenarioEditor.close());
+get('scenario-copy').addEventListener('click', (event) => openScenarioEditor('copy', event.currentTarget));
+get('scenario-cancel').addEventListener('click', () => popovers.close());
+get('scenario-name').addEventListener('input', () => { get('scenario-error').textContent = ''; });
 get('scenario-inline-cancel').addEventListener('click', () => endScenarioRename(true));
 scenarioRenameName.addEventListener('input', () => scenarioRenameName.setCustomValidity(''));
 scenarioRenameForm.addEventListener('keydown', (event) => {
@@ -1998,14 +2066,13 @@ scenarioRenameForm.addEventListener('submit', async (event) => {
   const renamed = await changeScenario(() => boardStorage.renameScenario(id, name), false);
   if (!renamed) scenarioRenameName.focus({ preventScroll: true });
 });
-scenarioEditor.addEventListener('cancel', (event) => {
-  if (scenarioChanging) event.preventDefault();
-});
 get('scenario-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const name = get('scenario-name').value.trim();
-  if (!name) {
-    get('scenario-error').textContent = 'Inserisci il nome dello scenario.';
+  const nameError = validateScenarioName(name);
+  if (nameError) {
+    get('scenario-error').textContent = nameError;
+    get('scenario-name').focus();
     return;
   }
   const save = get('scenario-save');
@@ -2250,7 +2317,7 @@ get('simulation-form').addEventListener('submit', (event) => {
 get('projection-month').addEventListener('change', () => drawProjection(simulateBoard(board, horizon, projectionStart), get('projection-month').value));
 
 document.addEventListener('keydown', (event) => {
-  if (desktopRequired.open || backupDialog.open || scenarioEditor.open || currencyDialog.open || event.target.matches('input, select, textarea') || quickTarget || nodeDraft) return;
+  if (desktopRequired.open || popovers.current || event.target.matches('input, select, textarea') || quickTarget || nodeDraft) return;
   if (drag?.kind === 'node' && event.key !== 'Escape') return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();

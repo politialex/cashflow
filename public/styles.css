@@ -206,7 +206,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .ui-lab-link:hover { background: var(--control-hover); border-radius: 4px; }
 #toggle-theme svg { display: block; width: 18px; height: 18px; margin: auto; }
-#theme-picker { position: fixed; inset: calc(var(--header-bottom) + 8px) var(--edge-right) auto auto; width: min(200px, calc(100vw - 16px)); margin: 0; padding: 8px; border-radius: 4px; }
+#theme-picker { position: fixed; inset: calc(var(--header-bottom) + 8px) var(--edge-right) auto auto; width: min(200px, calc(100vw - 16px)); margin: 0; padding: 8px; border-radius: var(--radius-lg); }
 #theme-picker fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
 #theme-picker legend { padding: 4px 8px; font-size: var(--font-sm); font-weight: 700; }
 #theme-picker label { display: flex; align-items: center; gap: var(--space-4); min-height: 40px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm); font-size: var(--font-sm); cursor: pointer; }
@@ -230,7 +230,7 @@ button:disabled { opacity: .45; cursor: default; }
 #scenario-inline-form { position: absolute; top: 3px; display: flex; align-items: stretch; gap: 2px; }
 #scenario-inline-name { min-width: 0; min-height: 34px; padding: 4px 6px; }
 #scenario-inline-form .icon-button { min-width: 32px; }
-#scenario-actions { position: fixed; inset: auto; max-width: calc(100vw - 24px); margin: 0; padding: 4px; border-radius: 4px; }
+#scenario-actions { position: fixed; inset: auto; max-width: calc(100vw - 24px); margin: 0; padding: 4px; border-radius: var(--radius-lg); }
 #scenario-actions:popover-open { display: grid; gap: 4px; }
 #scenario-actions button { min-height: 36px; padding: 4px 10px; text-align: left; }
 #scenario-links-field input { width: auto; min-height: auto; }
@@ -597,9 +597,18 @@ dialog { border-radius: var(--radius-lg); } dialog::backdrop { background: var(-
 .dialog-heading > .icon-button, .quick-heading > .icon-button { font-size: var(--font-lg); }
 .small-dialog.is-anchored { inset: auto; margin: 0; }
 .small-dialog { width: min(540px, calc(100% - 24px)); padding: 18px; }
+[popover] { border-radius: var(--radius-lg); }
+.anchored-popover { position: fixed; inset: auto; width: min(340px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; margin: 0; padding: 16px; border-radius: var(--radius-lg); box-shadow: var(--cf-shadow-overlay); }
+.anchored-popover.is-docked { inset: auto 0 0 0; width: 100%; max-height: 70dvh; border-width: 1px 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.field-error { min-height: 0; color: var(--danger); font-size: var(--font-sm); line-height: 1.35; }
+.field-error:empty { display: none; }
+.backup-confirm { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--danger); border-radius: var(--radius-md); }
+.backup-confirm > p:first-child { color: var(--text); font-size: var(--font-sm); font-weight: 600; line-height: 1.4; }
+.danger-solid-button { color: var(--accent-ink); background: var(--danger); border-color: var(--danger); font-weight: 650; }
+.danger-solid-button:hover { color: var(--accent-ink); background: var(--danger); border-color: var(--danger); filter: brightness(1.08); }
 .node-type-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .node-type-grid button { display: grid; gap: 5px; min-height: 78px; padding: 13px; text-align: left; box-shadow: none; }.node-type-grid strong { font-size: var(--font-md); }.node-type-grid span { color: var(--muted); font-size: var(--font-sm); }
-.context-popover { position: fixed; inset: auto; max-width: calc(100% - 24px); max-height: calc(100dvh - 24px); overflow: auto; margin: 0; padding: calc(var(--space-4) + var(--space-2)); border-radius: var(--radius-md); }
+.context-popover { position: fixed; inset: auto; max-width: calc(100% - 24px); max-height: calc(100dvh - 24px); overflow: auto; margin: 0; padding: calc(var(--space-4) + var(--space-2)); border-radius: var(--radius-lg); }
 #quick-editor { width: 310px; }
 #quick-share-toggle-field { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 #quick-share-enabled { width: 16px; min-height: 16px; margin: 0; accent-color: var(--accent); }
