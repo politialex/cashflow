@@ -2,7 +2,9 @@
 
 Cashflow Studio è una board visuale per disegnare i propri flussi finanziari e simulare la disponibilità sui conti nei mesi successivi. Importi e tassi sono ipotesi inserite dall’utente. L’app lavora in euro e salva la board nel browser.
 
-[Apri Cashflow Studio](https://politialex.github.io/cashflow/)
+[Apri Cashflow Studio](https://politialex.github.io/cashflow/) · [Prova l’anteprima React e Mantine](https://politialex.github.io/cashflow/ui-lab/)
+
+Nell’anteprima puoi esplorare temi e componenti interattivi con dati di esempio. La board operativa resta il punto di accesso a scenari, collegamenti e simulazioni.
 
 ## Costruisci uno scenario
 
@@ -67,3 +69,16 @@ npm exec --package=./politialex-cashflow-studio-3.3.0.tgz -- cashflow-studio
 ```
 
 Il pacchetto è disponibile anche in [GitHub Packages](https://github.com/politialex/cashflow/pkgs/npm/cashflow-studio) nell’ambito `@politialex`. Per installarlo dal registro serve un account autorizzato e configurato per `https://npm.pkg.github.com`.
+
+## Hosted UI Lab preview
+
+The static review snapshot under `ui-lab/` uses the foundation commit
+[`d2c2e01`](https://github.com/politialex/cashflow/commit/d2c2e010137cd2163d3aa82b31cd327cc4b6948c).
+The public preview patch adds board navigation and uses Mantine controls in
+place of the adapted React Bits effects. Only GitHub Pages hosts this snapshot.
+
+To refresh it, apply `scripts/ui-lab-preview.patch` with
+`git apply --unidiff-zero` to a clean checkout of the foundation commit. From that checkout’s `ui-lab/`, use Node.js 24 and run
+`npm ci` followed by `npm run build`. Replace the published HTML, assets and
+font notices with the new output. Keep the dependency license notices with
+the snapshot.
