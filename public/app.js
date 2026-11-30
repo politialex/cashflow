@@ -1869,7 +1869,15 @@ scenarioTabs.addEventListener('keydown', (event) => {
   void activateScenario(tabs[targetIndex].dataset.scenarioId);
 });
 
-scenarioActions.addEventListener('toggle', positionScenarioActions);
+scenarioOptions.addEventListener('click', (event) => {
+  event.preventDefault();
+  if (scenarioActions.matches(':popover-open')) {
+    scenarioActions.hidePopover();
+    return;
+  }
+  scenarioActions.showPopover({ source: scenarioOptions });
+  positionScenarioActions();
+});
 scenarioStrip.addEventListener('scroll', positionScenarioActions);
 window.addEventListener('resize', positionScenarioControls);
 
