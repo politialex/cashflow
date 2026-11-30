@@ -34,7 +34,7 @@
           <button id="scenario-inline-cancel" class="icon-button" type="button" aria-label="Annulla rinomina">×</button>
         </form>
       </div>
-      <button id="scenario-create" class="icon-button" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor">+</button>
+      <button id="scenario-create" class="icon-button" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor" aria-expanded="false">+</button>
     </div>
     <div class="header-actions">
       <button id="toggle-theme" class="icon-button" type="button" popovertarget="theme-picker" aria-label="Tema: Scuro" title="Tema: Scuro">
@@ -102,7 +102,7 @@
           </button>
           </div>
           <div class="board-action-pair">
-          <button id="open-currency" class="icon-button" type="button" aria-label="Valuta di visualizzazione: EUR"><span data-currency-code aria-hidden="true">€</span></button>
+          <button id="open-currency" class="icon-button" type="button" aria-label="Valuta di visualizzazione: EUR" aria-haspopup="dialog" aria-controls="currency-view" aria-expanded="false"><span data-currency-code aria-hidden="true">€</span></button>
           <button id="toggle-privacy" class="icon-button" type="button" aria-label="Nascondi importi" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="privacy-slash" d="m4 4 16 16"/></svg>
           </button>
@@ -111,7 +111,7 @@
           <button id="open-table" class="icon-button" type="button" aria-label="Vista tabella">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M4 14.5h16M10 10v9"/></svg>
           </button>
-          <button id="open-backup" class="icon-button" type="button" aria-label="Download e ripristino backup" aria-haspopup="dialog" aria-controls="backup">
+          <button id="open-backup" class="icon-button" type="button" aria-label="Download e ripristino backup" aria-haspopup="dialog" aria-controls="backup" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>
           </button>
           </div>
@@ -143,26 +143,25 @@
 
   <div id="scenario-actions" popover="auto" role="group" aria-label="Azioni per lo scenario">
     <button id="scenario-delete" class="danger-button" type="button">Elimina</button>
-    <button id="scenario-copy" type="button">Duplica</button>
+    <button id="scenario-copy" type="button" aria-haspopup="dialog" aria-controls="scenario-editor" aria-expanded="false">Duplica</button>
     <button id="scenario-rename" type="button">Rinomina</button>
   </div>
 
-  <dialog id="scenario-editor" class="small-dialog" aria-labelledby="scenario-editor-title">
+  <div id="scenario-editor" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="scenario-editor-title">
     <form id="scenario-form" class="editor">
       <div class="dialog-heading"><h2 id="scenario-editor-title">Scenario</h2><button id="scenario-cancel" class="icon-button" type="button" aria-label="Chiudi">×</button></div>
-      <div class="field"><label for="scenario-name">Nome</label><input id="scenario-name" name="name" maxlength="60" required></div>
+      <div class="field"><label for="scenario-name">Nome</label><input id="scenario-name" name="name" maxlength="60" aria-describedby="scenario-error" enterkeyhint="done"><p id="scenario-error" class="field-error" role="alert"></p></div>
       <div id="scenario-links-field" hidden><label><input id="scenario-keep-links" type="checkbox" checked> Mantieni i collegamenti</label></div>
-      <p id="scenario-error" class="field-help" role="alert"></p>
       <div class="editor-actions">
-        <button class="primary-button" type="submit" id="scenario-save">Continua</button>
+        <button class="primary-button" type="submit" id="scenario-save">Crea</button>
         <button id="scenario-demo-create" type="button">Crea demo</button>
       </div>
     </form>
-  </dialog>
+  </div>
 
   <div id="quick-editor" class="context-popover" popover="manual" role="dialog" aria-labelledby="quick-title">
     <form id="quick-form">
-      <div class="quick-heading"><h2 id="quick-title">Modifica</h2><button id="close-quick-editor" class="icon-button" type="button" aria-label="Chiudi editor">×</button></div>
+      <div class="quick-heading"><h2 id="quick-title">Modifica</h2><button id="close-quick-editor" data-popover-close class="icon-button" type="button" aria-label="Chiudi editor">×</button></div>
       <div id="quick-node-fields">
         <div class="field"><label for="quick-name">Nome</label><input id="quick-name" name="name" maxlength="60"></div>
         <div class="field"><label for="quick-provider">Fornitore</label><input id="quick-provider" name="provider" maxlength="60"></div>
@@ -205,7 +204,7 @@
 
   <div id="new-node-dialog" class="context-popover" popover="manual" role="dialog" aria-labelledby="new-node-title">
     <form id="new-node-form">
-      <h2 id="new-node-title" class="visually-hidden">Cosa vuoi aggiungere?</h2><button id="close-new-node" class="icon-button visually-hidden" type="button" aria-label="Chiudi selettore">×</button>
+      <h2 id="new-node-title" class="visually-hidden">Cosa vuoi aggiungere?</h2><button id="close-new-node" data-popover-close class="icon-button visually-hidden" type="button" aria-label="Chiudi selettore">×</button>
       <div class="node-chooser-content">
         <div class="node-type-grid">
           <button type="submit" name="type" value="source"><span class="type-icon" aria-hidden="true">+</span><span><strong>Entrata</strong><small>Stipendio o altra fonte</small></span></button>
@@ -219,7 +218,7 @@
     </form>
   </div>
 
-  <dialog id="backup" class="small-dialog" aria-labelledby="backup-heading">
+  <div id="backup" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="backup-heading">
     <div class="dialog-heading">
       <h2 id="backup-heading">Backup della board</h2>
       <button id="close-backup" class="icon-button" type="button" aria-label="Chiudi backup">×</button>
@@ -228,25 +227,36 @@
       <p id="backup-privacy-warning" class="field-help" hidden>La privacy è attiva. Il backup JSON contiene comunque gli importi in chiaro.</p>
       <div class="editor-actions"><button id="export-backup" type="button">Scarica backup JSON</button></div>
       <div class="field">
-        <label for="backup-file">Scegli un file di backup JSON</label>
+        <label for="backup-file">Ripristina da un file di backup JSON</label>
         <input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-help">
-        <p id="backup-help" class="field-help">Il ripristino sostituisce la board corrente. Scarica prima una copia se vuoi conservarla.</p>
+        <p id="backup-help" class="field-help">Il ripristino sostituisce la board corrente.</p>
       </div>
-      <div class="editor-actions"><button id="restore-backup" class="primary-button" type="button" disabled>Ripristina board</button></div>
+      <div class="editor-actions"><button id="restore-backup" type="button" disabled>Ripristina board</button></div>
+      <div id="backup-confirm" class="backup-confirm" role="group" aria-labelledby="backup-confirm-text" hidden>
+        <p id="backup-confirm-text"></p>
+        <p class="field-help">Prima di continuare, scarica un backup della board corrente.</p>
+        <div class="editor-actions">
+          <button id="export-backup-before" type="button">Scarica backup attuale</button>
+        </div>
+        <div class="editor-actions">
+          <button id="confirm-restore" class="danger-solid-button" type="button">Sostituisci board</button>
+          <button id="cancel-restore" type="button">Annulla</button>
+        </div>
+      </div>
       <p id="backup-status" class="field-help" role="status"></p>
     </div>
-  </dialog>
+  </div>
 
-  <dialog id="currency-view" class="small-dialog" aria-labelledby="currency-heading">
+  <div id="currency-view" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="currency-heading">
     <form id="currency-form" class="editor">
       <div class="dialog-heading"><h2 id="currency-heading">Valuta di visualizzazione</h2><button id="close-currency" class="icon-button" type="button" aria-label="Chiudi">×</button></div>
       <p class="field-help">La conversione è indicativa. Dati, calcoli, campi di modifica e backup restano in EUR.</p>
       <div class="field"><label for="display-currency">Valuta</label><select id="display-currency"><option value="EUR">EUR · Euro</option><option value="USD">USD · Dollaro USA</option><option value="GBP">GBP · Sterlina</option></select></div>
       <div id="currency-rate-field" class="field" hidden><label id="currency-rate-label" for="currency-rate">Tasso fisso</label><input id="currency-rate" data-private-input inputmode="decimal"></div>
-      <p id="currency-error" class="field-help" role="alert"></p>
+      <p id="currency-error" class="field-error" role="alert"></p>
       <div class="editor-actions"><button class="primary-button" type="submit">Applica</button></div>
     </form>
-  </dialog>
+  </div>
 
   <dialog id="simulation" class="simulation" aria-labelledby="simulation-heading">
     <div class="dialog-heading"><div><span class="eyebrow">Proiezione</span><h2 id="simulation-heading">Simulazione</h2></div><button id="close-simulation" class="icon-button" type="button" aria-label="Chiudi">×</button></div>
