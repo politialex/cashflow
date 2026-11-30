@@ -343,11 +343,14 @@ function screenToWorld(clientX, clientY) {
 function applyCamera() {
   const displayX = Math.round(camera.x);
   const displayY = Math.round(camera.y);
+  const period = grid * camera.zoom;
+  const wrap = (value) => ((value % period) + period) % period;
   canvas.style.zoom = camera.zoom;
   canvas.style.transform = 'translate(' + displayX / camera.zoom + 'px,' + displayY / camera.zoom + 'px)';
-  viewport.style.setProperty('--grid-screen', grid * camera.zoom + 'px');
-  viewport.style.setProperty('--grid-x', displayX % (grid * camera.zoom) + 'px');
-  viewport.style.setProperty('--grid-y', displayY % (grid * camera.zoom) + 'px');
+  viewport.style.setProperty('--grid-screen', period + 'px');
+  viewport.style.setProperty('--grid-x', wrap(displayX) + 'px');
+  viewport.style.setProperty('--grid-y', wrap(displayY) + 'px');
+  viewport.classList.toggle('is-zoomed-out', camera.zoom < 0.7);
   get('zoom-level').value = Math.round(camera.zoom * 100) + '%';
   saveCamera();
 }
@@ -565,13 +568,52 @@ function bestSides(from, to) {
   return dy >= 0 ? ['bottom', 'top'] : ['top', 'bottom'];
 }
 
-function edgePath(start, end, startSide) {
+function edgeCurve(start, end, startSide) {
   const horizontal = startSide === 'left' || startSide === 'right';
   const distance = Math.max(48, Math.min(180, (horizontal ? Math.abs(end.x - start.x) : Math.abs(end.y - start.y)) * .48));
   const direction = startSide === 'left' || startSide === 'top' ? -1 : 1;
   const first = horizontal ? { x: start.x + distance * direction, y: start.y } : { x: start.x, y: start.y + distance * direction };
   const second = horizontal ? { x: end.x - distance * direction, y: end.y } : { x: end.x, y: end.y - distance * direction };
-  return 'M ' + start.x + ' ' + start.y + ' C ' + first.x + ' ' + first.y + ', ' + second.x + ' ' + second.y + ', ' + end.x + ' ' + end.y;
+  return { start, first, second, end };
+}
+
+function cubicPath(p0, p1, p2, p3) {
+  return 'M ' + p0.x + ' ' + p0.y + ' C ' + p1.x + ' ' + p1.y + ', ' + p2.x + ' ' + p2.y + ', ' + p3.x + ' ' + p3.y;
+}
+
+function edgePath(start, end, startSide) {
+  const curve = edgeCurve(start, end, startSide);
+  return cubicPath(curve.start, curve.first, curve.second, curve.end);
+}
+
+function cubicEndUnit(p0, p1, p2, p3) {
+  let dx = p3.x - p2.x;
+  let dy = p3.y - p2.y;
+  if (!dx && !dy) {
+    dx = p3.x - p1.x;
+    dy = p3.y - p1.y;
+  }
+  if (!dx && !dy) {
+    dx = p3.x - p0.x;
+    dy = p3.y - p0.y;
+  }
+  const length = Math.hypot(dx, dy) || 1;
+  return { x: dx / length, y: dy / length };
+}
+
+function appendFlowArrow(group, start, end, startSide, className) {
+  const { start: p0, first, second, end: tip } = edgeCurve(start, end, startSide);
+  const unit = cubicEndUnit(p0, first, second, tip);
+  const length = 10;
+  const width = 8;
+  const base = { x: tip.x - unit.x * length, y: tip.y - unit.y * length };
+  const left = { x: base.x - unit.y * (width / 2), y: base.y + unit.x * (width / 2) };
+  const right = { x: base.x + unit.y * (width / 2), y: base.y - unit.x * (width / 2) };
+  group.append(svgElement('path', { class: className, d: cubicPath(p0, first, second, base) }));
+  group.append(svgElement('polygon', {
+    class: 'edge-arrow',
+    points: [left, tip, right].map((point) => point.x + ',' + point.y).join(' '),
+  }));
 }
 
 function svgElement(name, attributes = {}) {
@@ -581,11 +623,7 @@ function svgElement(name, attributes = {}) {
 }
 
 function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
-  const defs = svgElement('defs');
-  const marker = svgElement('marker', { id: 'flow-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' });
-  marker.append(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 z' }));
-  defs.append(marker);
-  const content = [defs];
+  const content = [];
   for (const transfer of board.transfers) {
     const from = nodes.find(({ id }) => id === transfer.from);
     const to = nodes.find(({ id }) => id === transfer.to);
@@ -595,7 +633,7 @@ function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
     const group = svgElement('g', { class: 'edge-group' + (selected?.id === transfer.id ? ' is-selected' : ''), 'data-id': transfer.id, tabindex: '0', role: 'button', 'aria-label': nodeName(transfer.from) + ' verso ' + nodeName(transfer.to) });
     const d = edgePath(start, end, fromSide);
     group.append(svgElement('path', { class: 'edge-hit', d }));
-    group.append(svgElement('path', { class: 'board-edge', d, 'marker-end': 'url(#flow-arrow)' }));
+    appendFlowArrow(group, start, end, fromSide, 'board-edge');
     const flow = linkedFlowNode(from, to);
     const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
       && ((transfer.mode === 'fixed' && transfer.amountCents === Math.abs(signedFlow(flow)))
@@ -2085,6 +2123,7 @@ function renderCanvasTargets(focusIndex = null) {
     });
     const remove = document.createElement('button');
     remove.type = 'button';
+    remove.className = 'icon-button';
     remove.textContent = '×';
     remove.setAttribute('aria-label', 'Rimuovi periodo ' + (index + 1));
     remove.disabled = canvasTargets.length === 1;
