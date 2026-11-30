@@ -32,6 +32,17 @@ typography:
     fontFamily: '"Noto Sans", "Segoe UI", system-ui, sans-serif'
     fontSize: "14px"
     fontWeight: 600
+  label:
+    fontFamily: '"Noto Sans", "Segoe UI", system-ui, sans-serif'
+    fontSize: "12px"
+    fontWeight: 650
+    letterSpacing: "0.06em"
+  scale:
+    "12": "12px"
+    "14": "14px"
+    "16": "16px"
+    "20": "20px"
+    "24": "24px"
   amount:
     fontFamily: '"Noto Sans Mono", ui-monospace, monospace'
     fontWeight: 700
@@ -40,7 +51,8 @@ rounded:
   xs: "0px"
   sm: "4px"
   md: "8px"
-  lg: "48px"
+  lg: "12px"
+  xl: "16px"
   full: "9999px"
 spacing:
   space-2: "4px"
@@ -78,14 +90,16 @@ Source of truth: `design-tokens.json` (themes `dark`, `light`, `contrast`; valid
 
 - Flat: no shadows on canvas and nodes.
 - Information is never carried by color alone: every node family has a symbol, a border line style and a label.
-- Dense desktop UI; 11px is the floor for functional text (target, see open points).
+- Dense desktop UI. The type scale floor is 12px. The Figma frame sets captions to 10px and list values and rates to 11px.
 
 ## Colors
 
 **The Four Families Rule.** Node types map to four family colors, used only on the node's left bar and corner symbol:
 accounts (bank, deposit, savings, cash) `bank` blue · income `income` green · expense `expense` red · investment `attention` violet. Account and investment fills stay neutral (`surface-elevated`). The Figma board frame tints income and expense fills with their family color.
 
-**The Accent Is an Action Rule.** `interactive` (#fca311 in dark and contrast) marks actions only: the primary "+", the active scenario tab, selection. Never a node type. _Open: light theme uses navy `#14213d` as `interactive`; confirm with Cid._
+**The Accent Is an Action Rule.** `interactive` (#fca311 in dark and contrast) marks the primary "+". Never a node type. The active scenario tab is text on canvas, from the Figma frame.
+
+**Light-theme exception (decided by Cid).** In light, the primary floating "+" is orange `#fca311` with a `#14213d` icon, like dark (`--action-primary*`). Selection outlines, the active tab and focus stay navy `#14213d`, because orange on a light canvas fails 3:1 for non-text contrast.
 
 **The Neutral Amounts Rule.** Balances are neutral text. Green/red (`positive`/`negative`) only on signed flows (+2400 / −1350).
 
@@ -93,7 +107,7 @@ accounts (bank, deposit, savings, cash) `bank` blue · income `income` green · 
 
 ## Typography
 
-Noto Sans for UI, Noto Sans Mono with tabular figures (`font-variant-numeric: tabular-nums`) for every amount, rate and edge label. Token sizes: `font-sm` 12px, `font-md` 14px. Node type labels are uppercase, tracked .05em.
+Noto Sans for UI, Noto Sans Mono with tabular figures (`font-variant-numeric: tabular-nums`) for every amount, rate and edge label. Type scale 12/14/16/20/24 (`--font-sm`, `--font-md`, `--font-lg`, `--font-xl`, `--font-2xl`); nothing below 12px. Node type labels are uppercase 12px, tracked .06em.
 
 ## Layout
 
@@ -101,21 +115,25 @@ Full-window canvas with a dotted background (`canvas-dot`) covering the whole vi
 
 ## Elevation & Depth
 
-Flat by default. **Zero shadows on canvas and nodes.** Selection is an outline, not a shadow. _Open: floating chrome (header, panel, toolbar, dialogs) still uses `--overlay-shadow`; whether "zero shadows" extends to chrome is to decide with Cid._
+**Zero shadows on everything in the plane:** nodes, header, panels, toolbar, zoom, Simula. They are separated by surface + 1px border. One token, `--cf-shadow-overlay` (small), only for overlay layers (popover, menu, dialog). High contrast: no shadows, 2px borders. Selection is an outline, not a shadow.
 
 ## Shapes
 
-- Nodes: fixed radius 8 (`radius-md`) for every type; type is never told by radius.
-- Text buttons, tabs, inputs: 4 (`radius-sm`).
-- Icon-only buttons: circular (`--radius-full`, 50%). Min 32px, 44px for touch areas (toolbar, map controls). Toolbar groups stay pill-shaped.
-- `--radius-full` lives in CSS only until the token schema is extended (follow-up on BIT-198).
-- _Open: `radius-lg` is 48 in the JSON, so dialogs render as pills; the agreed dialog radius was 16._
+Scale (change the token, never the component):
+- `sm` 4: controls, chips, text buttons, tabs.
+- `md` 8: inputs, cards, nodes (every type; type is never told by radius).
+- `lg` 12: popovers, menus.
+- `xl` 16: dialogs (being removed: Alessandro decided to replace every modal with an anchored popover, see `modali.md` in the audit).
+- `full`: icon-only buttons (circle, min 32px, 44px for touch), toolbar groups, zoom and the Simula control (pill, Figma frame).
+- `radius-sm/md/lg` live in `design-tokens.json`; `xl`, `full`, the type scale and `--cf-shadow-overlay` are CSS custom properties until the token schema v2 also updates UI Lab.
 
 ## Components
 
-- **Node:** neutral fill, 1px `border-strong`, 4px left bar in the family color, 14px corner symbol. Symbols: bank filled square · deposit empty square + dashed bar · savings circle · cash pill + dotted border · investment diamond + dashed bar · income up triangle · expense down triangle.
+- **Node:** Figma frame geometry: 2px border, 160px wide, income and expense fills tinted. Symbols: bank filled square · deposit empty square + dashed bar · savings circle · cash pill + dotted border · investment diamond + dashed bar · income "+" · expense "−".
 - **Selection vs focus:** selected = 2px accent outline + handles; keyboard focus = separate `focus` ring offset 2px, no handles; both can show together.
 - **Edges:** `connection` color, one arrowhead in the flow direction; outgoing edges leave from right or bottom ports; mono labels with a canvas halo.
+- **Connection ports:** 11px visual (Figma frame), 24px hit area (`::before`).
+- **Reduced motion:** no movement (no press translate, no port scale); fades and color changes only, 100ms.
 - **Privacy:** amounts and edge labels blurred/replaced; signed placeholders keep green/red (accepted choice).
 - **High contrast:** black surfaces, white text, 2px borders, color only where it means something.
 
@@ -129,5 +147,5 @@ Flat by default. **Zero shadows on canvas and nodes.** Selection is an outline, 
 ### Don't:
 - **Don't** use warm colors (orange/amber) for node types.
 - **Don't** add shadows to nodes or the canvas.
-- **Don't** distinguish types by radius or by colored backgrounds.
+- **Don't** distinguish types by radius. Income and expense may use the Figma tint; other types stay neutral.
 - **Don't** hardcode hex values in `public/styles.css`.
