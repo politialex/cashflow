@@ -9,10 +9,12 @@
   <script src="./public/app.js?v=figma-desktop" type="module"></script>
 </head>
 <body>
-  <dialog id="desktop-required" aria-labelledby="desktop-required-title" aria-describedby="desktop-required-help">
-    <h1 id="desktop-required-title">Apri Cashflow su uno schermo più grande</h1>
-    <p id="desktop-required-help">La board richiede una finestra larga almeno 1024 pixel.</p>
-  </dialog>
+  <div id="desktop-required">
+    <div class="desktop-required-card">
+      <h2 id="desktop-required-title">Apri Cashflow su uno schermo più grande</h2>
+      <p id="desktop-required-help">La board richiede una finestra larga almeno 1024 pixel.</p>
+    </div>
+  </div>
   <a class="skip-link" href="#board-viewport">Vai alla board</a>
   <header class="site-header">
     <a class="brand" href="#board-viewport" aria-label="Cashflow Studio">
@@ -108,7 +110,7 @@
           </button>
           </div>
           <div class="board-action-pair">
-          <button id="open-table" class="icon-button" type="button" aria-label="Vista tabella">
+          <button id="open-table" class="icon-button" type="button" aria-label="Vista tabella" aria-controls="simulation" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M4 14.5h16M10 10v9"/></svg>
           </button>
           <button id="open-backup" class="icon-button" type="button" aria-label="Download e ripristino backup" aria-haspopup="dialog" aria-controls="backup" aria-expanded="false">
@@ -122,7 +124,7 @@
             <summary>Periodi e dettagli</summary>
             <div class="simulation-options">
               <button id="add-simulation-period" type="button">+ Simula periodo</button>
-              <button id="simulation-details" type="button" aria-haspopup="dialog" aria-controls="simulation">Dettagli</button>
+              <button id="simulation-details" type="button" aria-controls="simulation" aria-expanded="false">Dettagli</button>
               <div id="canvas-sim-extra"></div>
             </div>
           </details>
@@ -258,16 +260,27 @@
     </form>
   </div>
 
-  <dialog id="simulation" class="simulation" aria-labelledby="simulation-heading">
-    <div class="dialog-heading"><div><span class="eyebrow">Proiezione</span><h2 id="simulation-heading">Simulazione</h2></div><button id="close-simulation" class="icon-button" type="button" aria-label="Chiudi">×</button></div>
-    <form id="simulation-form" class="simulation-form"><div class="field"><label for="projection-start">Mese iniziale</label><input id="projection-start" name="startMonth" type="month" required></div><div class="field"><label for="projection-length">Orizzonte in mesi</label><input id="projection-length" name="months" type="number" min="1" max="120" value="12" required></div><button class="primary-button" type="submit">Calcola</button></form>
-    <div class="projection-header"><p id="simulation-status" role="status"></p><div class="field"><label for="projection-month">Periodo</label><select id="projection-month" disabled></select></div></div>
-    <div class="table-scroll" role="region" aria-label="Risultati" tabindex="0"><table><thead><tr><th scope="col">Elemento</th><th scope="col">Inizio</th><th scope="col">Entrate</th><th scope="col">Uscite</th><th scope="col">Rendimento</th><th scope="col">Disponibilità</th></tr></thead><tbody id="projection-rows"></tbody></table></div>
-    <details id="projection-event-details" class="summary"><summary>Movimenti del periodo</summary>
-      <div class="table-scroll" role="region" aria-label="Movimenti in ordine di applicazione" tabindex="0">
-        <table><thead><tr><th scope="col">Data</th><th scope="col">Origine</th><th scope="col">Destinazione</th><th scope="col">Cadenza</th><th scope="col">Importo</th></tr></thead><tbody id="projection-movement-rows"></tbody></table>
-      </div>
-    </details>
-  </dialog>
+  <section id="simulation" class="sim-panel" aria-labelledby="simulation-heading" hidden>
+    <div id="sim-panel-handle" class="sim-panel-handle" role="separator" aria-orientation="horizontal" aria-label="Ridimensiona il pannello Simulazione" aria-controls="simulation" aria-valuemin="25" aria-valuemax="70" aria-valuenow="40" tabindex="0"></div>
+    <div class="sim-panel-header">
+      <button id="sim-panel-toggle" class="sim-panel-toggle" type="button" aria-expanded="true" aria-controls="sim-panel-body">
+        <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 8 5 5 5-5"/></svg>
+        <span class="sim-panel-title"><span class="eyebrow">Proiezione</span><span id="simulation-heading">Simulazione</span></span>
+      </button>
+      <p id="sim-panel-summary" class="sim-panel-summary" aria-live="polite"></p>
+      <form id="simulation-form" class="simulation-form"><div class="field"><label for="projection-start">Mese iniziale</label><input id="projection-start" name="startMonth" type="month" required></div><div class="field"><label for="projection-length">Orizzonte in mesi</label><input id="projection-length" name="months" type="number" min="1" max="120" value="12" required></div><button class="primary-button" type="submit">Calcola</button></form>
+      <div class="field sim-panel-period"><label for="projection-month">Periodo</label><select id="projection-month" disabled></select></div>
+      <button id="close-simulation" class="icon-button" type="button" aria-label="Chiudi simulazione">×</button>
+    </div>
+    <div id="sim-panel-body" class="sim-panel-body">
+      <p id="simulation-status" class="field-help" role="status"></p>
+      <div class="table-scroll" role="region" aria-label="Risultati" tabindex="0"><table><thead><tr><th scope="col">Elemento</th><th scope="col">Inizio</th><th scope="col">Entrate</th><th scope="col">Uscite</th><th scope="col">Rendimento</th><th scope="col">Disponibilità</th></tr></thead><tbody id="projection-rows"></tbody></table></div>
+      <details id="projection-event-details" class="summary"><summary>Movimenti del periodo</summary>
+        <div class="table-scroll" role="region" aria-label="Movimenti in ordine di applicazione" tabindex="0">
+          <table><thead><tr><th scope="col">Data</th><th scope="col">Origine</th><th scope="col">Destinazione</th><th scope="col">Cadenza</th><th scope="col">Importo</th></tr></thead><tbody id="projection-movement-rows"></tbody></table>
+        </div>
+      </details>
+    </div>
+  </section>
 </body>
 </html>
