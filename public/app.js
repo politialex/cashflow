@@ -343,11 +343,14 @@ function screenToWorld(clientX, clientY) {
 function applyCamera() {
   const displayX = Math.round(camera.x);
   const displayY = Math.round(camera.y);
+  const period = grid * camera.zoom;
+  const wrap = (value) => ((value % period) + period) % period;
   canvas.style.zoom = camera.zoom;
   canvas.style.transform = 'translate(' + displayX / camera.zoom + 'px,' + displayY / camera.zoom + 'px)';
-  viewport.style.setProperty('--grid-screen', grid * camera.zoom + 'px');
-  viewport.style.setProperty('--grid-x', displayX % (grid * camera.zoom) + 'px');
-  viewport.style.setProperty('--grid-y', displayY % (grid * camera.zoom) + 'px');
+  viewport.style.setProperty('--grid-screen', period + 'px');
+  viewport.style.setProperty('--grid-x', wrap(displayX) + 'px');
+  viewport.style.setProperty('--grid-y', wrap(displayY) + 'px');
+  viewport.classList.toggle('is-zoomed-out', camera.zoom < 0.7);
   get('zoom-level').value = Math.round(camera.zoom * 100) + '%';
   saveCamera();
 }
@@ -561,17 +564,57 @@ function bestSides(from, to) {
   const toSize = nodeSize(to);
   const dx = (to.x + toSize.width / 2) - (from.x + fromSize.width / 2);
   const dy = (to.y + toSize.height / 2) - (from.y + fromSize.height / 2);
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ['right', 'left'] : ['left', 'right'];
-  return dy >= 0 ? ['bottom', 'top'] : ['top', 'bottom'];
+  const fromSide = dy > 0 && (dx <= 0 || dy >= dx) ? 'bottom' : 'right';
+  const toSide = fromSide === 'bottom' ? (dy >= 0 ? 'top' : 'bottom') : (dx >= 0 ? 'left' : 'right');
+  return [fromSide, toSide];
 }
 
-function edgePath(start, end, startSide) {
+function edgeCurve(start, end, startSide) {
   const horizontal = startSide === 'left' || startSide === 'right';
   const distance = Math.max(48, Math.min(180, (horizontal ? Math.abs(end.x - start.x) : Math.abs(end.y - start.y)) * .48));
   const direction = startSide === 'left' || startSide === 'top' ? -1 : 1;
   const first = horizontal ? { x: start.x + distance * direction, y: start.y } : { x: start.x, y: start.y + distance * direction };
   const second = horizontal ? { x: end.x - distance * direction, y: end.y } : { x: end.x, y: end.y - distance * direction };
-  return 'M ' + start.x + ' ' + start.y + ' C ' + first.x + ' ' + first.y + ', ' + second.x + ' ' + second.y + ', ' + end.x + ' ' + end.y;
+  return { start, first, second, end };
+}
+
+function cubicPath(p0, p1, p2, p3) {
+  return 'M ' + p0.x + ' ' + p0.y + ' C ' + p1.x + ' ' + p1.y + ', ' + p2.x + ' ' + p2.y + ', ' + p3.x + ' ' + p3.y;
+}
+
+function edgePath(start, end, startSide) {
+  const curve = edgeCurve(start, end, startSide);
+  return cubicPath(curve.start, curve.first, curve.second, curve.end);
+}
+
+function cubicEndUnit(p0, p1, p2, p3) {
+  let dx = p3.x - p2.x;
+  let dy = p3.y - p2.y;
+  if (!dx && !dy) {
+    dx = p3.x - p1.x;
+    dy = p3.y - p1.y;
+  }
+  if (!dx && !dy) {
+    dx = p3.x - p0.x;
+    dy = p3.y - p0.y;
+  }
+  const length = Math.hypot(dx, dy) || 1;
+  return { x: dx / length, y: dy / length };
+}
+
+function appendFlowArrow(group, start, end, startSide, className) {
+  const { start: p0, first, second, end: tip } = edgeCurve(start, end, startSide);
+  const unit = cubicEndUnit(p0, first, second, tip);
+  const length = 10;
+  const width = 8;
+  const base = { x: tip.x - unit.x * length, y: tip.y - unit.y * length };
+  const left = { x: base.x - unit.y * (width / 2), y: base.y + unit.x * (width / 2) };
+  const right = { x: base.x + unit.y * (width / 2), y: base.y - unit.x * (width / 2) };
+  group.append(svgElement('path', { class: className, d: cubicPath(p0, first, second, base) }));
+  group.append(svgElement('polygon', {
+    class: 'edge-arrow',
+    points: [left, tip, right].map((point) => point.x + ',' + point.y).join(' '),
+  }));
 }
 
 function svgElement(name, attributes = {}) {
@@ -581,11 +624,7 @@ function svgElement(name, attributes = {}) {
 }
 
 function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
-  const defs = svgElement('defs');
-  const marker = svgElement('marker', { id: 'flow-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' });
-  marker.append(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 z' }));
-  defs.append(marker);
-  const content = [defs];
+  const content = [];
   for (const transfer of board.transfers) {
     const from = nodes.find(({ id }) => id === transfer.from);
     const to = nodes.find(({ id }) => id === transfer.to);
@@ -595,7 +634,7 @@ function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
     const group = svgElement('g', { class: 'edge-group' + (selected?.id === transfer.id ? ' is-selected' : ''), 'data-id': transfer.id, tabindex: '0', role: 'button', 'aria-label': nodeName(transfer.from) + ' verso ' + nodeName(transfer.to) });
     const d = edgePath(start, end, fromSide);
     group.append(svgElement('path', { class: 'edge-hit', d }));
-    group.append(svgElement('path', { class: 'board-edge', d, 'marker-end': 'url(#flow-arrow)' }));
+    appendFlowArrow(group, start, end, fromSide, 'board-edge');
     const flow = linkedFlowNode(from, to);
     const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
       && ((transfer.mode === 'fixed' && transfer.amountCents === Math.abs(signedFlow(flow)))
@@ -786,7 +825,6 @@ function renderBoard(firstMonth) {
     card.style.left = node.x + 'px';
     card.style.top = node.y + 'px';
     const balance = createAmount('node-balance', account ? money(result.balance) : (signedFlow(node) >= 0 ? '+' : '−') + money(Math.abs(signedFlow(node))));
-    if (account && result.balance !== 0) balance.classList.add(result.balance > 0 ? 'positive' : 'negative');
     const provider = providerName(node);
     const metadata = createText('node-type', provider ? types[node.type] + ' · ' + provider : types[node.type]);
     if (provider) metadata.title = provider;
@@ -860,7 +898,8 @@ function renderEditorSummary(node) {
     const amount = document.createElement('dd');
     term.textContent = label;
     writeAmount(amount, money(value));
-    if (label === 'Disponibilità' && value !== 0) amount.className = value > 0 ? 'positive' : 'negative';
+    if (label === 'Entrate' && value > 0) amount.className = 'positive';
+    if (label === 'Uscite' && value > 0) amount.className = 'negative';
     details.append(term, amount);
   }
   const summary = get('quick-node-summary');
@@ -972,10 +1011,19 @@ function drawProjection(periods, selection) {
     name.scope = 'row';
     name.textContent = nodeName(result.id);
     row.append(name);
-    for (const value of [result.opening, result.inflow, result.outflow, result.interest, result.balance]) {
+    const columns = [
+      ['opening', result.opening],
+      ['inflow', result.inflow],
+      ['outflow', result.outflow],
+      ['interest', result.interest],
+      ['balance', result.balance],
+    ];
+    for (const [key, value] of columns) {
       const cell = row.insertCell();
       writeAmount(cell, money(value));
-      if (value < 0) cell.className = 'negative';
+      if (key === 'inflow' && value > 0) cell.className = 'positive';
+      if ((key === 'outflow' && value > 0) || (key === 'interest' && value < 0)) cell.className = 'negative';
+      if (key === 'interest' && value > 0) cell.className = 'positive';
     }
     return row;
   }));
@@ -1658,12 +1706,14 @@ function positionScenarioActions() {
 
 function positionScenarioControls() {
   const tab = scenarioTabs.querySelector('[aria-selected="true"]');
-  const left = tab.offsetLeft;
-  const width = tab.offsetWidth;
-  const gap = 3;
-  scenarioOptions.style.left = (left + width - scenarioOptions.offsetWidth - gap) + 'px';
-  scenarioRenameForm.style.left = left + 'px';
-  scenarioRenameForm.style.width = width + 'px';
+  const parent = scenarioOptions.offsetParent ?? scenarioOptions.parentElement;
+  const tabBox = tab.getBoundingClientRect();
+  const parentBox = parent.getBoundingClientRect();
+  const inset = 4;
+  scenarioOptions.style.left = Math.floor(tabBox.right - parentBox.left - scenarioOptions.offsetWidth - inset) + 'px';
+  scenarioOptions.style.top = Math.round(tabBox.top - parentBox.top + (tabBox.height - scenarioOptions.offsetHeight) / 2) + 'px';
+  scenarioRenameForm.style.left = (tabBox.left - parentBox.left) + 'px';
+  scenarioRenameForm.style.width = tabBox.width + 'px';
   positionScenarioActions();
 }
 
@@ -1972,13 +2022,18 @@ function makeDemoBoard() {
   Object.assign(deposit, { name: 'Conto deposito', openingCents: 500_000, annualRate: 2 });
   const investment = makeNode('investment', 950, 820);
   Object.assign(investment, { name: 'Investimenti', openingCents: 800_000, annualRate: 4 });
+  const savings = makeNode('savings', 160, 800);
+  Object.assign(savings, { name: 'Fondo risparmio', openingCents: 300_000 });
+  const cash = makeNode('cash', 160, 200);
+  Object.assign(cash, { name: 'Contanti', openingCents: 40_000 });
   const transfers = [
     { ...makeTransfer(salary, bank), mode: 'percent', amountCents: 0, percent: 100 },
     { ...makeTransfer(bank, bills), amountCents: 135_000 },
     { ...makeTransfer(bank, deposit), amountCents: 60_000 },
     { ...makeTransfer(bank, investment), amountCents: 30_000 },
+    { ...makeTransfer(bank, savings), amountCents: 20_000 },
   ];
-  return { nodes: [salary, bank, bills, deposit, investment], transfers };
+  return { nodes: [salary, bank, bills, deposit, investment, savings, cash], transfers };
 }
 
 const canvasSim = get('canvas-simulation');
@@ -2071,6 +2126,7 @@ function renderCanvasTargets(focusIndex = null) {
     });
     const remove = document.createElement('button');
     remove.type = 'button';
+    remove.className = 'icon-button';
     remove.textContent = '×';
     remove.setAttribute('aria-label', 'Rimuovi periodo ' + (index + 1));
     remove.disabled = canvasTargets.length === 1;
