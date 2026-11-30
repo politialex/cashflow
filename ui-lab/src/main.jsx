@@ -23,6 +23,7 @@ import "@mantine/core/styles.css";
 import "@mantine/dates/styles.css";
 import "./ui/tokens.css";
 import "./ui/styles.css";
+import TokenEditor from "./ui/TokenEditor.jsx";
 import {
   theme,
   UiButton,
@@ -53,6 +54,9 @@ const colors = [
   "interactive",
   "positive",
   "negative",
+  "warning",
+  "attention",
+  "deposit",
   "connection",
 ];
 function Catalog() {
@@ -104,6 +108,7 @@ function Catalog() {
                 />
               </Group>
               <Divider label="Fondamenti" />
+              <TokenEditor mode={mode} />
               <Surface>
                 <Group gap="md">
                   {colors.map((c) => (

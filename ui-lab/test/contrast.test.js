@@ -37,9 +37,11 @@ for (const [, theme, block] of css.matchAll(
         "positive",
         "negative",
         "warning",
+        "deposit",
+        "attention",
       ])
         check(role, bg, 4.5);
-      for (const role of ["focus", "connection", "border-strong"])
+      for (const role of ["focus", "connection", "border-strong", "interactive"])
         check(role, bg, 3);
     }
     for (const bg of ["interactive", "interactive-hover"])
