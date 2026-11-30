@@ -1,0 +1,121 @@
+diff --git a/ui-lab/src/main.jsx b/ui-lab/src/main.jsx
+index 3d0d5c1..c7e0287 100644
+--- a/ui-lab/src/main.jsx
++++ b/ui-lab/src/main.jsx
+@@ -4,0 +5 @@ import {
++  Anchor,
+@@ -5,0 +7,2 @@ import {
++  Checkbox,
++  Tooltip,
+@@ -36,3 +38,0 @@ import {
+-import SpringCheck from "./app/effects/SpringCheck";
+-import StatusMark from "./app/effects/StatusMark";
+-import WarmTooltip, { WarmTooltipGroup } from "./app/effects/WarmTooltip";
+@@ -45,0 +46,7 @@ const statuses = {
++const statusColors = {
++  pending: "gray",
++  running: "blue",
++  done: "green",
++  failed: "red",
++};
++const tooltipEvents = { hover: true, focus: true, touch: false };
+@@ -85,3 +92,8 @@ function Catalog() {
+-                  <Text size="xs" c="dimmed" fw={700}>
+-                    Cashflow
+-                  </Text>
++                  <Anchor
++                    href="../"
++                    size="sm"
++                    underline="always"
++                    c="var(--cf-text)"
++                  >
++                    ← Torna alla board
++                  </Anchor>
+@@ -90,2 +102,6 @@ function Catalog() {
+-                    Catalogo di componenti, stati e interazioni. Dati
+-                    dimostrativi.
++                    Anteprima React e Mantine. Puoi provare i temi, gli editor,
++                    i controlli e le schede con dati di esempio.
++                  </Text>
++                  <Text c="dimmed" size="sm">
++                    Per creare scenari, collegare nodi e simulare saldi usa la
++                    board. La palette dell’anteprima è ancora in revisione.
+@@ -137,22 +153,7 @@ function Catalog() {
+-                    <WarmTooltipGroup>
+-                      <Group>
+-                        <WarmTooltip content="Aumenta il valore dimostrativo">
+-                          <UiButton
+-                            variant="filled"
+-                            onClick={() =>
+-                              setAmount((a) =>
+-                                typeof a === "number" ? a + 100 : 100,
+-                              )
+-                            }
+-                          >
+-                            {privacy ? "Incrementa" : "+ 100 €"}
+-                          </UiButton>
+-                        </WarmTooltip>
+-                        <WarmTooltip content="Mostra la conferma">
+-                          <UiButton onClick={() => setModal(true)}>
+-                            Apri dialogo
+-                          </UiButton>
+-                        </WarmTooltip>
+-                        <UiButton disabled>Disabilitato</UiButton>
+-                        <IconButton
+-                          label="Aggiungi importo"
++                    <Group>
++                      <Tooltip
++                        label="Aumenta il valore dimostrativo"
++                        events={tooltipEvents}
++                      >
++                        <UiButton
++                          variant="filled"
+@@ -165,5 +166,24 @@ function Catalog() {
+-                          +
+-                        </IconButton>
+-                      </Group>
+-                    </WarmTooltipGroup>
+-                    <SpringCheck label="Conferma scenario" />
++                          {privacy ? "Incrementa" : "+ 100 €"}
++                        </UiButton>
++                      </Tooltip>
++                      <Tooltip
++                        label="Mostra la conferma"
++                        events={tooltipEvents}
++                      >
++                        <UiButton onClick={() => setModal(true)}>
++                          Apri dialogo
++                        </UiButton>
++                      </Tooltip>
++                      <UiButton disabled>Disabilitato</UiButton>
++                      <IconButton
++                        label="Aggiungi importo"
++                        onClick={() =>
++                          setAmount((a) =>
++                            typeof a === "number" ? a + 100 : 100,
++                          )
++                        }
++                      >
++                        +
++                      </IconButton>
++                    </Group>
++                    <Checkbox label="Conferma scenario" />
+@@ -176 +196,7 @@ function Catalog() {
+-                      <StatusMark status={status} label={statuses[status]} />
++                      <Badge
++                        role="status"
++                        color={statusColors[status]}
++                        variant="outline"
++                      >
++                        {statuses[status]}
++                      </Badge>
+@@ -269 +295,3 @@ function Catalog() {
+-                      <StatusMark status="failed" label="Errore" />
++                      <Badge color="red" variant="outline">
++                        Errore
++                      </Badge>
+@@ -342,2 +370,2 @@ function Catalog() {
+-                    Le card sono dimostrative, non un canvas finanziario
+-                    funzionante.
++                    Seleziona una scheda per vedere lo stato attivo. Gli importi
++                    di esempio cambiano con i controlli di questa pagina.

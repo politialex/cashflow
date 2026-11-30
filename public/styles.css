@@ -143,6 +143,17 @@ button:disabled { opacity: .45; cursor: default; }
 .document-title i { width: 5px; height: 5px; background: var(--positive); border-radius: 50%; }
 .header-actions { display: flex; gap: 8px; margin-left: auto; }
 .header-actions button { min-height: 30px; padding: 4px 10px; font-size: .68rem; }
+.ui-lab-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 8px;
+  color: var(--text);
+  font-size: .72rem;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.ui-lab-link:hover { background: var(--control-hover); border-radius: 4px; }
 #toggle-theme { min-width: 36px; min-height: 36px; padding: 5px; }
 #toggle-theme svg { display: block; width: 18px; height: 18px; margin: auto; }
 #theme-picker { position: fixed; inset: calc(var(--header-bottom) + 8px) var(--edge-right) auto auto; width: min(200px, calc(100vw - 16px)); margin: 0; padding: 8px; border-radius: 4px; }
