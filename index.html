@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
-  <link rel="stylesheet" href="./public/styles.css?v=board-design-tokens">
-  <script src="./public/app.js?v=scenario-anchor" type="module"></script>
+  <link rel="stylesheet" href="./public/styles.css?v=pdf-layout">
+  <script src="./public/app.js?v=pdf-layout" type="module"></script>
 </head>
 <body>
   <a class="skip-link" href="#board-viewport">Vai alla board</a>
@@ -15,25 +15,7 @@
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
       <span>Cashflow <span>Studio</span></span>
     </a>
-    <div class="document-title"><strong>Il mio sistema finanziario</strong><span><i aria-hidden="true"></i> <span id="storage-state" role="status">Caricamento…</span></span></div>
-    <div class="header-actions">
-      <a class="ui-lab-link" href="https://politialex.github.io/cashflow/ui-lab/">Anteprima UI</a>
-      <button id="toggle-nodes" type="button" aria-controls="nodes-panel" aria-expanded="false">Nodi</button>
-      <button id="toggle-theme" type="button" popovertarget="theme-picker" aria-label="Tema: Scuro" title="Tema: Scuro">
-        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-          <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
-          <path d="M10 2.5a7.5 7.5 0 0 1 0 15Z" fill="currentColor"></path>
-        </svg>
-      </button>
-      <div id="theme-picker" popover>
-        <fieldset>
-          <legend>Tema</legend>
-          <label><input type="radio" name="theme" value="dark" checked> Scuro</label>
-          <label><input type="radio" name="theme" value="light"> Chiaro</label>
-          <label><input type="radio" name="theme" value="contrast"> Alto contrasto</label>
-        </fieldset>
-      </div>
-    </div>
+    <span id="storage-state" class="visually-hidden" role="status">Caricamento…</span>
     <div class="scenario-bar" aria-label="Gestione scenari">
       <div class="scenario-strip">
         <div id="scenario-tabs" role="tablist" aria-label="Scenari"></div>
@@ -50,18 +32,35 @@
       </div>
       <button id="scenario-create" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor">+</button>
     </div>
+    <div class="header-actions">
+      <button id="toggle-nodes" type="button" aria-controls="nodes-panel" aria-expanded="false">Nodi</button>
+      <button id="toggle-theme" type="button" popovertarget="theme-picker" aria-label="Tema: Scuro" title="Tema: Scuro">
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+          <path d="M10 2.5a7.5 7.5 0 0 1 0 15Z" fill="currentColor"></path>
+        </svg>
+      </button>
+      <div id="theme-picker" popover>
+        <fieldset>
+          <legend>Tema</legend>
+          <label><input type="radio" name="theme" value="dark" checked> Scuro</label>
+          <label><input type="radio" name="theme" value="light"> Chiaro</label>
+          <label><input type="radio" name="theme" value="contrast"> Alto contrasto</label>
+        </fieldset>
+        <a class="ui-lab-link" href="https://politialex.github.io/cashflow/ui-lab/">Anteprima UI</a>
+      </div>
+    </div>
   </header>
 
   <main>
     <section id="scenario-panel" class="workspace" role="tabpanel" aria-label="Mappa dei flussi finanziari">
       <aside id="nodes-panel" class="nodes-panel" aria-labelledby="nodes-heading" hidden>
         <div class="panel-heading">
-          <div><span class="eyebrow">Mappa</span><h1 id="nodes-heading">Elementi</h1></div>
-          <button id="panel-add-node" class="icon-button" type="button" aria-label="Aggiungi nodo" aria-haspopup="dialog" aria-controls="new-node-dialog">+</button>
+          <h1 id="nodes-heading">Elementi</h1>
+          <button id="close-nodes" class="icon-button" type="button" aria-label="Chiudi pannello Elementi"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M8 4v12"/></svg></button>
         </div>
         <p id="node-list-empty" class="empty-copy">Aggiungi conti, entrate e spese. Compariranno qui.</p>
         <div id="node-list" class="node-list"></div>
-        <div class="panel-tip"><strong>Connessioni rapide</strong><p>Trascina un punto sul bordo di un nodo fino al nodo di destinazione.</p></div>
       </aside>
 
       <div class="board-surface">
@@ -75,9 +74,13 @@
         </div>
         <p id="board-status" role="status" aria-live="polite"></p>
         <div class="zoom-controls" role="group" aria-label="Navigazione della board">
+          <div class="zoom-pair">
           <button id="zoom-in" type="button" aria-label="Aumenta zoom">+</button>
           <button id="zoom-out" type="button" aria-label="Riduci zoom">−</button>
-          <button id="fit-view" type="button" aria-label="Adatta la vista a tutti i nodi">Adatta</button>
+          </div>
+          <button id="fit-view" type="button" aria-label="Adatta la vista a tutti i nodi" title="Adatta la vista a tutti i nodi">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+          </button>
           <button id="toggle-fullscreen" type="button" aria-label="Schermo intero" aria-pressed="false" title="Attiva schermo intero">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <path class="fullscreen-enter" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"></path>
@@ -87,31 +90,48 @@
           <output id="zoom-level" aria-label="Livello di zoom">100%</output>
         </div>
         <div class="board-tools" role="group" aria-label="Azioni della board">
+          <div class="board-action-pair">
           <button id="add-node" class="primary-button" type="button" aria-label="Aggiungi" aria-haspopup="dialog" aria-controls="new-node-dialog">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
           </button>
           <button id="add-transfer" type="button" aria-label="Collega" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v9h9"/></svg>
           </button>
-          <button id="open-currency" type="button" aria-label="Valuta di visualizzazione: EUR"><span data-currency-code aria-hidden="true">EUR</span></button>
+          </div>
+          <div class="board-action-pair">
+          <button id="open-currency" type="button" aria-label="Valuta di visualizzazione: EUR"><span data-currency-code aria-hidden="true">€</span></button>
           <button id="toggle-privacy" type="button" aria-label="Nascondi importi" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="privacy-slash" d="m4 4 16 16"/></svg>
           </button>
+          </div>
+          <div class="board-action-pair">
           <button id="open-table" type="button" aria-label="Vista tabella">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M4 14.5h16M10 10v9"/></svg>
           </button>
           <button id="open-backup" type="button" aria-label="Download e ripristino backup" aria-haspopup="dialog" aria-controls="backup">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>
           </button>
+          </div>
         </div>
-        <button id="open-simulation" class="simulation-control" type="button" aria-expanded="false" aria-controls="canvas-simulation"><span class="tool-icon" aria-hidden="true">▶</span>Simula</button>
-          <section id="canvas-simulation" aria-label="Simulazione sulla board" hidden>
-            <div class="quick-heading"><h2>Simulazione sulla board</h2><button id="close-canvas-simulation" type="button" aria-label="Chiudi simulazione sulla board">×</button></div>
-            <div class="field"><label for="canvas-sim-start">Da</label><input id="canvas-sim-start" type="month"></div>
+        <button id="open-simulation" class="simulation-control" type="button" aria-expanded="false" aria-controls="canvas-simulation"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3.5 16 10 6 16.5Z"/></svg>Simula</button>
+        <section id="canvas-simulation" aria-label="Simulazione sulla board" hidden>
+          <details id="canvas-sim-options">
+            <summary>Periodi e dettagli</summary>
+            <div class="simulation-options">
+              <button id="add-simulation-period" type="button">+ Simula periodo</button>
+              <button id="simulation-details" type="button" aria-haspopup="dialog" aria-controls="simulation">Dettagli</button>
+              <div id="canvas-sim-extra"></div>
+            </div>
+          </details>
+          <div class="simulation-range">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 10h18"/></svg>
+            <label class="simulation-month"><span id="canvas-sim-start-caption" aria-hidden="true"></span><input id="canvas-sim-start" type="month" aria-label="Mese iniziale"></label>
+            <span class="simulation-arrow" aria-hidden="true">→</span>
             <div id="canvas-sim-targets"></div>
-            <p id="canvas-sim-status" class="field-help" role="status"></p>
-            <div class="editor-actions"><button id="add-simulation-period" type="button">+ Simula periodo</button><button id="simulation-details" type="button" aria-haspopup="dialog" aria-controls="simulation">Dettagli</button></div>
-          </section>
+            <button id="close-canvas-simulation" type="button" aria-label="Chiudi simulazione sulla board">×</button>
+          </div>
+          <p id="canvas-sim-status" class="field-help visually-hidden" role="status"></p>
+        </section>
 
       </div>
 
@@ -182,7 +202,7 @@
 
   <div id="new-node-dialog" class="context-popover" popover="manual" role="dialog" aria-labelledby="new-node-title">
     <form id="new-node-form">
-      <div class="quick-heading"><h2 id="new-node-title">Cosa vuoi aggiungere?</h2><button id="close-new-node" type="button" aria-label="Chiudi selettore">×</button></div>
+      <h2 id="new-node-title" class="visually-hidden">Cosa vuoi aggiungere?</h2><button id="close-new-node" class="visually-hidden" type="button" aria-label="Chiudi selettore">×</button>
       <div class="node-chooser-content">
         <div class="node-type-grid">
           <button type="submit" name="type" value="bank"><span class="type-icon" aria-hidden="true">▤</span><span><strong>Conto</strong><small>Saldo e movimenti</small></span></button>
@@ -192,7 +212,6 @@
           <button type="submit" name="type" value="source"><span class="type-icon" aria-hidden="true">+</span><span><strong>Entrata</strong><small>Stipendio o altra fonte</small></span></button>
           <button type="submit" name="type" value="expense"><span class="type-icon" aria-hidden="true">−</span><span><strong>Spesa</strong><small>Uscita mensile</small></span></button>
         </div>
-        <div id="new-node-preview" aria-hidden="true"></div>
       </div>
     </form>
   </div>
