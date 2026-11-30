@@ -9,6 +9,21 @@ try {
   console.warn('Palette predefinita in uso.', error);
 }
 
+const desktopRequired = document.getElementById('desktop-required');
+const desktopViewport = matchMedia('(min-width: 1024px)');
+
+function updateViewportAvailability() {
+  if (desktopViewport.matches) desktopRequired.close();
+  else if (!desktopRequired.open) desktopRequired.showModal();
+}
+
+desktopRequired.addEventListener('cancel', (event) => event.preventDefault());
+desktopViewport.addEventListener('change', updateViewportAvailability);
+updateViewportAvailability();
+if (!desktopViewport.matches) await new Promise((resolve) => {
+  desktopViewport.addEventListener('change', resolve, { once: true });
+});
+
 const cameraKey = 'cashflow-studio.camera.v1';
 const privacyKey = 'cashflow-studio.privacy.v1';
 const themeKey = 'cashflow-studio.theme.v1';
@@ -82,7 +97,6 @@ const backupDialog = get('backup');
 const backupFile = get('backup-file');
 const backupStatus = get('backup-status');
 const restoreBackupButton = get('restore-backup');
-const mobilePanels = matchMedia('(max-width: 900px)');
 const nodesPanel = get('nodes-panel');
 const toggleNodes = get('toggle-nodes');
 const closeNodes = get('close-nodes');
@@ -180,7 +194,7 @@ const signedFlow = (node) => node.monthlyInCents - (node.sharedExpense
 const id = () => crypto.randomUUID();
 const snap = (value) => Math.round(value / grid) * grid;
 const nodeIsAccount = (node) => accountTypes.has(node.type);
-const nodeSize = (node) => nodeIsAccount(node) ? { width: 240, height: 124 } : { width: 176, height: 74 };
+const nodeSize = (node) => nodeIsAccount(node) ? { width: 160, height: 84 } : { width: 160, height: 58 };
 function boundPosition(type, x, y, snapToGrid = false) {
   const { width, height } = nodeSize({ type });
   const limit = (value, max) => Math.max(0, Math.min(
@@ -323,11 +337,11 @@ function redo() {
   writeStatus('Modifica ripristinata.');
 }
 
-function updatePanels(open = false) {
-  const mobile = mobilePanels.matches;
-  const visible = mobile ? open : desktopNodesOpen;
-  const restoreFocus = !visible && nodesPanel.contains(document.activeElement);
+function updatePanels() {
+  const visible = desktopNodesOpen;
+  const restoreFocus = !visible && (nodesPanel.contains(document.activeElement) || document.activeElement === closeNodes);
   nodesPanel.hidden = !visible;
+  closeNodes.hidden = !visible;
   toggleNodes.setAttribute('aria-expanded', String(visible));
   if (restoreFocus) toggleNodes.focus();
 }
@@ -350,7 +364,7 @@ function applyCamera() {
   viewport.style.setProperty('--grid-screen', period + 'px');
   viewport.style.setProperty('--grid-x', wrap(displayX) + 'px');
   viewport.style.setProperty('--grid-y', wrap(displayY) + 'px');
-  viewport.classList.toggle('is-zoomed-out', camera.zoom < 0.7);
+  viewport.classList.toggle('is-zoomed-out', camera.zoom < 0.5);
   get('zoom-level').value = Math.round(camera.zoom * 100) + '%';
   saveCamera();
 }
@@ -459,7 +473,6 @@ function fitView(nodes = board.nodes) {
 }
 
 function fitSelection() {
-  if (mobilePanels.matches && !nodesPanel.hidden) updatePanels();
   const transfer = selected?.kind === 'transfer' && board.transfers.find(({ id }) => id === selected.id);
   const nodes = board.nodes.filter(({ id }) => transfer ? id === transfer.from || id === transfer.to : isNodeSelected(id));
   fitView(nodes.length ? nodes : board.nodes);
@@ -605,8 +618,8 @@ function cubicEndUnit(p0, p1, p2, p3) {
 function appendFlowArrow(group, start, end, startSide, className) {
   const { start: p0, first, second, end: tip } = edgeCurve(start, end, startSide);
   const unit = cubicEndUnit(p0, first, second, tip);
-  const length = 10;
-  const width = 8;
+  const length = 7;
+  const width = 6;
   const base = { x: tip.x - unit.x * length, y: tip.y - unit.y * length };
   const left = { x: base.x - unit.y * (width / 2), y: base.y + unit.x * (width / 2) };
   const right = { x: base.x + unit.y * (width / 2), y: base.y - unit.x * (width / 2) };
@@ -825,6 +838,7 @@ function renderBoard(firstMonth) {
     card.style.left = node.x + 'px';
     card.style.top = node.y + 'px';
     const balance = createAmount('node-balance', account ? money(result.balance) : (signedFlow(node) >= 0 ? '+' : '−') + money(Math.abs(signedFlow(node))));
+    if (account && result.balance !== 0) balance.classList.add(result.balance > 0 ? 'balance-credit' : 'balance-debit');
     const provider = providerName(node);
     const metadata = createText('node-type', provider ? types[node.type] + ' · ' + provider : types[node.type]);
     if (provider) metadata.title = provider;
@@ -951,18 +965,13 @@ function renderNodeList(firstMonth) {
     item.append(createText('list-name', label), createAmount(amountClass, amount));
     item.addEventListener('click', () => {
       updateSelection({ kind: 'node', id: node.id });
-      if (mobilePanels.matches) updatePanels();
       const size = nodeSize(node);
       const center = visibleBoardCenter();
       const rect = viewport.getBoundingClientRect();
       camera.x = center.x - rect.left - (node.x + size.width / 2) * camera.zoom;
       camera.y = center.y - rect.top - (node.y + size.height / 2) * camera.zoom;
       applyCamera();
-      if (mobilePanels.matches) {
-        viewport.focus({ preventScroll: true });
-      } else {
-        list.querySelector('[data-id="' + CSS.escape(node.id) + '"]')?.focus({ preventScroll: true });
-      }
+      list.querySelector('[data-id="' + CSS.escape(node.id) + '"]')?.focus({ preventScroll: true });
     });
     return item;
   }
@@ -1492,15 +1501,14 @@ viewport.addEventListener('dblclick', (event) => {
 });
 
 toggleNodes.addEventListener('click', () => {
-  if (!mobilePanels.matches) desktopNodesOpen = !desktopNodesOpen;
-  updatePanels(nodesPanel.hidden);
+  desktopNodesOpen = true;
+  updatePanels();
   if (!nodesPanel.hidden) closeNodes.focus();
 });
 closeNodes.addEventListener('click', () => {
-  if (!mobilePanels.matches) desktopNodesOpen = false;
+  desktopNodesOpen = false;
   updatePanels();
 });
-mobilePanels.addEventListener('change', () => updatePanels());
 updatePanels();
 
 get('zoom-in').addEventListener('click', () => setZoom(camera.zoom + .15));
@@ -1600,7 +1608,6 @@ newNodeForm.addEventListener('submit', (event) => {
     origin ? 'Elemento aggiunto e collegato.' : 'Elemento aggiunto.')) {
     closeNewNode(false);
     setConnectMode(false);
-    if (mobilePanels.matches) updatePanels();
     openQuickEditor('node', node.id);
   }
 });
@@ -2232,7 +2239,7 @@ get('simulation-form').addEventListener('submit', (event) => {
 get('projection-month').addEventListener('change', () => drawProjection(simulateBoard(board, horizon, projectionStart), get('projection-month').value));
 
 document.addEventListener('keydown', (event) => {
-  if (backupDialog.open || scenarioEditor.open || currencyDialog.open || event.target.matches('input, select, textarea') || quickTarget || nodeDraft) return;
+  if (desktopRequired.open || backupDialog.open || scenarioEditor.open || currencyDialog.open || event.target.matches('input, select, textarea') || quickTarget || nodeDraft) return;
   if (drag?.kind === 'node' && event.key !== 'Escape') return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
