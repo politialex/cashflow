@@ -1,5 +1,5 @@
 diff --git a/ui-lab/src/main.jsx b/ui-lab/src/main.jsx
-index 3d0d5c1..c7e0287 100644
+index e7a44c6..2f6c5c7 100644
 --- a/ui-lab/src/main.jsx
 +++ b/ui-lab/src/main.jsx
 @@ -4,0 +5 @@ import {
@@ -7,11 +7,11 @@ index 3d0d5c1..c7e0287 100644
 @@ -5,0 +7,2 @@ import {
 +  Checkbox,
 +  Tooltip,
-@@ -36,3 +38,0 @@ import {
+@@ -37,3 +39,0 @@ import {
 -import SpringCheck from "./app/effects/SpringCheck";
 -import StatusMark from "./app/effects/StatusMark";
 -import WarmTooltip, { WarmTooltipGroup } from "./app/effects/WarmTooltip";
-@@ -45,0 +46,7 @@ const statuses = {
+@@ -46,0 +47,7 @@ const statuses = {
 +const statusColors = {
 +  pending: "gray",
 +  running: "blue",
@@ -19,7 +19,7 @@ index 3d0d5c1..c7e0287 100644
 +  failed: "red",
 +};
 +const tooltipEvents = { hover: true, focus: true, touch: false };
-@@ -85,3 +92,8 @@ function Catalog() {
+@@ -89,3 +96,8 @@ function Catalog() {
 -                  <Text size="xs" c="dimmed" fw={700}>
 -                    Cashflow
 -                  </Text>
@@ -31,7 +31,7 @@ index 3d0d5c1..c7e0287 100644
 +                  >
 +                    ← Torna alla board
 +                  </Anchor>
-@@ -90,2 +102,6 @@ function Catalog() {
+@@ -94,2 +106,6 @@ function Catalog() {
 -                    Catalogo di componenti, stati e interazioni. Dati
 -                    dimostrativi.
 +                    Anteprima React e Mantine. Puoi provare i temi, gli editor,
@@ -40,7 +40,7 @@ index 3d0d5c1..c7e0287 100644
 +                  <Text c="dimmed" size="sm">
 +                    Per creare scenari, collegare nodi e simulare saldi usa la
 +                    board. La palette dell’anteprima è ancora in revisione.
-@@ -137,22 +153,7 @@ function Catalog() {
+@@ -142,22 +158,7 @@ function Catalog() {
 -                    <WarmTooltipGroup>
 -                      <Group>
 -                        <WarmTooltip content="Aumenta il valore dimostrativo">
@@ -70,7 +70,7 @@ index 3d0d5c1..c7e0287 100644
 +                      >
 +                        <UiButton
 +                          variant="filled"
-@@ -165,5 +166,24 @@ function Catalog() {
+@@ -170,5 +171,24 @@ function Catalog() {
 -                          +
 -                        </IconButton>
 -                      </Group>
@@ -100,7 +100,7 @@ index 3d0d5c1..c7e0287 100644
 +                      </IconButton>
 +                    </Group>
 +                    <Checkbox label="Conferma scenario" />
-@@ -176 +196,7 @@ function Catalog() {
+@@ -181 +201,7 @@ function Catalog() {
 -                      <StatusMark status={status} label={statuses[status]} />
 +                      <Badge
 +                        role="status"
@@ -109,12 +109,12 @@ index 3d0d5c1..c7e0287 100644
 +                      >
 +                        {statuses[status]}
 +                      </Badge>
-@@ -269 +295,3 @@ function Catalog() {
+@@ -274 +300,3 @@ function Catalog() {
 -                      <StatusMark status="failed" label="Errore" />
 +                      <Badge color="red" variant="outline">
 +                        Errore
 +                      </Badge>
-@@ -342,2 +370,2 @@ function Catalog() {
+@@ -347,2 +375,2 @@ function Catalog() {
 -                    Le card sono dimostrative, non un canvas finanziario
 -                    funzionante.
 +                    Seleziona una scheda per vedere lo stato attivo. Gli importi

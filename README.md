@@ -73,7 +73,7 @@ Il pacchetto è disponibile anche in [GitHub Packages](https://github.com/politi
 ## Hosted UI Lab preview
 
 The static review snapshot under `ui-lab/` uses the foundation commit
-[`d2c2e01`](https://github.com/politialex/cashflow/commit/d2c2e010137cd2163d3aa82b31cd327cc4b6948c).
+[`840b10a`](https://github.com/politialex/cashflow/commit/840b10a144d5a6ff013ddf9e773dea32b3b00aa1).
 The public preview patch adds board navigation and uses Mantine controls in
 place of the adapted React Bits effects. Only GitHub Pages hosts this snapshot.
 
