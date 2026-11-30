@@ -1722,6 +1722,13 @@ function positionScenarioControls() {
   scenarioRenameForm.style.left = (tabBox.left - parentBox.left) + 'px';
   scenarioRenameForm.style.width = tabBox.width + 'px';
   positionScenarioActions();
+  syncScenarioOverflow();
+}
+
+function syncScenarioOverflow() {
+  const maxScroll = scenarioStrip.scrollWidth - scenarioStrip.clientWidth;
+  scenarioStrip.classList.toggle('is-overflow-start', scenarioStrip.scrollLeft > 1);
+  scenarioStrip.classList.toggle('is-overflow-end', maxScroll - scenarioStrip.scrollLeft > 1);
 }
 
 function displayCurrencyKey() {
@@ -1822,6 +1829,7 @@ function renderScenarioTabs(focus = false) {
   positionScenarioControls();
   if (focus) active.focus({ preventScroll: true });
   active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  syncScenarioOverflow();
 }
 
 function endScenarioRename(restoreFocus = false) {
@@ -1931,7 +1939,10 @@ scenarioOptions.addEventListener('click', (event) => {
   scenarioActions.showPopover({ source: scenarioOptions });
   positionScenarioActions();
 });
-scenarioStrip.addEventListener('scroll', positionScenarioActions);
+scenarioStrip.addEventListener('scroll', () => {
+  positionScenarioActions();
+  syncScenarioOverflow();
+});
 window.addEventListener('resize', positionScenarioControls);
 
 function openScenarioEditor(action) {
