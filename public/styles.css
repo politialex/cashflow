@@ -317,6 +317,12 @@ h3 { font-size: var(--font-sm); }
 .edge-group { color: var(--edge); cursor: pointer; outline: none; transition: color .15s; }
 .edge-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; }
 .board-edge { fill: none; stroke: currentColor; stroke-width: 2; pointer-events: none; }
+.board-edge--entering {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: board-edge-enter .22s ease-out forwards;
+}
+@keyframes board-edge-enter { to { stroke-dashoffset: 0; } }
 .edge-group:hover, .edge-group.is-selected { color: var(--accent); }
 .edge-group.is-selected .board-edge { stroke-width: 3; }
 .edge-group:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
@@ -342,6 +348,11 @@ h3 { font-size: var(--font-sm); }
   transition: background-color .14s ease, border-color .14s ease, outline-color .14s ease;
 }
 .board-node:active { cursor: grabbing; }
+.board-node--entering { animation: board-node-enter .18s cubic-bezier(.2, .75, .3, 1) both; }
+@keyframes board-node-enter {
+  from { opacity: 0; transform: translateY(6px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
 .account-node { width: 240px; height: 124px; grid-template-columns: minmax(0, 1fr) auto; padding: 14px 36px 14px 16px; }
 .compact-node { width: 176px; height: 74px; padding: 10px 32px 10px 14px; }
 .board-node::before {
@@ -622,6 +633,7 @@ input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition-property: opacity, color, background-color, border-color, outline-color !important; transition-duration: 100ms !important; }
+  .board-edge--entering { stroke-dasharray: none; stroke-dashoffset: 0; }
   button:active:not(:disabled), .simulation-control:active:not(:disabled) { transform: none; }
   .simulation-control:active:not(:disabled) { transform: translateX(-50%); }
   .node-port:hover { transform: translate(-50%, -50%); }

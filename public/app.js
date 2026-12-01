@@ -4,6 +4,7 @@ import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-st
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
 import { createPopoverController, describeRestore, isCurrencyDirty, validateScenarioName } from './anchored-popover.js';
+import { createBoardMotionMarkers } from './board-motion.js?v=board-motion';
 
 const popovers = createPopoverController();
 
@@ -40,6 +41,7 @@ let displayCurrency = 'EUR';
 let displayRate = 1;
 let displayFormatter = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 const percent = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
+const boardMotion = createBoardMotionMarkers();
 const types = {
   bank: 'Conto bancario', deposit: 'Conto deposito', investment: 'Investimento',
   savings: 'Risparmio', cash: 'Liquidità', source: 'Entrata', expense: 'Spesa', other: 'Altro',
@@ -631,11 +633,13 @@ function appendFlowArrow(group, start, end, startSide, className) {
   const base = { x: tip.x - unit.x * length, y: tip.y - unit.y * length };
   const left = { x: base.x - unit.y * (width / 2), y: base.y + unit.x * (width / 2) };
   const right = { x: base.x + unit.y * (width / 2), y: base.y - unit.x * (width / 2) };
-  group.append(svgElement('path', { class: className, d: cubicPath(p0, first, second, base) }));
+  const edge = svgElement('path', { class: className, d: cubicPath(p0, first, second, base) });
+  group.append(edge);
   group.append(svgElement('polygon', {
     class: 'edge-arrow',
     points: [left, tip, right].map((point) => point.x + ',' + point.y).join(' '),
   }));
+  return edge;
 }
 
 function svgElement(name, attributes = {}) {
@@ -655,7 +659,11 @@ function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
     const group = svgElement('g', { class: 'edge-group' + (selected?.id === transfer.id ? ' is-selected' : ''), 'data-id': transfer.id, tabindex: '0', role: 'button', 'aria-label': nodeName(transfer.from) + ' verso ' + nodeName(transfer.to) });
     const d = edgePath(start, end, fromSide);
     group.append(svgElement('path', { class: 'edge-hit', d }));
-    appendFlowArrow(group, start, end, fromSide, 'board-edge');
+    const edge = appendFlowArrow(group, start, end, fromSide, 'board-edge');
+    if (boardMotion.consumeTransfer(transfer.id)) {
+      edge.classList.add('board-edge--entering');
+      edge.setAttribute('pathLength', '1');
+    }
     const flow = linkedFlowNode(from, to);
     const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
       && ((transfer.mode === 'fixed' && transfer.amountCents === Math.abs(signedFlow(flow)))
@@ -839,6 +847,7 @@ function renderBoard(firstMonth) {
     const account = nodeIsAccount(node);
     const card = document.createElement('article');
     card.className = 'board-node ' + (account ? 'account-node' : 'compact-node');
+    if (boardMotion.consumeNode(node.id)) card.classList.add('board-node--entering');
     card.dataset.type = node.type;
     card.dataset.id = node.id;
     card.tabIndex = 0;
@@ -1379,8 +1388,12 @@ function finishConnection(clientX, clientY) {
     return;
   }
   const transfer = makeTransfer(origin, target);
+  const motion = { transfers: [transfer.id] };
+  boardMotion.mark(motion);
   if (commit({ ...board, transfers: [...board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
     openQuickEditor('transfer', transfer.id, clientX, clientY);
+  } else {
+    boardMotion.clear(motion);
   }
 }
 
@@ -1649,12 +1662,17 @@ newNodeForm.addEventListener('submit', (event) => {
   if (!nodeDraft || !Object.hasOwn(types, type)) return;
   const node = makeNode(type, nodeDraft.position.x, nodeDraft.position.y);
   const origin = board.nodes.find(({ id }) => id === nodeDraft.origin);
-  const transfers = origin ? [...board.transfers, makeTransfer(origin, node)] : board.transfers;
+  const transfer = origin ? makeTransfer(origin, node) : null;
+  const transfers = transfer ? [...board.transfers, transfer] : board.transfers;
+  const motion = { nodes: [node.id], transfers: transfer ? [transfer.id] : [] };
+  boardMotion.mark(motion);
   if (commit({ nodes: [...board.nodes, node], transfers }, { kind: 'node', id: node.id },
     origin ? 'Elemento aggiunto e collegato.' : 'Elemento aggiunto.')) {
     closeNewNode(false);
     setConnectMode(false);
     openQuickEditor('node', node.id);
+  } else {
+    boardMotion.clear(motion);
   }
 });
 
@@ -1682,8 +1700,12 @@ function chooseConnectionNode(node) {
   }
   const transfer = makeTransfer(connectFrom, node);
   setConnectMode(false);
+  const motion = { transfers: [transfer.id] };
+  boardMotion.mark(motion);
   if (commit({ ...board, transfers: [...board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
     edgesLayer.querySelector('[data-id="' + CSS.escape(transfer.id) + '"]').focus({ preventScroll: true });
+  } else {
+    boardMotion.clear(motion);
   }
 }
 
