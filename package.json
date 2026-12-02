@@ -10,12 +10,16 @@
     "build": "node scripts/build.js",
     "lint": "eslint .",
     "check:tokens": "node scripts/check-design-tokens.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build:month-picker": "esbuild src/simulation-month-picker.js --bundle --format=esm --minify --legal-comments=eof --outfile=public/simulation-month-picker.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.16.0",
-    "globals": "17.4.0"
+    "globals": "17.4.0",
+    "esbuild": "0.28.2",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "description": "Board per modellare flussi di denaro e simulare saldi futuri",
   "repository": {

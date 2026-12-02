@@ -1,5 +1,6 @@
+import { openMonthPicker } from './simulation-month-picker.js';
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
-import { currentMonth, monthIndex } from './flow-calendar.js';
+import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
@@ -1422,7 +1423,17 @@ viewport.addEventListener('pointerdown', (event) => {
   render();
 });
 
+viewport.addEventListener('pointerleave', () => viewport.classList.remove('has-grid-pointer'));
+viewport.addEventListener('lostpointercapture', () => viewport.classList.remove('has-grid-pointer'));
 viewport.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'touch' && document.documentElement.dataset.theme === 'dark') {
+    const rect = viewport.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    viewport.classList.toggle('has-grid-pointer', x >= 0 && y >= 0 && x < rect.width && y < rect.height);
+    viewport.style.setProperty('--grid-pointer-x', x + 'px');
+    viewport.style.setProperty('--grid-pointer-y', y + 'px');
+  }
   if (drag?.kind === 'selection' && drag.pointerId === event.pointerId) {
     const bounds = selectionRect(event);
     const rect = viewport.getBoundingClientRect();
@@ -2154,15 +2165,6 @@ const canvasSimButton = get('open-simulation');
 const targetList = get('canvas-sim-targets');
 const extraTargets = get('canvas-sim-extra');
 const simOptions = get('canvas-sim-options');
-function configureMonthInput(input) {
-  if (input.type !== 'month') {
-    input.classList.add('month-fallback');
-    input.placeholder = 'AAAA-MM';
-    input.pattern = '[0-9]{4}-[0-9]{2}';
-  }
-}
-
-configureMonthInput(get('canvas-sim-start'));
 const monthFormat = new Intl.DateTimeFormat('it-IT', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 function monthCaption(month, fallback) {
@@ -2172,6 +2174,30 @@ function monthCaption(month, fallback) {
   const label = monthFormat.format(date);
   return label[0].toUpperCase() + label.slice(1);
 }
+
+function addMonthPicker(input, limits = null) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'simulation-month-trigger';
+  button.setAttribute('aria-haspopup', 'dialog');
+  const label = input.getAttribute('aria-label');
+  const refresh = () => {
+    button.textContent = monthCaption(input.value, label);
+    button.setAttribute('aria-label', input.value ? label + ': ' + button.textContent : label);
+  };
+  input.hidden = true;
+  input.after(button);
+  input.addEventListener('change', refresh);
+  button.addEventListener('click', () => {
+    if (limits) limits(input);
+    openMonthPicker(input, canvasSimStart || currentMonth(), button);
+  });
+  refresh();
+  return { button, refresh };
+}
+
+const canvasStartPicker = addMonthPicker(get('canvas-sim-start'));
+const projectionStartPicker = addMonthPicker(get('projection-start'));
 
 function calculateCanvasProjection() {
   const target = canvasTargets[canvasTargetIndex];
@@ -2202,20 +2228,15 @@ function renderCanvasTargets(focusIndex = null) {
   const rows = canvasTargets.map((date, index) => {
     const row = document.createElement('div');
     row.className = 'canvas-sim-target';
-    const label = document.createElement('label');
+    const label = document.createElement('div');
     label.className = 'simulation-month';
-    const caption = document.createElement('span');
-    caption.setAttribute('aria-hidden', 'true');
-    caption.textContent = monthCaption(date, 'Mese di arrivo');
     const input = document.createElement('input');
     input.type = 'month';
-    configureMonthInput(input);
     input.id = 'canvas-target-' + index;
     input.value = date;
     input.setAttribute('aria-label', index === 0 ? 'Mese di arrivo' : 'Mese di arrivo ' + (index + 1));
     input.addEventListener('change', () => {
       canvasTargets[index] = input.value;
-      caption.textContent = monthCaption(input.value, 'Mese di arrivo');
       canvasTargetIndex = index;
       for (const button of extraTargets.querySelectorAll('[data-show-target]')) {
         const targetIndex = Number(button.dataset.showTarget);
@@ -2224,7 +2245,11 @@ function renderCanvasTargets(focusIndex = null) {
       }
       render();
     });
-    label.append(caption, input);
+    label.append(input);
+    const { button } = addMonthPicker(input, (field) => {
+      field.min = canvasSimStart;
+      field.max = formatMonth(Math.min(monthIndex(canvasSimStart) + 119, monthIndex('9999-12')));
+    });
     const show = document.createElement('button');
     show.type = 'button';
     show.dataset.showTarget = index;
@@ -2252,14 +2277,14 @@ function renderCanvasTargets(focusIndex = null) {
     });
     if (index === 0) {
       if (canvasTargets.length > 1) show.textContent = 'Mostra primo periodo';
-      return { label, controls: canvasTargets.length > 1 ? show : null };
+      return { label, button, controls: canvasTargets.length > 1 ? show : null };
     }
     row.append(label, show, remove);
-    return { label, controls: row };
+    return { label, button, controls: row };
   });
   targetList.replaceChildren(rows[0].label);
   extraTargets.replaceChildren(...rows.flatMap(({ controls }) => controls ? [controls] : []));
-  if (focusIndex !== null) get('canvas-target-' + focusIndex).focus();
+  if (focusIndex !== null) rows[focusIndex].button.focus();
 }
 
 function closeCanvasSimulation(restoreFocus = true) {
@@ -2282,7 +2307,7 @@ canvasSimButton.addEventListener('click', () => {
   canvasSimButton.setAttribute('aria-expanded', 'true');
   canvasSimStart = currentMonth();
   get('canvas-sim-start').value = canvasSimStart;
-  get('canvas-sim-start-caption').textContent = monthCaption(canvasSimStart, 'Mese iniziale');
+  canvasStartPicker.refresh();
   canvasTargets = [''];
   canvasTargetIndex = 0;
   renderCanvasTargets(0);
@@ -2297,7 +2322,7 @@ canvasSim.addEventListener('keydown', (event) => {
 });
 get('canvas-sim-start').addEventListener('change', (event) => {
   canvasSimStart = event.currentTarget.value;
-  get('canvas-sim-start-caption').textContent = monthCaption(canvasSimStart, 'Mese iniziale');
+  canvasStartPicker.refresh();
   render();
 });
 get('add-simulation-period').addEventListener('click', () => {
@@ -2342,7 +2367,7 @@ function openPanel(month) {
     drawProjection(simulateBoard(board, horizon, projectionStart), String(month));
   }
   dispatchPanel('open');
-  get('projection-start').focus({ preventScroll: true });
+  projectionStartPicker.button.focus({ preventScroll: true });
 }
 get('simulation-details').addEventListener('click', () => {
   if (canvasProjection) {
@@ -2350,6 +2375,7 @@ get('simulation-details').addEventListener('click', () => {
     horizon = Math.max(horizon, months);
     projectionStart = canvasSimStart;
     get('projection-start').value = projectionStart;
+    projectionStartPicker.refresh();
     get('projection-length').value = horizon;
     render();
     openPanel(months);
