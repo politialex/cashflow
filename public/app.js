@@ -1,4 +1,4 @@
-import { mountBoardCards, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=react-board-views';
+import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=react-board-edges';
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
 import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
@@ -620,7 +620,7 @@ function cubicEndUnit(p0, p1, p2, p3) {
   return { x: dx / length, y: dy / length };
 }
 
-function appendFlowArrow(group, start, end, startSide, className) {
+function flowArrowGeometry(start, end, startSide) {
   const { start: p0, first, second, end: tip } = edgeCurve(start, end, startSide);
   const unit = cubicEndUnit(p0, first, second, tip);
   const length = 7;
@@ -628,68 +628,67 @@ function appendFlowArrow(group, start, end, startSide, className) {
   const base = { x: tip.x - unit.x * length, y: tip.y - unit.y * length };
   const left = { x: base.x - unit.y * (width / 2), y: base.y + unit.x * (width / 2) };
   const right = { x: base.x + unit.y * (width / 2), y: base.y - unit.x * (width / 2) };
-  const edge = svgElement('path', { class: className, d: cubicPath(p0, first, second, base) });
-  group.append(edge);
-  group.append(svgElement('polygon', {
-    class: 'edge-arrow',
-    points: [left, tip, right].map((point) => point.x + ',' + point.y).join(' '),
-  }));
-  return edge;
+  return {
+    strokePath: cubicPath(p0, first, second, base),
+    arrowPoints: [left, tip, right].map(({ x, y }) => x + ',' + y).join(' '),
+  };
 }
 
-function svgElement(name, attributes = {}) {
-  const element = document.createElementNS('http://www.w3.org/2000/svg', name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-  return element;
+const renderBoardEdges = mountBoardEdges(edgesLayer);
+
+function bindBoardEdge(element, id) {
+  const handlers = new AbortController();
+  const options = { signal: handlers.signal };
+  element.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (event.pointerType === 'touch') openQuickEditor('transfer', id, event.clientX, event.clientY);
+    else updateSelection({ kind: 'transfer', id });
+  }, options);
+  element.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) openQuickEditor('transfer', id);
+  }, options);
+  element.addEventListener('dblclick', (event) => {
+    event.stopPropagation();
+    openQuickEditor('transfer', id, event.clientX, event.clientY);
+  }, options);
+  return () => handlers.abort();
 }
 
 function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
-  const content = [];
-  for (const transfer of board.transfers) {
-    const from = nodes.find(({ id }) => id === transfer.from);
-    const to = nodes.find(({ id }) => id === transfer.to);
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const edges = board.transfers.map((transfer) => {
+    const from = nodeById.get(transfer.from);
+    const to = nodeById.get(transfer.to);
     const [fromSide, toSide] = bestSides(from, to);
     const start = connectionAnchor(from, fromSide);
     const end = connectionAnchor(to, toSide);
-    const group = svgElement('g', { class: 'edge-group' + (selected?.id === transfer.id ? ' is-selected' : ''), 'data-id': transfer.id, tabindex: '0', role: 'button', 'aria-label': nodeName(transfer.from) + ' verso ' + nodeName(transfer.to) });
-    const d = edgePath(start, end, fromSide);
-    group.append(svgElement('path', { class: 'edge-hit', d }));
-    const edge = appendFlowArrow(group, start, end, fromSide, 'board-edge');
-    if (boardMotion.consumeTransfer(transfer.id)) {
-      edge.classList.add('board-edge--entering');
-      edge.setAttribute('pathLength', '1');
-    }
     const flow = linkedFlowNode(from, to);
     const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
       && ((transfer.mode === 'fixed' && transfer.amountCents === Math.abs(signedFlow(flow)))
         || (flow.type === 'source' && transfer.mode === 'percent' && transfer.percent === 100))));
+    let label;
     if (!followsFlow) {
       const amount = transferAmount(transfer, firstMonth);
-      const label = svgElement('text', { class: 'edge-label', x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - 10, 'text-anchor': 'middle' });
       const cadence = { monthly: '/m', annual: '/y', once: ' una tantum' }[transfer.frequency];
-      writeAmount(label, money(Math.abs(amount)) + (cadence ?? ''));
-      group.append(label);
+      label = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - 10,
+        amount: money(Math.abs(amount)) + (cadence ?? '') };
     }
-    group.addEventListener('click', (event) => {
-      event.stopPropagation();
-      if (event.pointerType === 'touch') openQuickEditor('transfer', transfer.id, event.clientX, event.clientY);
-      else updateSelection({ kind: 'transfer', id: transfer.id });
-    });
-    group.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      if (event.repeat) return;
-      openQuickEditor('transfer', transfer.id);
-    });
-    group.addEventListener('dblclick', (event) => { event.stopPropagation(); openQuickEditor('transfer', transfer.id, event.clientX, event.clientY); });
-    content.push(group);
-  }
-  if (connection && temporaryPoint) {
-    const from = nodes.find(({ id }) => id === connection.from);
-    const start = connectionAnchor(from, connection.side);
-    content.push(svgElement('path', { class: 'board-edge is-drawing', d: edgePath(start, temporaryPoint, connection.side) }));
-  }
-  edgesLayer.replaceChildren(...content);
+    return {
+      id: transfer.id,
+      name: from.name + ' verso ' + to.name,
+      selected: selected?.kind === 'transfer' && selected.id === transfer.id,
+      entering: boardMotion.consumeTransfer(transfer.id),
+      hitPath: edgePath(start, end, fromSide),
+      ...flowArrowGeometry(start, end, fromSide),
+      label,
+    };
+  });
+  const previewPath = connection && temporaryPoint
+    ? edgePath(connectionAnchor(nodeById.get(connection.from), connection.side), temporaryPoint, connection.side)
+    : null;
+  renderBoardEdges({ edges, previewPath, bindEdge: bindBoardEdge, writeAmount });
 }
 
 function createText(className, text) {

@@ -88,3 +88,33 @@ function BoardCards({ cards, connect, bindCard, writeAmount }) {
 export function mountBoardCards(container) {
   return mountView(container, BoardCards);
 }
+
+function BoardEdges({ edges, previewPath, bindEdge, writeAmount }) {
+  return [
+    ...edges.map((edge) => h('g', {
+      key: edge.id,
+      className: 'edge-group' + (edge.selected ? ' is-selected' : ''),
+      'data-id': edge.id,
+      tabIndex: 0,
+      role: 'button',
+      'aria-label': edge.name,
+      ref: (element) => { if (element) return bindEdge(element, edge.id); },
+    },
+    h('path', { className: 'edge-hit', d: edge.hitPath }),
+    h('path', {
+      className: 'board-edge' + (edge.entering ? ' board-edge--entering' : ''),
+      d: edge.strokePath,
+      pathLength: edge.entering ? 1 : undefined,
+    }),
+    h('polygon', { className: 'edge-arrow', points: edge.arrowPoints }),
+    edge.label && h('text', {
+      className: 'edge-label', x: edge.label.x, y: edge.label.y, textAnchor: 'middle',
+      ref: (element) => { if (element) writeAmount(element, edge.label.amount); },
+    }))),
+    previewPath && h('path', { key: 'preview', className: 'board-edge is-drawing', d: previewPath }),
+  ];
+}
+
+export function mountBoardEdges(container) {
+  return mountView(container, BoardEdges);
+}
