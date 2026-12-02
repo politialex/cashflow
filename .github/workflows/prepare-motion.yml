@@ -1,0 +1,28 @@
+name: Prepare Motion installation
+on:
+  push:
+    branches: [codex/motion-setup-runner]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install motion
+      - run: npm exec --yes -- motion-ai --help
+      - name: Export dependency manifests
+        run: |
+          for file in package.json package-lock.json; do
+            printf 'BEGIN %s\n' "$file"
+            base64 -w 120 "$file"
+            printf 'END %s\n' "$file"
+          done
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
