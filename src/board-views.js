@@ -1,3 +1,4 @@
+import { animate } from 'motion/mini';
 import { createElement as h } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -47,10 +48,30 @@ export function mountBoardViews({ list, balances, movements }) {
   };
 }
 
+function motionAllowed() {
+  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function enterCard(element) {
+  animate(element, {
+    opacity: [0, 1],
+    transform: ['translateY(6px) scale(.96)', 'none'],
+  }, { duration: .18, ease: [.2, .75, .3, 1] });
+}
+
+function enterEdge(element) {
+  element.style.strokeDasharray = '1';
+  const animation = animate(element, { strokeDashoffset: [1, 0] }, { duration: .22, ease: 'easeOut' });
+  animation.then(() => {
+    element.style.strokeDasharray = '';
+    element.style.strokeDashoffset = '';
+  });
+}
+
 function BoardCards({ cards, connect, bindCard, writeAmount }) {
   return cards.map((card) => h('article', {
     key: card.id,
-    className: 'board-node ' + (card.account ? 'account-node' : 'compact-node') + (card.entering ? ' board-node--entering' : ''),
+    className: 'board-node ' + (card.account ? 'account-node' : 'compact-node'),
     'data-type': card.type,
     'data-id': card.id,
     'data-projected': card.projected ? '' : undefined,
@@ -62,6 +83,7 @@ function BoardCards({ cards, connect, bindCard, writeAmount }) {
       // Drag previews temporarily write coordinates outside the React render.
       element.style.left = card.x + 'px';
       element.style.top = card.y + 'px';
+      if (card.entering && motionAllowed()) enterCard(element);
       return bindCard(element, card.id);
     },
   },
@@ -102,9 +124,10 @@ function BoardEdges({ edges, previewPath, bindEdge, writeAmount }) {
     },
     h('path', { className: 'edge-hit', d: edge.hitPath }),
     h('path', {
-      className: 'board-edge' + (edge.entering ? ' board-edge--entering' : ''),
+      className: 'board-edge',
       d: edge.strokePath,
-      pathLength: edge.entering ? 1 : undefined,
+      pathLength: 1,
+      ref: (element) => { if (element && edge.entering && motionAllowed()) enterEdge(element); },
     }),
     h('polygon', { className: 'edge-arrow', points: edge.arrowPoints }),
     edge.label && h('text', {
