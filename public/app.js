@@ -1,4 +1,4 @@
-import { openMonthPicker } from './simulation-month-picker.js';
+import { mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=scenario-tabs';
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
 import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
@@ -1770,6 +1770,7 @@ document.addEventListener('pointerdown', dismissOutside, true);
 document.addEventListener('click', dismissOutside, true);
 
 const scenarioTabs = get('scenario-tabs');
+const renderReactScenarioTabs = mountScenarioTabs(scenarioTabs);
 const scenarioStrip = scenarioTabs.parentElement;
 const scenarioOptions = get('scenario-options');
 const scenarioActions = get('scenario-actions');
@@ -1893,24 +1894,7 @@ get('currency-form').addEventListener('submit', (event) => {
 
 function renderScenarioTabs(focus = false) {
   const { scenarios, activeId } = boardStorage.archive;
-  const existingTabs = new Map([...scenarioTabs.children].map((tab) => [tab.dataset.scenarioId, tab]));
-  for (const { id, name } of scenarios) {
-    let button = existingTabs.get(id);
-    existingTabs.delete(id);
-    if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.id = 'scenario-tab-' + id;
-      button.dataset.scenarioId = id;
-      button.setAttribute('role', 'tab');
-      button.setAttribute('aria-controls', 'scenario-panel');
-      scenarioTabs.append(button);
-    }
-    button.setAttribute('aria-selected', String(id === activeId));
-    button.tabIndex = id === activeId ? 0 : -1;
-    if (button.textContent !== name) button.textContent = name;
-  }
-  for (const obsoleteTab of existingTabs.values()) obsoleteTab.remove();
+  renderReactScenarioTabs(scenarios, activeId);
   const active = get('scenario-tab-' + activeId);
   scenarioOptions.hidden = false;
   const optionsLabel = 'Azioni per ' + active.textContent;

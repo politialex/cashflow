@@ -48,3 +48,5 @@ export function openMonthPicker(input, initialMonth, trigger) {
   flushSync(() => root.render(h(MonthPicker, { input, initialMonth, dialog })));
   dialog.showModal();
 }
+
+export { mountScenarioTabs } from './scenario-tabs.js';
