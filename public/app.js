@@ -1,4 +1,4 @@
-import { openMonthPicker } from './simulation-month-picker.js';
+import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=react-board-edges';
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
 import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
@@ -147,12 +147,6 @@ function writeAmount(element, text) {
   displayedAmounts.set(element, text);
   element.dataset.privateAmount = '';
   element.textContent = privacyMode ? '••••' : text;
-}
-
-function createAmount(className, text) {
-  const element = createText(className, '');
-  writeAmount(element, text);
-  return element;
 }
 
 const privateInputs = [...document.querySelectorAll('[data-private-input]')].map((input) => {
@@ -626,7 +620,7 @@ function cubicEndUnit(p0, p1, p2, p3) {
   return { x: dx / length, y: dy / length };
 }
 
-function appendFlowArrow(group, start, end, startSide, className) {
+function flowArrowGeometry(start, end, startSide) {
   const { start: p0, first, second, end: tip } = edgeCurve(start, end, startSide);
   const unit = cubicEndUnit(p0, first, second, tip);
   const length = 7;
@@ -634,68 +628,67 @@ function appendFlowArrow(group, start, end, startSide, className) {
   const base = { x: tip.x - unit.x * length, y: tip.y - unit.y * length };
   const left = { x: base.x - unit.y * (width / 2), y: base.y + unit.x * (width / 2) };
   const right = { x: base.x + unit.y * (width / 2), y: base.y - unit.x * (width / 2) };
-  const edge = svgElement('path', { class: className, d: cubicPath(p0, first, second, base) });
-  group.append(edge);
-  group.append(svgElement('polygon', {
-    class: 'edge-arrow',
-    points: [left, tip, right].map((point) => point.x + ',' + point.y).join(' '),
-  }));
-  return edge;
+  return {
+    strokePath: cubicPath(p0, first, second, base),
+    arrowPoints: [left, tip, right].map(({ x, y }) => x + ',' + y).join(' '),
+  };
 }
 
-function svgElement(name, attributes = {}) {
-  const element = document.createElementNS('http://www.w3.org/2000/svg', name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-  return element;
+const renderBoardEdges = mountBoardEdges(edgesLayer);
+
+function bindBoardEdge(element, id) {
+  const handlers = new AbortController();
+  const options = { signal: handlers.signal };
+  element.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (event.pointerType === 'touch') openQuickEditor('transfer', id, event.clientX, event.clientY);
+    else updateSelection({ kind: 'transfer', id });
+  }, options);
+  element.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) openQuickEditor('transfer', id);
+  }, options);
+  element.addEventListener('dblclick', (event) => {
+    event.stopPropagation();
+    openQuickEditor('transfer', id, event.clientX, event.clientY);
+  }, options);
+  return () => handlers.abort();
 }
 
 function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
-  const content = [];
-  for (const transfer of board.transfers) {
-    const from = nodes.find(({ id }) => id === transfer.from);
-    const to = nodes.find(({ id }) => id === transfer.to);
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const edges = board.transfers.map((transfer) => {
+    const from = nodeById.get(transfer.from);
+    const to = nodeById.get(transfer.to);
     const [fromSide, toSide] = bestSides(from, to);
     const start = connectionAnchor(from, fromSide);
     const end = connectionAnchor(to, toSide);
-    const group = svgElement('g', { class: 'edge-group' + (selected?.id === transfer.id ? ' is-selected' : ''), 'data-id': transfer.id, tabindex: '0', role: 'button', 'aria-label': nodeName(transfer.from) + ' verso ' + nodeName(transfer.to) });
-    const d = edgePath(start, end, fromSide);
-    group.append(svgElement('path', { class: 'edge-hit', d }));
-    const edge = appendFlowArrow(group, start, end, fromSide, 'board-edge');
-    if (boardMotion.consumeTransfer(transfer.id)) {
-      edge.classList.add('board-edge--entering');
-      edge.setAttribute('pathLength', '1');
-    }
     const flow = linkedFlowNode(from, to);
     const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
       && ((transfer.mode === 'fixed' && transfer.amountCents === Math.abs(signedFlow(flow)))
         || (flow.type === 'source' && transfer.mode === 'percent' && transfer.percent === 100))));
+    let label;
     if (!followsFlow) {
       const amount = transferAmount(transfer, firstMonth);
-      const label = svgElement('text', { class: 'edge-label', x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - 10, 'text-anchor': 'middle' });
       const cadence = { monthly: '/m', annual: '/y', once: ' una tantum' }[transfer.frequency];
-      writeAmount(label, money(Math.abs(amount)) + (cadence ?? ''));
-      group.append(label);
+      label = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - 10,
+        amount: money(Math.abs(amount)) + (cadence ?? '') };
     }
-    group.addEventListener('click', (event) => {
-      event.stopPropagation();
-      if (event.pointerType === 'touch') openQuickEditor('transfer', transfer.id, event.clientX, event.clientY);
-      else updateSelection({ kind: 'transfer', id: transfer.id });
-    });
-    group.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      if (event.repeat) return;
-      openQuickEditor('transfer', transfer.id);
-    });
-    group.addEventListener('dblclick', (event) => { event.stopPropagation(); openQuickEditor('transfer', transfer.id, event.clientX, event.clientY); });
-    content.push(group);
-  }
-  if (connection && temporaryPoint) {
-    const from = nodes.find(({ id }) => id === connection.from);
-    const start = connectionAnchor(from, connection.side);
-    content.push(svgElement('path', { class: 'board-edge is-drawing', d: edgePath(start, temporaryPoint, connection.side) }));
-  }
-  edgesLayer.replaceChildren(...content);
+    return {
+      id: transfer.id,
+      name: from.name + ' verso ' + to.name,
+      selected: selected?.kind === 'transfer' && selected.id === transfer.id,
+      entering: boardMotion.consumeTransfer(transfer.id),
+      hitPath: edgePath(start, end, fromSide),
+      ...flowArrowGeometry(start, end, fromSide),
+      label,
+    };
+  });
+  const previewPath = connection && temporaryPoint
+    ? edgePath(connectionAnchor(nodeById.get(connection.from), connection.side), temporaryPoint, connection.side)
+    : null;
+  renderBoardEdges({ edges, previewPath, bindEdge: bindBoardEdge, writeAmount });
 }
 
 function createText(className, text) {
@@ -839,82 +832,77 @@ function startConnection(event, node, side) {
   writeStatus('Trascina fino a un altro elemento.');
 }
 
+const renderBoardCards = mountBoardCards(nodesLayer);
+
+function bindBoardCard(card, node) {
+  const handlers = new AbortController();
+  const listen = (type, handler) => card.addEventListener(type, handler, { signal: handlers.signal });
+  listen('pointerdown', (event) => startNodeDrag(event, node, card));
+  listen('pointermove', (event) => moveNodeDrag(event, node));
+  listen('pointerup', (event) => endNodeDrag(event, node));
+  listen('lostpointercapture', (event) => {
+    if (drag?.kind !== 'node' || drag.pointerId !== event.pointerId) return;
+    drag = null;
+    render();
+  });
+  listen('dblclick', (event) => { event.stopPropagation(); openQuickEditor('node', node.id, event.clientX, event.clientY); });
+  listen('keydown', (event) => {
+    if (event.target !== card) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (viewport.classList.contains('connect-mode')) {
+        chooseConnectionNode(node);
+      } else if (event.shiftKey) {
+        toggleNodeSelection(node.id);
+      } else {
+        openQuickEditor('node', node.id);
+      }
+      return;
+    }
+    const direction = { ArrowLeft: [-grid, 0], ArrowRight: [grid, 0], ArrowUp: [0, -grid], ArrowDown: [0, grid] }[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const scale = event.shiftKey ? 3 : 1;
+    const selection = selectionForMove(node);
+    const nodes = moveNodes(selection, direction[0] * scale, direction[1] * scale);
+    if (nodes === board.nodes) return;
+    if (commit({ ...board, nodes }, selection, 'Posizione aggiornata.')) {
+      nodesLayer.querySelector('[data-id="' + CSS.escape(node.id) + '"]').focus({ preventScroll: true });
+    }
+  });
+  return () => handlers.abort();
+}
+
 function renderBoard(firstMonth) {
   const displayedMonth = canvasProjection ?? firstMonth;
   get('board-empty').hidden = board.nodes.length > 0;
   const results = new Map(displayedMonth.nodes.map((result) => [result.id, result]));
+  const nodes = new Map(board.nodes.map((node) => [node.id, node]));
   const cards = board.nodes.map((node) => {
-    const result = results.get(node.id);
+    const { balance } = results.get(node.id);
     const account = nodeIsAccount(node);
-    const card = document.createElement('article');
-    card.className = 'board-node ' + (account ? 'account-node' : 'compact-node');
-    if (boardMotion.consumeNode(node.id)) card.classList.add('board-node--entering');
-    card.dataset.type = node.type;
-    card.dataset.id = node.id;
-    card.tabIndex = 0;
-    setCardSelection(card, node.name);
-    card.style.left = node.x + 'px';
-    card.style.top = node.y + 'px';
-    const balance = createAmount('node-balance', account ? money(result.balance) : (signedFlow(node) >= 0 ? '+' : '−') + money(Math.abs(signedFlow(node))));
-    if (account && result.balance !== 0) balance.classList.add(result.balance > 0 ? 'balance-credit' : 'balance-debit');
+    const flow = signedFlow(node);
     const provider = providerName(node);
-    const metadata = createText('node-type', provider ? types[node.type] + ' · ' + provider : types[node.type]);
-    if (provider) metadata.title = provider;
-    card.append(metadata, createText('node-title', node.name), balance);
-    if (account) {
-      const date = displayedMonth.date;
-      card.append(createText('node-caption', canvasProjection ? 'Proiezione · ' + date : 'Disponibilità'));
-      card.toggleAttribute('data-projected', Boolean(canvasProjection));
-      if (node.annualRate) card.append(createAmount('node-rate', percent.format(node.annualRate) + '% annuo'));
-    } else {
-      card.append(createText('node-caption', signedFlow(node) >= 0 ? 'Entrata mensile' : 'Uscita mensile'));
-    }
-    for (const side of ['top', 'right', 'bottom', 'left']) {
-      const port = document.createElement('button');
-      port.type = 'button';
-      port.className = 'node-port port-' + side;
-      port.dataset.side = side;
-      port.setAttribute('aria-label', 'Collega da ' + node.name);
-      port.addEventListener('pointerdown', (event) => startConnection(event, node, side));
-      card.append(port);
-    }
-    card.addEventListener('pointerdown', (event) => startNodeDrag(event, node, card));
-    card.addEventListener('pointermove', (event) => moveNodeDrag(event, node));
-    card.addEventListener('pointerup', (event) => endNodeDrag(event, node));
-    card.addEventListener('lostpointercapture', (event) => {
-      if (drag?.kind !== 'node' || drag.pointerId !== event.pointerId) return;
-      drag = null;
-      render();
-    });
-    card.addEventListener('dblclick', (event) => { event.stopPropagation(); openQuickEditor('node', node.id, event.clientX, event.clientY); });
-    card.addEventListener('keydown', (event) => {
-      if (event.target !== card) return;
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        if (event.repeat) return;
-        if (viewport.classList.contains('connect-mode')) {
-          chooseConnectionNode(node);
-        } else if (event.shiftKey) {
-          toggleNodeSelection(node.id);
-        } else {
-          openQuickEditor('node', node.id);
-        }
-        return;
-      }
-      const direction = { ArrowLeft: [-grid, 0], ArrowRight: [grid, 0], ArrowUp: [0, -grid], ArrowDown: [0, grid] }[event.key];
-      if (!direction) return;
-      event.preventDefault();
-      const scale = event.shiftKey ? 3 : 1;
-      const selection = selectionForMove(node);
-      const nodes = moveNodes(selection, direction[0] * scale, direction[1] * scale);
-      if (nodes === board.nodes) return;
-      if (commit({ ...board, nodes }, selection, 'Posizione aggiornata.')) {
-        nodesLayer.querySelector('[data-id="' + CSS.escape(node.id) + '"]').focus({ preventScroll: true });
-      }
-    });
-    return card;
+    const projected = account && Boolean(canvasProjection);
+    return {
+      id: node.id, name: node.name, type: node.type, x: node.x, y: node.y, account, provider, projected,
+      entering: boardMotion.consumeNode(node.id),
+      selected: isNodeSelected(node.id),
+      metadata: provider ? types[node.type] + ' · ' + provider : types[node.type],
+      balance: account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow)),
+      balanceClass: 'node-balance' + (account && balance ? (balance > 0 ? ' balance-credit' : ' balance-debit') : ''),
+      caption: account ? (projected ? 'Proiezione · ' + displayedMonth.date : 'Disponibilità')
+        : (flow >= 0 ? 'Entrata mensile' : 'Uscita mensile'),
+      rate: account && node.annualRate ? percent.format(node.annualRate) + '% annuo' : '',
+    };
   });
-  nodesLayer.replaceChildren(...cards);
+  renderBoardCards({
+    cards,
+    writeAmount,
+    bindCard: (card, id) => bindBoardCard(card, nodes.get(id)),
+    connect: (event, id, side) => startConnection(event, nodes.get(id), side),
+  });
   drawEdges(displayedMonth);
 }
 
@@ -938,6 +926,12 @@ function renderEditorSummary(node) {
   summary.closest('details').open = false;
   summary.replaceChildren(details);
 }
+
+const { renderList, renderBalances, renderMovements } = mountBoardViews({
+  list: get('node-list'),
+  balances: get('projection-rows'),
+  movements: get('projection-movement-rows'),
+});
 
 function renderNodeList(firstMonth) {
   const list = get('node-list');
@@ -967,45 +961,21 @@ function renderNodeList(firstMonth) {
   }
 
   function makeItem(node, label = node.name) {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'node-list-item';
-    item.dataset.id = node.id;
-    item.dataset.type = node.type;
-    item.setAttribute('aria-pressed', String(isNodeSelected(node.id)));
-    if (label !== node.name) item.setAttribute('aria-label', label + ': ' + node.name);
     const result = results.get(node.id);
     const flow = signedFlow(node);
     const cashFlow = !nodeIsAccount(node);
-    const sign = flow < 0 ? '− ' : '+ ';
-    const amount = cashFlow ? sign + money(Math.abs(flow)) : money(result.balance);
-    const amountClass = 'list-value' + (cashFlow ? (flow < 0 ? ' is-outgoing' : ' is-incoming') : '');
-    item.append(createText('list-name', label), createAmount(amountClass, amount));
-    item.addEventListener('click', () => {
-      updateSelection({ kind: 'node', id: node.id });
-      const size = nodeSize(node);
-      const center = visibleBoardCenter();
-      const rect = viewport.getBoundingClientRect();
-      camera.x = center.x - rect.left - (node.x + size.width / 2) * camera.zoom;
-      camera.y = center.y - rect.top - (node.y + size.height / 2) * camera.zoom;
-      applyCamera();
-      list.querySelector('[data-id="' + CSS.escape(node.id) + '"]')?.focus({ preventScroll: true });
-    });
-    return item;
+    return {
+      node,
+      label,
+      selected: isNodeSelected(node.id),
+      accessibleLabel: label === node.name ? undefined : label + ': ' + node.name,
+      amount: cashFlow ? (flow < 0 ? '− ' : '+ ') + money(Math.abs(flow)) : money(result.balance),
+      amountClass: 'list-value' + (cashFlow ? (flow < 0 ? ' is-outgoing' : ' is-incoming') : ''),
+    };
   }
 
   function makeGroup(key, title, items, defaultOpen = true) {
-    const section = document.createElement('details');
-    section.dataset.group = key;
-    section.className = 'node-list-group';
-    section.open = previousGroups.get(key) ?? defaultOpen;
-    const summary = document.createElement('summary');
-    summary.textContent = title;
-    const contents = document.createElement('div');
-    contents.className = 'node-list-group-items';
-    contents.append(...items);
-    section.append(summary, contents);
-    return section;
+    return { key, title, items, open: previousGroups.get(key) ?? defaultOpen };
   }
 
   const groups = [...accounts.values()].map(({ node, incoming, outgoing }, index) => makeGroup(
@@ -1015,7 +985,16 @@ function renderNodeList(firstMonth) {
   if (shared.length) groups.push(makeGroup('shared', 'Collegati a più conti', shared.map((node) => makeItem(node))));
   if (unassigned.length) groups.push(makeGroup('unassigned', 'Senza conto', unassigned.map((node) => makeItem(node))));
   get('node-list-empty').hidden = board.nodes.length > 0;
-  list.replaceChildren(...groups);
+  renderList({ groups, writeAmount, onSelect: (node) => {
+    updateSelection({ kind: 'node', id: node.id });
+    const size = nodeSize(node);
+    const center = visibleBoardCenter();
+    const rect = viewport.getBoundingClientRect();
+    camera.x = center.x - rect.left - (node.x + size.width / 2) * camera.zoom;
+    camera.y = center.y - rect.top - (node.y + size.height / 2) * camera.zoom;
+    applyCamera();
+    list.querySelector('[data-id="' + CSS.escape(node.id) + '"]')?.focus({ preventScroll: true });
+  } });
 }
 
 function drawProjection(periods, selection) {
@@ -1032,33 +1011,22 @@ function drawProjection(periods, selection) {
   });
   const ranks = flowOrder(board);
   totals.sort((left, right) => ranks.get(left.id) - ranks.get(right.id));
-  get('projection-rows').replaceChildren(...totals.map((result) => {
-    const row = document.createElement('tr');
-    const name = document.createElement('th');
-    name.scope = 'row';
-    name.textContent = nodeName(result.id);
-    row.append(name);
-    const columns = [
-      ['opening', result.opening],
-      ['inflow', result.inflow],
-      ['outflow', result.outflow],
-      ['interest', result.interest],
-      ['balance', result.balance],
-    ];
-    for (const [key, value] of columns) {
-      const cell = row.insertCell();
-      writeAmount(cell, money(value));
-      if (key === 'inflow' && value > 0) cell.className = 'positive';
-      if ((key === 'outflow' && value > 0) || (key === 'interest' && value < 0)) cell.className = 'negative';
-      if (key === 'interest' && value > 0) cell.className = 'positive';
-    }
-    return row;
-  }));
+  renderBalances({ writeAmount, rows: totals.map((result) => {
+    const { id, opening, inflow, outflow, interest, balance } = result;
+    return { key: id, cells: [
+      { header: true, text: nodeName(id) },
+      { amount: true, text: money(opening) },
+      { amount: true, text: money(inflow), className: inflow > 0 ? 'positive' : undefined },
+      { amount: true, text: money(outflow), className: outflow > 0 ? 'negative' : undefined },
+      { amount: true, text: money(interest), className: interest > 0 ? 'positive' : interest < 0 ? 'negative' : undefined },
+      { amount: true, text: money(balance) },
+    ] };
+  }) });
   get('simulation-status').textContent = year ? 'Anno ' + year + ' · ' + selectedPeriods.length + ' mesi simulati'
     : 'Mese ' + first.month + ' di ' + periods.length;
   const nodeRules = new Map(board.nodes.map((node) => [node.id, node]));
   const transferRules = new Map(board.transfers.map((transfer) => [transfer.id, transfer]));
-  const rows = selectedPeriods.flatMap(({ date, timeline }) => timeline.flatMap((event) => {
+  const rows = selectedPeriods.flatMap(({ date, timeline }) => timeline.flatMap((event, eventIndex) => {
     const isTransfer = event.kind === 'transfer';
     const rule = (isTransfer ? transferRules : nodeRules).get(event.id);
     const schedule = rule?.schedule;
@@ -1068,14 +1036,12 @@ function drawProjection(periods, selection) {
     const day = date + '-' + String(event.day).padStart(2, '0');
     const movements = isTransfer ? [[nodeName(event.from), nodeName(event.to), event.amount]]
       : [['Esterno', nodeName(event.id), event.inflow], [nodeName(event.id), 'Esterno', event.outflow]].filter((item) => item[2]);
-    return movements.map(([from, to, amount]) => {
-      const row = document.createElement('tr');
-      for (const value of [day, from, to, frequency]) row.insertCell().textContent = value;
-      writeAmount(row.insertCell(), money(amount));
-      return row;
-    });
+    return movements.map(([from, to, amount], index) => ({
+      key: date + '-' + eventIndex + '-' + index,
+      cells: [day, from, to, frequency].map((text) => ({ text })).concat({ amount: true, text: money(amount) }),
+    }));
   }));
-  get('projection-movement-rows').replaceChildren(...rows);
+  renderMovements({ rows, writeAmount });
   get('projection-event-details').hidden = !rows.length;
 }
 
@@ -1770,6 +1736,7 @@ document.addEventListener('pointerdown', dismissOutside, true);
 document.addEventListener('click', dismissOutside, true);
 
 const scenarioTabs = get('scenario-tabs');
+const renderReactScenarioTabs = mountScenarioTabs(scenarioTabs);
 const scenarioStrip = scenarioTabs.parentElement;
 const scenarioOptions = get('scenario-options');
 const scenarioActions = get('scenario-actions');
@@ -1893,24 +1860,7 @@ get('currency-form').addEventListener('submit', (event) => {
 
 function renderScenarioTabs(focus = false) {
   const { scenarios, activeId } = boardStorage.archive;
-  const existingTabs = new Map([...scenarioTabs.children].map((tab) => [tab.dataset.scenarioId, tab]));
-  for (const { id, name } of scenarios) {
-    let button = existingTabs.get(id);
-    existingTabs.delete(id);
-    if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.id = 'scenario-tab-' + id;
-      button.dataset.scenarioId = id;
-      button.setAttribute('role', 'tab');
-      button.setAttribute('aria-controls', 'scenario-panel');
-      scenarioTabs.append(button);
-    }
-    button.setAttribute('aria-selected', String(id === activeId));
-    button.tabIndex = id === activeId ? 0 : -1;
-    if (button.textContent !== name) button.textContent = name;
-  }
-  for (const obsoleteTab of existingTabs.values()) obsoleteTab.remove();
+  renderReactScenarioTabs(scenarios, activeId);
   const active = get('scenario-tab-' + activeId);
   scenarioOptions.hidden = false;
   const optionsLabel = 'Azioni per ' + active.textContent;
