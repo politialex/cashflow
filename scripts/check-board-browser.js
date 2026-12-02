@@ -61,6 +61,35 @@ try {
 
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion });
+    const animated = await page.evaluate(async () => {
+      const doc = globalThis.document;
+      const { mountBoardCards, mountBoardEdges } = await import(new URL('public/simulation-month-picker.js', doc.baseURI).href);
+      const fixture = doc.createElement('div');
+      fixture.style.cssText = 'position:fixed;left:-1000px;top:0';
+      const cards = doc.createElement('div');
+      const edges = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      fixture.append(cards, edges);
+      doc.body.append(fixture);
+      const finish = () => {};
+      mountBoardCards(cards)({
+        cards: [{ id: 'a', name: 'A', x: 0, y: 0, entering: true }],
+        connect: finish, bindCard: finish, writeAmount: finish,
+      });
+      mountBoardEdges(edges)({
+        edges: [{ id: 'ab', name: 'A verso B', entering: true, hitPath: 'M 0 0 L 10 5',
+          strokePath: 'M 0 0 L 9 4', arrowPoints: '8,3 10,5 8,5' }],
+        bindEdge: finish, writeAmount: finish,
+      });
+      const result = [cards.querySelector('article'), edges.querySelector('.board-edge')]
+        .map((element) => element.getAnimations().length > 0);
+      fixture.remove();
+      return result;
+    });
+    const expected = reducedMotion === 'no-preference';
+    assert.deepEqual(animated, [expected, expected], reducedMotion);
+  }
   assert.deepEqual(errors, []);
   console.log('Chromium: scenario navigation, keyboard and pointer node movement, edge geometry and editor, projection table.');
 } finally {
