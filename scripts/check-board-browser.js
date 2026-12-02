@@ -45,10 +45,24 @@ try {
   await editor.waitFor({ state: 'hidden' });
   assert.equal(await edge.evaluate((element) => element.ownerDocument.activeElement === element), true);
 
+  await page.locator('#fit-view').click();
+  const dragStart = await movedCard.boundingBox();
+  assert.ok(dragStart);
+  const x = dragStart.x + dragStart.width / 2;
+  const y = dragStart.y + dragStart.height / 2;
+  const path = edge.locator('.edge-hit');
+  const beforeDragPath = await path.getAttribute('d');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 54, y, { steps: 4 });
+  await page.mouse.up();
+  assert.notEqual(await movedCard.evaluate((element) => element.style.left), after);
+  assert.notEqual(await path.getAttribute('d'), beforeDragPath);
+
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
   assert.deepEqual(errors, []);
-  console.log('Chromium: scenario navigation, node movement and focus, edge editor, projection table.');
+  console.log('Chromium: scenario navigation, keyboard and pointer node movement, edge geometry and editor, projection table.');
 } finally {
   await browser?.close();
   server.kill();
