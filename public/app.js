@@ -1,7 +1,7 @@
 import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=motion-entrance';
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
 import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
-import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
+import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
 import { createPopoverController, describeRestore, isCurrencyDirty, validateScenarioName } from './anchored-popover.js';
