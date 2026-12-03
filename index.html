@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=transfer-overrides">
-  <script src="./public/app.js?v=transfer-overrides" type="module"></script>
+  <script src="./public/app.js?v=balance-reconciliation" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -176,7 +176,13 @@
           <summary>Saldo rilevato</summary>
           <div class="field"><label for="quick-observed-date">Data del saldo rilevato</label><input id="quick-observed-date" name="observedDate" type="date"></div>
           <div class="field"><label for="quick-observed-balance">Saldo rilevato (€)</label><input id="quick-observed-balance" data-private-input name="observedBalance" inputmode="decimal"></div>
-          <p class="field-help">Il saldo rilevato resta disponibile per il confronto e non cambia la simulazione.</p>
+          <div class="form-summary" id="quick-reconciliation" aria-live="polite" hidden>
+            <p id="quick-reconciliation-status" class="field-help"></p>
+            <dl id="quick-reconciliation-values" hidden>
+              <dt>Previsione alla stessa data</dt><dd id="quick-reconciliation-forecast"></dd>
+              <dt>Differenza rispetto alla previsione</dt><dd id="quick-reconciliation-difference"></dd>
+            </dl>
+          </div>
         </details>
         <div id="quick-flow-field" class="field"><label for="quick-flow">Importo del flusso (€)</label><input id="quick-flow" data-private-input name="flow" inputmode="decimal" aria-describedby="quick-flow-help"><p id="quick-flow-help" class="field-help">+ entrata, − uscita</p></div>
         <label id="quick-share-toggle-field" for="quick-share-enabled" hidden><input id="quick-share-enabled" type="checkbox"> Spesa condivisa</label>

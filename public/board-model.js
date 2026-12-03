@@ -175,6 +175,25 @@ function transfersInFlowOrder(nodes, transfers) {
     .map(({ transfer }) => transfer);
 }
 
+export function forecastBalanceOnDate(board, id, date, startMonth, horizon) {
+  const { month, day } = dateParts(date);
+  const periods = month - monthIndex(startMonth) + 1;
+  if (periods < 1 || periods > horizon) return null;
+  const result = simulateBoard(board, periods, startMonth).at(-1);
+  const node = result.nodes.find((entry) => entry.id === id);
+  if (!node) return null;
+  const lastDay = new Date(Date.UTC(Math.floor(month / 12), month % 12 + 1, 0)).getUTCDate();
+  if (day === lastDay) return node.balance;
+  let balance = node.opening;
+  for (const event of result.timeline) {
+    if (event.day > day) break;
+    if (event.kind === 'flow' && event.id === id) balance = event.balance;
+    if (event.kind === 'transfer' && event.from === id) balance = event.fromBalance;
+    if (event.kind === 'transfer' && event.to === id) balance = event.toBalance;
+  }
+  return balance;
+}
+
 export function simulateBoard(board, months, startMonth = null) {
   validateBoard(board, months);
   const first = monthIndex(startMonth ?? currentMonth());
