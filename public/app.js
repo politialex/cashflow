@@ -1,4 +1,4 @@
-import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=motion-entrance';
+import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=technical-accessibility';
 import { accountTypes, compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=scenario-comparison';
 import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=scenario-comparison';
@@ -709,7 +709,7 @@ function nodeSelection(ids, lead = ids.at(-1)) {
 
 function setCardSelection(card, name) {
   const active = isNodeSelected(card.dataset.id);
-  card.setAttribute('aria-selected', String(active));
+  card.dataset.selected = String(active);
   card.setAttribute('aria-label', name + (active ? ', selezionato' : ', non selezionato'));
 }
 
@@ -968,7 +968,6 @@ function renderNodeList(firstMonth) {
       node,
       label,
       selected: isNodeSelected(node.id),
-      accessibleLabel: label === node.name ? undefined : label + ': ' + node.name,
       amount: cashFlow ? (flow < 0 ? '− ' : '+ ') + money(Math.abs(flow)) : money(result.balance),
       amountClass: 'list-value' + (cashFlow ? (flow < 0 ? ' is-outgoing' : ' is-incoming') : ''),
     };
@@ -1184,8 +1183,10 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
   const element = boardElement(kind, key);
   if (node) {
     get('quick-title').textContent = 'Modifica ' + node.name;
+    get('quick-position').open = false;
     setValues(form, {
       name: node.name, provider: providerName(node), type: node.type, opening: moneyInput(node.openingCents),
+      positionX: node.x, positionY: node.y,
       flow: (signedFlow(node) >= 0 ? '+' : '') + moneyInput(signedFlow(node)), annualRate: decimalInput(node.annualRate),
     });
     get('quick-share-enabled').checked = Boolean(node.sharedExpense);
@@ -1252,6 +1253,17 @@ function applyQuickEditor(restoreFocus = true) {
       const provider = read('quick-provider').trim();
       const type = read('quick-type');
       const account = accountTypes.has(type);
+      const readPosition = (axis, limit) => read('quick-position-' + axis, (value) => {
+        if (value === String(current[axis])) return current[axis];
+        const position = Number(value);
+        if (!value || !Number.isInteger(position) || position < 0 || position > limit) {
+          throw new RangeError('Inserisci una posizione intera da 0 a ' + limit + ' px.');
+        }
+        return position;
+      });
+      const { width, height } = nodeSize({ type });
+      const x = readPosition('x', world.width - width);
+      const y = readPosition('y', world.height - height);
       let sharing;
       let flow;
       if (type === 'expense' && get('quick-share-enabled').checked) {
@@ -1264,7 +1276,7 @@ function applyQuickEditor(restoreFocus = true) {
         flow = read('quick-flow', (value) => toCents(value, 'Flusso', true));
       }
       updated = applySignedFlow({
-        ...current, name, type,
+        ...current, name, type, x, y,
         openingCents: account ? read('quick-opening', (value) => toCents(value, 'Saldo iniziale', true)) : 0,
         annualRate: account ? read('quick-rate', (value) => parseDecimal(value, 'Rendimento', -100, 100, 4)) : 0,
       }, flow);
@@ -1316,6 +1328,7 @@ function applyQuickEditor(restoreFocus = true) {
       };
     }
   } catch (error) {
+    if (field.closest('#quick-position')) get('quick-position').open = true;
     field.setAttribute('aria-invalid', 'true');
     field.setAttribute('aria-describedby', field.id === 'quick-flow' ? 'quick-flow-help quick-error' : 'quick-error');
     get('quick-error').textContent = error.message;
@@ -1745,6 +1758,11 @@ get('quick-form').addEventListener('submit', (event) => {
   event.preventDefault();
   applyQuickEditor();
 });
+get('quick-position').addEventListener('toggle', () => {
+  if (quickTarget?.kind !== 'node') return;
+  const node = boardElement('node', quickTarget.id);
+  if (node) placePopover(quickEditor, node.getBoundingClientRect());
+});
 
 function dismissOutside(event) {
   if (nodeDraft && !newNodeDialog.contains(event.target)) closeNewNode(false);
@@ -2158,6 +2176,7 @@ function monthCaption(month, fallback) {
 function addMonthPicker(input, limits = null) {
   const button = document.createElement('button');
   button.type = 'button';
+  button.id = input.id + '-picker';
   button.className = 'simulation-month-trigger';
   button.setAttribute('aria-haspopup', 'dialog');
   const label = input.getAttribute('aria-label');
@@ -2165,6 +2184,7 @@ function addMonthPicker(input, limits = null) {
     button.textContent = monthCaption(input.value, label);
     button.setAttribute('aria-label', input.value ? label + ': ' + button.textContent : label);
   };
+  for (const fieldLabel of input.labels) fieldLabel.htmlFor = button.id;
   input.hidden = true;
   input.after(button);
   input.addEventListener('change', refresh);
@@ -2313,6 +2333,11 @@ get('add-simulation-period').addEventListener('click', () => {
 let panel = initialPanel(window.innerHeight);
 const panelHandle = get('sim-panel-handle');
 const panelToggle = get('sim-panel-toggle');
+const panelSize = get('sim-panel-size');
+const panelSizeButtons = new Map([
+  [get('sim-panel-smaller'), 'ArrowDown'],
+  [get('sim-panel-larger'), 'ArrowUp'],
+]);
 const panelTriggers = [get('simulation-details'), get('open-table')];
 function applyPanel() {
   simulation.hidden = !panel.open;
@@ -2321,8 +2346,11 @@ function applyPanel() {
   document.documentElement.style.setProperty('--sim-panel-height', panel.height + 'px');
   panelHandle.setAttribute('aria-valuenow', String(Math.round(panel.height / window.innerHeight * 100)));
   panelHandle.setAttribute('aria-valuetext', Math.round(panel.height / window.innerHeight * 100) + '% dell’altezza');
+  panelSize.hidden = panel.collapsed;
+  for (const [button, key] of panelSizeButtons) {
+    button.setAttribute('aria-disabled', String(resizeByKey(key, panel.height, window.innerHeight) === panel.height));
+  }
   panelToggle.setAttribute('aria-expanded', String(!panel.collapsed));
-  panelToggle.setAttribute('aria-label', panel.collapsed ? 'Espandi simulazione' : 'Comprimi simulazione');
   for (const trigger of panelTriggers) trigger.setAttribute('aria-expanded', String(panel.open));
   document.documentElement.style.setProperty('--sim-top', Math.round(header.getBoundingClientRect().bottom + 8) + 'px');
   const offset = !panel.open ? 0 : simulation.getBoundingClientRect().height;
@@ -2388,6 +2416,14 @@ panelHandle.addEventListener('keydown', (event) => {
   panel.height = height;
   applyPanel();
 });
+for (const [button, key] of panelSizeButtons) {
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    panel.height = resizeByKey(key, panel.height, window.innerHeight);
+    applyPanel();
+    get('sim-panel-size-status').textContent = 'Altezza pannello: ' + panelHandle.getAttribute('aria-valuetext') + '.';
+  });
+}
 panelHandle.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   panelHandle.setPointerCapture(event.pointerId);
