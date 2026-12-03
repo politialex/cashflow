@@ -1148,6 +1148,7 @@ function clearEditorError() {
   if (invalid) {
     invalid.removeAttribute('aria-invalid');
     if (invalid === get('quick-flow')) invalid.setAttribute('aria-describedby', 'quick-flow-help');
+    else if (invalid === get('quick-transfer-exclusions')) invalid.setAttribute('aria-describedby', 'quick-transfer-exclusions-help');
     else invalid.removeAttribute('aria-describedby');
   }
   get('quick-error').textContent = '';
@@ -1188,6 +1189,7 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
     setValues(form, {
       mode: shared ? 'fixed' : transfer.mode, frequency: shared ? 'monthly' : transfer.schedule?.frequency ?? transfer.frequency,
       transferStart: transfer.schedule?.startDate ?? '', transferEnd: transfer.schedule?.endDate ?? '',
+      transferExclusions: transfer.schedule?.excludedDates?.join(', ') ?? '',
       value: shared ? moneyInput(Math.abs(signedFlow(shared)))
         : transfer.mode === 'fixed' ? moneyInput(transfer.amountCents) : decimalInput(transfer.percent),
     });
@@ -1303,7 +1305,9 @@ function applyQuickEditor(restoreFocus = true) {
       };
       if (editableDates) {
         const startDate = read('quick-transfer-start', (value) => {
-          if (get('quick-transfer-end').value && !value) throw new RangeError('Inserisci la data di inizio.');
+          if (!value && (get('quick-transfer-end').value || get('quick-transfer-exclusions').value.trim())) {
+            throw new RangeError('Inserisci la data di inizio.');
+          }
           if (value) readSchedule({ frequency, startDate: value });
           return value;
         });
@@ -1315,6 +1319,13 @@ function applyQuickEditor(restoreFocus = true) {
           const schedule = { ...current.schedule, frequency, startDate };
           if (endDate) schedule.endDate = endDate;
           else delete schedule.endDate;
+          const excludedDates = read('quick-transfer-exclusions', (value) => {
+            const dates = [...new Set(value.split(',').map((date) => date.trim()).filter(Boolean))].sort();
+            readSchedule({ ...schedule, excludedDates: dates });
+            return dates;
+          });
+          if (excludedDates.length) schedule.excludedDates = excludedDates;
+          else delete schedule.excludedDates;
           if (JSON.stringify(schedule) !== JSON.stringify(current.schedule)) updated.schedule = schedule;
         } else {
           delete updated.schedule;
@@ -1323,7 +1334,8 @@ function applyQuickEditor(restoreFocus = true) {
     }
   } catch (error) {
     field.setAttribute('aria-invalid', 'true');
-    field.setAttribute('aria-describedby', field.id === 'quick-flow' ? 'quick-flow-help quick-error' : 'quick-error');
+    const help = field.getAttribute('aria-describedby');
+    field.setAttribute('aria-describedby', help ? help + ' quick-error' : 'quick-error');
     get('quick-error').textContent = error.message;
     field.focus();
     return false;

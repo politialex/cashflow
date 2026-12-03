@@ -153,7 +153,12 @@ try {
   await page.locator('#quick-transfer-end').fill('2026-06-15');
   await page.locator('#close-quick-editor').click();
   assert.equal(await page.locator('#quick-transfer-end').getAttribute('aria-invalid'), 'true');
-  await page.locator('#quick-transfer-end').fill('2026-07-15');
+  await page.locator('#quick-transfer-end').fill('2026-09-15');
+  const exclusions = page.locator('#quick-transfer-exclusions');
+  await exclusions.fill('2026-08-99');
+  await page.locator('#close-quick-editor').click();
+  assert.equal(await exclusions.getAttribute('aria-invalid'), 'true');
+  await exclusions.fill('2026-08-15');
   await page.locator('#close-quick-editor').click();
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
@@ -167,6 +172,10 @@ try {
   await month.selectOption('2');
   assert.match(await depositMovement.textContent(), /2026-07-15/);
   await month.selectOption('3');
+  assert.equal(await depositMovement.count(), 0);
+  await month.selectOption('4');
+  assert.match(await depositMovement.textContent(), /2026-09-15/);
+  await month.selectOption('5');
   assert.equal(await depositMovement.count(), 0);
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
