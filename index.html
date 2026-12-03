@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
-  <link rel="stylesheet" href="./public/styles.css?v=simulation-month-picker">
-  <script src="./public/app.js?v=motion-entrance" type="module"></script>
+  <link rel="stylesheet" href="./public/styles.css?v=technical-accessibility">
+  <script src="./public/app.js?v=technical-accessibility" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -67,7 +67,8 @@
       </aside>
 
       <div class="board-surface">
-        <div id="board-viewport" class="board-viewport" role="application" aria-label="Canvas finanziario. Trascina per muoverti, usa la rotellina per lo zoom." tabindex="0">
+        <div id="board-viewport" class="board-viewport" role="application" aria-label="Canvas finanziario" aria-describedby="canvas-keyboard-help" tabindex="0">
+          <p id="canvas-keyboard-help" class="visually-hidden">Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.</p>
           <div id="board-canvas" class="board-canvas">
             <svg id="board-edges" aria-label="Collegamenti" xmlns="http://www.w3.org/2000/svg"></svg>
             <div id="board-nodes" role="group" aria-label="Nodi"></div>

@@ -402,7 +402,7 @@ h3 { font-size: var(--font-sm); }
 }
 .board-node[data-type="other"] { border-left-style: dashed; }
 .board-node[data-type="other"]::before { background: transparent; border: 2px solid var(--node-color); }
-.board-node[aria-selected="true"] {
+.board-node[data-selected="true"] {
   border-color: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: 0;
@@ -411,7 +411,7 @@ h3 { font-size: var(--font-sm); }
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.board-node[aria-selected="true"]:focus-visible {
+.board-node[data-selected="true"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 0;
   box-shadow: 0 0 0 4px var(--canvas), 0 0 0 6px var(--focus);
@@ -429,7 +429,7 @@ h3 { font-size: var(--font-sm); }
 .compact-node .node-type { margin: 0; font-size: var(--font-sm); }.compact-node .node-title { font-size: var(--font-md); }.compact-node .node-balance { grid-column: auto; margin: 4px 0 0; font-size: var(--font-md); }.compact-node .node-caption { display: none; }
 .node-port { position: absolute; z-index: 3; width: 13px; height: 13px; padding: 0; background: var(--canvas); border: 2px solid var(--node-color); border-radius: 50%; opacity: 0; transform: translate(-50%, -50%); transition: opacity .12s, transform .12s; }
 .node-port::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
-.node-port:focus-visible, .board-node:hover .node-port, .board-node[aria-selected="true"] .node-port, .connect-mode .node-port { opacity: 1; }
+.board-node:hover .node-port, .board-node[data-selected="true"] .node-port, .connect-mode .node-port { opacity: 1; }
 .node-port:hover { background: var(--accent); border-color: var(--accent); transform: translate(-50%, -50%) scale(1.3); }
 .port-top { top: 0; left: 50%; }.port-right { top: 50%; left: 100%; }.port-bottom { top: 100%; left: 50%; }.port-left { top: 50%; left: 0; }
 
@@ -820,7 +820,7 @@ body { --panel-width: 200px; }
 :root[data-theme="dark"] .board-node { border-color: var(--border); }
 :root[data-theme="dark"] .board-node[data-type="source"] { border-color: color-mix(in srgb, var(--positive) 18%, var(--panel)); }
 :root[data-theme="dark"] .board-node[data-type="expense"] { border-color: color-mix(in srgb, var(--danger) 18%, var(--panel)); }
-:root[data-theme="dark"] .board-node[aria-selected="true"] { border-color: var(--text); }
+:root[data-theme="dark"] .board-node[data-selected="true"] { border-color: var(--text); }
 :root[data-theme="dark"] .edge-group { color: var(--edge); }
 :root[data-theme="dark"] .edge-group:is(:hover, :focus-visible, .is-selected) { color: var(--text); }
 :root[data-theme="dark"] .board-node { background: var(--panel); }
@@ -839,8 +839,8 @@ body { --panel-width: 200px; }
 .sim-panel[hidden] { display: none; }
 .sim-panel.is-collapsed { height: auto; grid-template-rows: auto; }
 .sim-panel.is-collapsed .sim-panel-body, .sim-panel.is-collapsed .simulation-form, .sim-panel.is-collapsed .sim-panel-period, .sim-panel.is-collapsed .sim-panel-handle { display: none; }
-.sim-panel-handle { position: absolute; top: -22px; left: 0; right: 0; height: 44px; cursor: ns-resize; touch-action: none; background: transparent; }
-.sim-panel-handle::after { content: ""; position: absolute; top: 18px; left: 50%; width: 40px; height: 4px; border-radius: var(--radius-full); background: var(--border-strong); transform: translateX(-50%); }
+.sim-panel-handle { position: absolute; top: -12px; left: 50%; width: 64px; height: 24px; transform: translateX(-50%); cursor: ns-resize; touch-action: none; background: transparent; }
+.sim-panel-handle::after { content: ""; position: absolute; top: 10px; left: 50%; width: 40px; height: 4px; border-radius: var(--radius-full); background: var(--border-strong); transform: translateX(-50%); }
 .sim-panel-handle:focus-visible { outline: none; }
 .sim-panel-handle:focus-visible::after { background: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; }
 .sim-panel-header { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; padding: 12px 0 8px; border-bottom: 1px solid var(--border); }

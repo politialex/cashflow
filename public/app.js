@@ -1,4 +1,4 @@
-import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=motion-entrance';
+import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=technical-accessibility';
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
 import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
@@ -709,7 +709,7 @@ function nodeSelection(ids, lead = ids.at(-1)) {
 
 function setCardSelection(card, name) {
   const active = isNodeSelected(card.dataset.id);
-  card.setAttribute('aria-selected', String(active));
+  card.dataset.selected = String(active);
   card.setAttribute('aria-label', name + (active ? ', selezionato' : ', non selezionato'));
 }
 
@@ -968,7 +968,6 @@ function renderNodeList(firstMonth) {
       node,
       label,
       selected: isNodeSelected(node.id),
-      accessibleLabel: label === node.name ? undefined : label + ': ' + node.name,
       amount: cashFlow ? (flow < 0 ? '− ' : '+ ') + money(Math.abs(flow)) : money(result.balance),
       amountClass: 'list-value' + (cashFlow ? (flow < 0 ? ' is-outgoing' : ' is-incoming') : ''),
     };
@@ -2128,6 +2127,7 @@ function monthCaption(month, fallback) {
 function addMonthPicker(input, limits = null) {
   const button = document.createElement('button');
   button.type = 'button';
+  button.id = input.id + '-picker';
   button.className = 'simulation-month-trigger';
   button.setAttribute('aria-haspopup', 'dialog');
   const label = input.getAttribute('aria-label');
@@ -2135,6 +2135,7 @@ function addMonthPicker(input, limits = null) {
     button.textContent = monthCaption(input.value, label);
     button.setAttribute('aria-label', input.value ? label + ': ' + button.textContent : label);
   };
+  for (const fieldLabel of input.labels) fieldLabel.htmlFor = button.id;
   input.hidden = true;
   input.after(button);
   input.addEventListener('change', refresh);
@@ -2292,7 +2293,6 @@ function applyPanel() {
   panelHandle.setAttribute('aria-valuenow', String(Math.round(panel.height / window.innerHeight * 100)));
   panelHandle.setAttribute('aria-valuetext', Math.round(panel.height / window.innerHeight * 100) + '% dell’altezza');
   panelToggle.setAttribute('aria-expanded', String(!panel.collapsed));
-  panelToggle.setAttribute('aria-label', panel.collapsed ? 'Espandi simulazione' : 'Comprimi simulazione');
   for (const trigger of panelTriggers) trigger.setAttribute('aria-expanded', String(panel.open));
   document.documentElement.style.setProperty('--sim-top', Math.round(header.getBoundingClientRect().bottom + 8) + 'px');
   const offset = !panel.open ? 0 : simulation.getBoundingClientRect().height;

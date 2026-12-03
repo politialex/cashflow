@@ -30,6 +30,8 @@ try {
 
   const card = page.locator('.board-node').first();
   await card.waitFor();
+  assert.equal(await card.getAttribute('aria-selected'), null);
+  assert.equal(await card.getByRole('button', { name: /^Collega da/ }).count(), 0);
   const nodeId = await card.getAttribute('data-id');
   const movedCard = page.locator('.board-node[data-id=' + JSON.stringify(nodeId) + ']');
   const before = await movedCard.evaluate((element) => element.style.left);
@@ -149,6 +151,19 @@ try {
 
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
+  await page.getByRole('button', { name: 'Proiezione Simulazione' }).waitFor();
+  const labeledEdge = page.locator('.edge-group').filter({ has: page.locator('.edge-label') }).first();
+  const route = await labeledEdge.locator('title').textContent();
+  const visibleAmount = (await labeledEdge.locator('.edge-label').textContent()).replace(/\s+/g, ' ');
+  assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ' + visibleAmount, exact: true })).count(), 1);
+  await page.locator('#toggle-privacy').press('Enter');
+  assert.equal(await labeledEdge.locator('.edge-label').textContent(), '••••');
+  assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ••••', exact: true })).count(), 1);
+  await page.locator('#toggle-privacy').press('Enter');
+  await page.locator('label[for="projection-start-picker"]').click();
+  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor({ state: 'hidden' });
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
     const animated = await page.evaluate(async () => {
