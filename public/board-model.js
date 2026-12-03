@@ -1,4 +1,4 @@
-import { currentMonth, formatMonth, monthIndex, occurrence, occurrenceAmount, readSchedule } from './flow-calendar.js';
+import { currentMonth, dateParts, formatMonth, monthIndex, occurrence, occurrenceAmount, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 
 const MAX_CENTS = 999_999_999;
 const MAX_MONTHS = 120;
@@ -19,6 +19,25 @@ export function validateTransferOverrides(overrides, mode, schedule) {
     }
     validateCents(amount, 0, 'Importo per data');
   }
+}
+
+export function compareAccountBalances(reference, variant) {
+  const accounts = new Map();
+  for (const [board, period, column] of [
+    [...reference, 'reference'], [...variant, 'variant'],
+  ]) {
+    const balances = new Map(period.nodes.map(({ id, balance }) => [id, balance]));
+    for (const node of board.nodes) {
+      if (!accountTypes.has(node.type)) continue;
+      const row = accounts.get(node.id) ?? { reference: 0, variant: 0 };
+      accounts.set(node.id, { ...row, name: node.name, [column]: balances.get(node.id) });
+    }
+  }
+  const rows = [...accounts.values()];
+  const total = rows.reduce((sum, row) => ({
+    reference: sum.reference + row.reference, variant: sum.variant + row.variant,
+  }), { reference: 0, variant: 0 });
+  return { rows, total };
 }
 
 function validateCents(value, minimum, field) {
@@ -63,6 +82,13 @@ function validateBoard(board, months) {
   for (const node of board.nodes) {
     validateId(node, nodeIds, 'del nodo');
     validateCents(node.openingCents, -MAX_CENTS, 'Saldo iniziale');
+    if (node.balanceSnapshot !== undefined) {
+      if (!accountTypes.has(node.type) || !node.balanceSnapshot) {
+        throw new RangeError('Lo snapshot del saldo si applica solo ai conti.');
+      }
+      dateParts(node.balanceSnapshot.date);
+      validateCents(node.balanceSnapshot.balanceCents, -MAX_CENTS, 'Saldo rilevato');
+    }
     validateCents(node.monthlyInCents, 0, 'Entrata mensile');
     validateCents(node.monthlyOutCents, 0, 'Uscita mensile');
     validatePercentage(node.annualRate, -100, 'Tasso annuo');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flowOrder, sharedExpenseShareCents, simulateBoard } from '../public/board-model.js';
+import { compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from '../public/board-model.js';
 
 function node(id, overrides = {}) {
   return {
@@ -29,6 +29,30 @@ test('applies a fixed transfer override only on its scheduled date and preserves
   for (const { nodes } of periods) assert.equal(nodes[0].balance + nodes[1].balance, 20_000);
   rule.amountOverrides['2027-03-15'] = 5_000;
   assert.throws(() => simulateBoard(board, 4, '2027-01'), /Nessuna occorrenza/);
+});
+
+test('validates a dated observed account balance without replacing the forecast opening', () => {
+  const account = node('bank', { type: 'bank', openingCents: 100_000 });
+  const withSnapshot = (balanceSnapshot) => ({ nodes: [{ ...account, balanceSnapshot }], transfers: [] });
+  const observed = { date: '2028-02-29', balanceCents: -1234 };
+  assert.deepEqual(simulateBoard(withSnapshot(observed), 1, '2028-02'),
+    simulateBoard({ nodes: [account], transfers: [] }, 1, '2028-02'));
+  assert.throws(() => simulateBoard(withSnapshot({ ...observed, date: '2027-02-29' }), 1), /Giorno/);
+  assert.throws(() => simulateBoard(withSnapshot({ ...observed, balanceCents: 0.1 }), 1), /Saldo rilevato/);
+});
+
+test('compares the same month after a €50 monthly transfer increase', () => {
+  const reference = {
+    nodes: [node('a', { name: 'A', type: 'bank', openingCents: 500_000 }), node('b', { name: 'B', type: 'cash' })],
+    transfers: [transfer('ab', 'a', 'b', { amountCents: 20_000 })],
+  };
+  const variant = structuredClone(reference);
+  variant.transfers[0].amountCents += 5_000;
+  const last = (board) => simulateBoard(board, 12, '2027-01').at(-1);
+  const { rows, total } = compareAccountBalances([reference, last(reference)], [variant, last(variant)]);
+  assert.deepEqual(rows.map(({ reference, variant }) => variant - reference), [-60_000, 60_000]);
+  assert.deepEqual(total, { reference: 500_000, variant: 500_000 });
+  assert.equal(reference.transfers[0].amountCents, 20_000);
 });
 
 test('rounds shared expenses to the nearest cent, rounding half a cent up', () => {
