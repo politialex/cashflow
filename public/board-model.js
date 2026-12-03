@@ -5,6 +5,22 @@ const MAX_MONTHS = 120;
 const FREQUENCIES = new Set(['monthly', 'annual', 'once']);
 export const accountTypes = new Set(['bank', 'deposit', 'investment', 'savings', 'cash']);
 
+export function validateTransferOverrides(overrides, mode, schedule) {
+  if (overrides === undefined) return;
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides) || mode !== 'fixed' || !schedule) {
+    throw new RangeError('Gli importi per data richiedono un bonifico datato a importo fisso.');
+  }
+  const rule = readSchedule(schedule);
+  for (const [date, amount] of Object.entries(overrides)) {
+    const month = monthIndex(date.slice(0, 7));
+    const event = occurrence(rule, month);
+    if (!event || date !== formatMonth(month) + '-' + String(event.day).padStart(2, '0')) {
+      throw new RangeError('Nessuna occorrenza del bonifico il ' + date + '.');
+    }
+    validateCents(amount, 0, 'Importo per data');
+  }
+}
+
 export function compareAccountBalances(reference, variant) {
   const accounts = new Map();
   for (const [board, period, column] of [
@@ -84,6 +100,7 @@ function validateBoard(board, months) {
   const transferIds = new Set();
   for (const transfer of board.transfers) {
     validateId(transfer, transferIds, 'del bonifico');
+    validateTransferOverrides(transfer.amountOverrides, transfer.mode, transfer.schedule);
 
     if (!nodeIds.has(transfer.from) || !nodeIds.has(transfer.to)) {
       throw new RangeError('Il bonifico deve collegare due nodi esistenti.');
@@ -228,8 +245,9 @@ export function simulateBoard(board, months, startMonth = null) {
           const { transfer, event } = record;
           const origin = nodesById.get(transfer.from);
           const destination = nodesById.get(transfer.to);
+          const date = formatMonth(index) + '-' + String(day).padStart(2, '0');
           const amount = transfer.mode === 'fixed'
-            ? occurrenceAmount(transfer.amountCents, event)
+            ? transfer.amountOverrides?.[date] ?? occurrenceAmount(transfer.amountCents, event)
             : roundCents(origin.inflow * transfer.percent / 100);
           origin.outflow = checkedCents(origin.outflow + amount);
           destination.inflow = checkedCents(destination.inflow + amount);

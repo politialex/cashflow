@@ -1,6 +1,6 @@
 import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=technical-accessibility';
-import { accountTypes, compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=balance-snapshot';
-import { currentMonth, dateParts, formatMonth, monthIndex } from './flow-calendar.js?v=balance-snapshot';
+import { accountTypes, compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=transfer-overrides';
+import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
@@ -559,6 +559,12 @@ function makeTransfer(from, to) {
 
 function sharedExpenseForTransfer(transfer) {
   return board.nodes.find((node) => node.id === transfer.to && node.sharedExpense);
+}
+
+function allowsTransferDates(transfer) {
+  const { from, to, schedule } = transfer;
+  return [from, to].every((id) => nodeIsAccount(board.nodes.find((node) => node.id === id)))
+    && (!schedule || (schedule.frequency !== 'interval' && !schedule.annualDistribution));
 }
 
 function transferAmount(transfer, firstMonth) {
@@ -1164,6 +1170,8 @@ function clearEditorError() {
   if (invalid) {
     invalid.removeAttribute('aria-invalid');
     if (invalid === get('quick-flow')) invalid.setAttribute('aria-describedby', 'quick-flow-help');
+    else if (invalid === get('quick-transfer-exclusions')) invalid.setAttribute('aria-describedby', 'quick-transfer-exclusions-help');
+    else if (invalid === get('quick-transfer-overrides')) invalid.setAttribute('aria-describedby', 'quick-transfer-overrides-help');
     else invalid.removeAttribute('aria-describedby');
   }
   get('quick-error').textContent = '';
@@ -1207,12 +1215,17 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
     get('quick-transfer-route').textContent = nodeName(transfer.from) + ' → ' + nodeName(transfer.to);
     const shared = sharedExpenseForTransfer(transfer);
     setValues(form, {
-      mode: shared ? 'fixed' : transfer.mode, frequency: shared ? 'monthly' : transfer.frequency,
+      mode: shared ? 'fixed' : transfer.mode, frequency: shared ? 'monthly' : transfer.schedule?.frequency ?? transfer.frequency,
+      transferStart: transfer.schedule?.startDate ?? '', transferEnd: transfer.schedule?.endDate ?? '',
+      transferExclusions: transfer.schedule?.excludedDates?.join(', ') ?? '',
+      transferOverrides: Object.entries(transfer.amountOverrides ?? {}).map(([date, amount]) => date + ' = ' + moneyInput(amount)).join('\n'),
       value: shared ? moneyInput(Math.abs(signedFlow(shared)))
         : transfer.mode === 'fixed' ? moneyInput(transfer.amountCents) : decimalInput(transfer.percent),
     });
   }
-  const linked = Boolean(transfer && (transfer.schedule || sharedExpenseForTransfer(transfer)));
+  const editableDates = Boolean(transfer && allowsTransferDates(transfer));
+  const linked = Boolean(transfer && !editableDates && (transfer.schedule || sharedExpenseForTransfer(transfer)));
+  get('quick-transfer-dates').hidden = !editableDates;
   get('quick-linked-flow').hidden = !linked;
   for (const id of ['quick-transfer-mode', 'quick-transfer-frequency', 'quick-transfer-value']) get(id).disabled = linked;
   updateEditorFields();
@@ -1331,7 +1344,8 @@ function applyQuickEditor(restoreFocus = true) {
         }
       }
     } else {
-      if (current.schedule || sharedExpenseForTransfer(current)) {
+      const editableDates = allowsTransferDates(current);
+      if (!editableDates && (current.schedule || sharedExpenseForTransfer(current))) {
         closeQuickEditor(restoreFocus);
         return true;
       }
@@ -1343,17 +1357,61 @@ function applyQuickEditor(restoreFocus = true) {
         amountCents: mode === 'fixed' ? Math.round(value * 100) : 0,
         percent: mode === 'percent' ? value : 0,
       };
+      if (editableDates) {
+        const startDate = read('quick-transfer-start', (value) => {
+          if (!value && (get('quick-transfer-end').value || get('quick-transfer-exclusions').value.trim())) {
+            throw new RangeError('Inserisci la data di inizio.');
+          }
+          if (value) readSchedule({ frequency, startDate: value });
+          return value;
+        });
+        const endDate = read('quick-transfer-end', (value) => {
+          if (value) readSchedule({ frequency, startDate, endDate: value });
+          return value;
+        });
+        if (startDate) {
+          const schedule = { ...current.schedule, frequency, startDate };
+          if (endDate) schedule.endDate = endDate;
+          else delete schedule.endDate;
+          const excludedDates = read('quick-transfer-exclusions', (value) => {
+            const dates = [...new Set(value.split(',').map((date) => date.trim()).filter(Boolean))].sort();
+            readSchedule({ ...schedule, excludedDates: dates });
+            return dates;
+          });
+          if (excludedDates.length) schedule.excludedDates = excludedDates;
+          else delete schedule.excludedDates;
+          if (JSON.stringify(schedule) !== JSON.stringify(current.schedule)) updated.schedule = schedule;
+        } else {
+          delete updated.schedule;
+        }
+        const overrides = read('quick-transfer-overrides', (value) => {
+          const entries = new Map();
+          for (const line of value.split('\n').map((line) => line.trim()).filter(Boolean)) {
+            const match = /^(\d{4}-\d{2}-\d{2})\s*=\s*(.+)$/.exec(line);
+            if (!match) throw new RangeError('Usa una riga per data nel formato AAAA-MM-GG = importo.');
+            const [, date, amount] = match;
+            if (entries.has(date)) throw new RangeError('Importo duplicato per il ' + date + '.');
+            entries.set(date, toCents(amount, 'Importo per data'));
+          }
+          if (!entries.size) return undefined;
+          const result = Object.fromEntries(entries);
+          validateTransferOverrides(result, mode, updated.schedule);
+          return result;
+        });
+        if (JSON.stringify(overrides) !== JSON.stringify(current.amountOverrides)) updated.amountOverrides = overrides;
+      }
     }
   } catch (error) {
     if (field.closest('#quick-balance-snapshot')) get('quick-balance-snapshot').open = true;
     if (field.closest('#quick-position')) get('quick-position').open = true;
     field.setAttribute('aria-invalid', 'true');
-    field.setAttribute('aria-describedby', field.id === 'quick-flow' ? 'quick-flow-help quick-error' : 'quick-error');
+    const help = field.getAttribute('aria-describedby');
+    field.setAttribute('aria-describedby', help ? help + ' quick-error' : 'quick-error');
     get('quick-error').textContent = error.message;
     field.focus();
     return false;
   }
-  if (updated.balanceSnapshot !== current.balanceSnapshot || Object.keys(updated).some((key) => updated[key] !== current[key])) {
+  if (updated.balanceSnapshot !== current.balanceSnapshot || updated.schedule !== current.schedule || Object.keys(updated).some((key) => updated[key] !== current[key])) {
     const next = { ...board, transfers, [collection]: board[collection].map((item) => item.id === id ? updated : item) };
     if (!commit(next, quickTarget, kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
       get('quick-error').textContent = get('board-status').textContent;

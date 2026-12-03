@@ -157,7 +157,7 @@ body {
   --toolbar-height: 64px;
   --panel-width: clamp(160px, 16vw, 240px);
 }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { color: var(--text); background: var(--control); border: 1px solid var(--control-border); border-radius: var(--radius-sm); cursor: pointer; transition: background .14s ease, border-color .14s ease, color .14s ease, transform .14s ease; }
 button:hover { background: var(--control-hover); border-color: var(--control-border); }
 button:active:not(:disabled) { transform: translateY(1px); }
@@ -577,7 +577,7 @@ h3 { font-size: var(--font-sm); }
 .editor { display: grid; gap: 11px; }
 .field { display: grid; gap: 5px; }
 label { color: var(--text); font-size: var(--font-sm); font-weight: 600; }
-input, select { width: 100%; min-height: 36px; padding: 7px 9px; color: var(--text); background: var(--inset); border: 1px solid var(--control-border); border-radius: var(--radius-xs); font-size: var(--font-sm); transition: border-color .14s ease, box-shadow .14s ease; }
+input, select, textarea { width: 100%; min-height: 36px; padding: 7px 9px; color: var(--text); background: var(--inset); border: 1px solid var(--control-border); border-radius: var(--radius-xs); font-size: var(--font-sm); transition: border-color .14s ease, box-shadow .14s ease; }
 input[inputmode="decimal"], input[type="number"] { font-family: "Noto Sans Mono", ui-monospace, monospace; }
 input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 2px; }
 .input-affix { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-left: 9px; color: var(--muted); background: var(--inset); border: 1px solid var(--border-strong); border-radius: 4px; }
