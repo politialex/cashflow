@@ -30,12 +30,28 @@ try {
 
   const card = page.locator('.board-node').first();
   await card.waitFor();
+  assert.equal(await card.getAttribute('aria-selected'), null);
+  assert.equal(await card.getByRole('button', { name: /^Collega da/ }).count(), 0);
   const nodeId = await card.getAttribute('data-id');
   const movedCard = page.locator('.board-node[data-id=' + JSON.stringify(nodeId) + ']');
   const before = await movedCard.evaluate((element) => element.style.left);
   await movedCard.press('ArrowRight');
   const after = await movedCard.evaluate((element) => element.style.left);
   assert.notEqual(after, before);
+  assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
+
+  await movedCard.dblclick();
+  await page.getByText('Posizione sulla board', { exact: true }).click();
+  const horizontal = page.getByRole('spinbutton', { name: 'Posizione orizzontale (px)' });
+  const savePosition = page.getByRole('button', { name: 'Salva modifiche' });
+  await horizontal.fill('99999');
+  await savePosition.click();
+  assert.equal(await horizontal.getAttribute('aria-invalid'), 'true');
+  const newPosition = Number.parseInt(after, 10) + 20;
+  await horizontal.fill(String(newPosition));
+  await savePosition.click();
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  assert.equal(await movedCard.evaluate((element) => element.style.left), newPosition + 'px');
   assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
 
   const edge = page.locator('.edge-group').first();
@@ -57,7 +73,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(x + 54, y, { steps: 4 });
   await page.mouse.up();
-  assert.notEqual(await movedCard.evaluate((element) => element.style.left), after);
+  assert.notEqual(await movedCard.evaluate((element) => element.style.left), newPosition + 'px');
   assert.notEqual(await path.getAttribute('d'), beforeDragPath);
 
   const viewport = page.locator('.board-viewport');
@@ -165,8 +181,64 @@ try {
   assert.equal(await page.locator('#quick-observed-balance').inputValue(), '1234,56');
   await page.keyboard.press('Escape');
 
+  const monthlyBalance = page.locator('.board-node[data-type="bank"] .node-balance');
+  const expense = page.locator('.board-node[data-type="expense"]');
+  const income = page.locator('.board-node[data-type="source"]');
+  const expenseLink = page.getByRole('button', { name: 'Conto principale verso Spese mensili', exact: true });
+  const incomeLink = page.getByRole('button', { name: 'Stipendio verso Conto principale', exact: true });
+  const transferLink = page.getByRole('button', { name: /^Conto principale verso Conto deposito / }).locator('.edge-label');
+  await expenseLink.waitFor();
+  await incomeLink.waitFor();
+  assert.equal(await expenseLink.locator('.edge-label').count(), 0);
+  assert.equal(await incomeLink.locator('.edge-label').count(), 0);
+  const transferLabel = await transferLink.textContent();
+  const balanceCents = async () => Number((await monthlyBalance.textContent()).replace(/[^\d-]/g, ''));
+  const initialBalance = await balanceCents();
+  await expense.press('Enter');
+  await page.locator('#quick-flow').fill('-1400');
+  await page.locator('#quick-flow').press('Enter');
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  assert.equal(await balanceCents(), initialBalance - 5_000);
+  await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
+  await page.reload();
+  assert.equal(await balanceCents(), initialBalance - 5_000);
+  await income.press('Enter');
+  await page.locator('#quick-flow').fill('2450');
+  await page.locator('#quick-flow').press('Enter');
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  assert.equal(await balanceCents(), initialBalance);
+  assert.equal(await expenseLink.locator('.edge-label').count(), 0);
+  assert.equal(await incomeLink.locator('.edge-label').count(), 0);
+  assert.equal(await transferLink.textContent(), transferLabel);
+
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
+  await page.getByRole('button', { name: 'Proiezione Simulazione' }).waitFor();
+  const panelHandle = page.locator('#sim-panel-handle');
+  const taller = page.getByRole('button', { name: 'Aumenta altezza del pannello' });
+  const shorter = page.getByRole('button', { name: 'Riduci altezza del pannello' });
+  await taller.click();
+  assert.equal(await panelHandle.getAttribute('aria-valuenow'), '45');
+  await shorter.press('Enter');
+  assert.equal(await panelHandle.getAttribute('aria-valuenow'), '40');
+  await panelHandle.press('End');
+  assert.equal(await taller.getAttribute('aria-disabled'), 'true');
+  await panelHandle.press('Home');
+  assert.equal(await shorter.getAttribute('aria-disabled'), 'true');
+  await panelHandle.press('PageUp');
+  await panelHandle.press('ArrowUp');
+  const labeledEdge = page.locator('.edge-group').filter({ has: page.locator('.edge-label') }).first();
+  const route = await labeledEdge.locator('title').textContent();
+  const visibleAmount = (await labeledEdge.locator('.edge-label').textContent()).replace(/\s+/g, ' ');
+  assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ' + visibleAmount, exact: true })).count(), 1);
+  await page.locator('#toggle-privacy').press('Enter');
+  assert.equal(await labeledEdge.locator('.edge-label').textContent(), '••••');
+  assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ••••', exact: true })).count(), 1);
+  await page.locator('#toggle-privacy').press('Enter');
+  await page.locator('label[for="projection-start-picker"]').click();
+  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor({ state: 'hidden' });
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
     const animated = await page.evaluate(async () => {
@@ -196,6 +268,20 @@ try {
     const expected = reducedMotion === 'no-preference';
     assert.deepEqual(animated, [expected, expected], reducedMotion);
   }
+  await page.locator('#close-simulation').click();
+  await page.locator('#scenario-options').click();
+  await page.locator('#scenario-copy').click();
+  await page.locator('#scenario-name').fill('Variante demo');
+  await page.locator('#scenario-save').click();
+  await page.getByRole('tab', { name: 'Variante demo' }).and(page.locator('[aria-selected="true"]')).waitFor();
+  await page.reload();
+  await page.locator('#open-table').click();
+  await page.getByText('Confronto con il riferimento').click();
+  assert.match(await page.locator('#scenario-comparison-caption').textContent(), /^Demo · /);
+  const totals = page.locator('#scenario-comparison-rows tr').last();
+  const [reference, variant, difference] = await totals.locator('td').allTextContents();
+  assert.equal(reference, variant);
+  assert.match(difference, /^0,00/);
   assert.deepEqual(errors, []);
   console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, backup, projection table and motion.');
 } finally {

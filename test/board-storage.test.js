@@ -59,7 +59,9 @@ test('migrates legacy and singular versioned records without changing board data
       assert.deepEqual(store.board, initialBoard);
       const persisted = JSON.parse(raw.getItem(archiveKey));
       assert.equal(persisted.format, 'cashflow-studio-scenarios');
-      assert.deepEqual(persisted.scenarios[0].board, initialBoard);
+      assert.equal(persisted.schemaVersion, 2);
+      assert.deepEqual(persisted.scenarios[0].layout, initialBoard.nodes.map(({ id, x, y }) => ({ id, x, y })));
+      assert.ok(persisted.scenarios[0].data.nodes.every((node) => !('x' in node) && !('y' in node)));
       const reopened = await openBoardStorage(validateBoard);
       assert.deepEqual(reopened.archive.scenarios, store.archive.scenarios);
     });
@@ -128,11 +130,39 @@ test('keeps the saved archive after an invalid update or failed write and permit
 
 test('rejects archives with an unsupported version, duplicate ID or missing active scenario', () => {
   const archive = readScenarioArchive(initialBoard, validateBoard);
-  assert.throws(() => readScenarioArchive({ ...archive, schemaVersion: 2 }, validateBoard), /Versione o formato/);
+  assert.throws(() => readScenarioArchive({ ...archive, schemaVersion: 3 }, validateBoard), /Versione o formato/);
   assert.throws(() => readScenarioArchive({ ...archive, activeId: 'missing' }, validateBoard), /Scenario attivo/);
   assert.throws(() => readScenarioArchive({
     ...archive, scenarios: [...archive.scenarios, archive.scenarios[0]],
   }, validateBoard), /duplicato/);
+});
+
+test('preserves the financial record and projection when a version-one scenario is moved and saved', async (context) => {
+  const board = {
+    nodes: initialBoard.nodes.map((node, index) => ({
+      ...node, openingCents: index === 0 ? 100_000 : 10_000, monthlyInCents: 0, monthlyOutCents: 0, schedule: undefined,
+    })),
+    transfers: [{ ...initialBoard.transfers[0], amountCents: 20_000 }],
+  };
+  const raw = setupLocalStorage(context, archiveKey, readScenarioArchive(board, validateBoard));
+  const store = await openBoardStorage(validateBoard);
+  const original = simulateBoard(store.board, 1, '2026-12')[0].nodes.map(({ id, balance }) => ({ id, balance }));
+  assert.deepEqual(original.map(({ balance }) => balance), [80_000, 30_000]);
+
+  const moved = store.board;
+  moved.nodes[0].x += 40;
+  moved.nodes[0].y += 60;
+  await store.save(moved);
+  const stored = JSON.parse(raw.getItem(archiveKey)).scenarios[0];
+  const expectedData = JSON.parse(JSON.stringify(board));
+  for (const node of expectedData.nodes) {
+    delete node.x;
+    delete node.y;
+  }
+  assert.deepEqual(stored.data, expectedData);
+  assert.deepEqual(stored.layout[0], { id: 'bank', x: moved.nodes[0].x, y: moved.nodes[0].y });
+  const reopened = await openBoardStorage(validateBoard);
+  assert.deepEqual(simulateBoard(reopened.board, 1, '2026-12')[0].nodes.map(({ id, balance }) => ({ id, balance })), original);
 });
 
 test('protects a newer scenario archive from a stale open tab', async (context) => {

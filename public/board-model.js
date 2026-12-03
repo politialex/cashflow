@@ -5,6 +5,25 @@ const MAX_MONTHS = 120;
 const FREQUENCIES = new Set(['monthly', 'annual', 'once']);
 export const accountTypes = new Set(['bank', 'deposit', 'investment', 'savings', 'cash']);
 
+export function compareAccountBalances(reference, variant) {
+  const accounts = new Map();
+  for (const [board, period, column] of [
+    [...reference, 'reference'], [...variant, 'variant'],
+  ]) {
+    const balances = new Map(period.nodes.map(({ id, balance }) => [id, balance]));
+    for (const node of board.nodes) {
+      if (!accountTypes.has(node.type)) continue;
+      const row = accounts.get(node.id) ?? { reference: 0, variant: 0 };
+      accounts.set(node.id, { ...row, name: node.name, [column]: balances.get(node.id) });
+    }
+  }
+  const rows = [...accounts.values()];
+  const total = rows.reduce((sum, row) => ({
+    reference: sum.reference + row.reference, variant: sum.variant + row.variant,
+  }), { reference: 0, variant: 0 });
+  return { rows, total };
+}
+
 function validateCents(value, minimum, field) {
   if (!Number.isSafeInteger(value) || value < minimum || value > MAX_CENTS) {
     throw new RangeError(`${field} fuori intervallo.`);
