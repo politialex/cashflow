@@ -66,7 +66,12 @@ export function readScenarioArchive(value, validateBoard) {
       throw new RangeError('Identificatore dello scenario mancante o duplicato.');
     }
     ids.add(scenario.id);
-    return { ...scenario, name: scenarioName(scenario.name), board: validateBoard(scenario.board) };
+    const entry = { ...scenario, name: scenarioName(scenario.name), board: validateBoard(scenario.board) };
+    const reference = scenario.reference;
+    if (reference) {
+      entry.reference = { ...reference, name: scenarioName(reference.name), board: validateBoard(reference.board) };
+    }
+    return entry;
   });
   if (!ids.has(value.activeId)) throw new RangeError('Scenario attivo mancante.');
   return { ...value, schemaVersion, scenarios };
@@ -222,6 +227,7 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
   return {
     get board() { return structuredClone(scenario(archive.activeId).board); },
     get archive() { return structuredClone(archive); },
+    get reference() { return structuredClone(scenario(archive.activeId).reference); },
     readError,
     save(next) {
       // An edit waiting behind a scenario switch still belongs to the board that produced it.
@@ -234,11 +240,13 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
         return { ...current, scenarios };
       });
     },
-    createScenario(name, value = { nodes: [], transfers: [] }) {
+    createScenario(name, value = { nodes: [], transfers: [] }, reference) {
       const board = structuredClone(value);
+      const snapshot = structuredClone(reference);
       return update((current) => {
         const id = crypto.randomUUID();
         const entry = { id, name: scenarioName(name), board: validateBoard(board) };
+        if (snapshot) entry.reference = { name: scenarioName(snapshot.name), board: validateBoard(snapshot.board) };
         return { ...current, activeId: id, scenarios: [...current.scenarios, entry] };
       });
     },

@@ -1,5 +1,5 @@
 import { animate } from 'motion/mini';
-import { createElement as h } from 'react';
+import { createElement as h, useId } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
@@ -15,10 +15,10 @@ function NodeListItem({ item, onSelect, writeAmount }) {
     'data-id': item.node.id,
     'data-type': item.node.type,
     'aria-pressed': item.selected,
-    'aria-label': item.accessibleLabel,
     onClick: () => onSelect(item.node),
   },
   h('span', { className: 'list-name' }, item.label),
+  item.label !== item.node.name && h('span', { className: 'visually-hidden' }, item.node.name),
   h('span', { className: item.amountClass, ref: (element) => { if (element) writeAmount(element, item.amount); } }));
 }
 
@@ -76,7 +76,7 @@ function BoardCards({ cards, connect, bindCard, writeAmount }) {
     'data-id': card.id,
     'data-projected': card.projected ? '' : undefined,
     tabIndex: 0,
-    'aria-selected': card.selected,
+    'data-selected': card.selected,
     'aria-label': card.name + (card.selected ? ', selezionato' : ', non selezionato'),
     ref: (element) => {
       if (!element) return;
@@ -92,12 +92,11 @@ function BoardCards({ cards, connect, bindCard, writeAmount }) {
   h('span', { className: card.balanceClass, ref: (element) => { if (element) writeAmount(element, card.balance); } }),
   h('span', { className: 'node-caption' }, card.caption),
   card.rate && h('span', { className: 'node-rate', ref: (element) => { if (element) writeAmount(element, card.rate); } }),
-  ['top', 'right', 'bottom', 'left'].map((side) => h('button', {
+  ['top', 'right', 'bottom', 'left'].map((side) => h('span', {
     key: side,
-    type: 'button',
     className: 'node-port port-' + side,
     'data-side': side,
-    'aria-label': 'Collega da ' + card.name,
+    'aria-hidden': true,
     ref: (element) => {
       if (!element) return;
       const start = (event) => connect(event, card.id, side);
@@ -112,16 +111,18 @@ export function mountBoardCards(container) {
 }
 
 function BoardEdges({ edges, previewPath, bindEdge, writeAmount }) {
+  const labelId = useId();
   return [
-    ...edges.map((edge) => h('g', {
+    ...edges.map((edge, index) => h('g', {
       key: edge.id,
       className: 'edge-group' + (edge.selected ? ' is-selected' : ''),
       'data-id': edge.id,
       tabIndex: 0,
       role: 'button',
-      'aria-label': edge.name,
+      'aria-labelledby': labelId + '-edge-' + index + (edge.label ? ' ' + labelId + '-amount-' + index : ''),
       ref: (element) => { if (element) return bindEdge(element, edge.id); },
     },
+    h('title', { id: labelId + '-edge-' + index }, edge.name),
     h('path', { className: 'edge-hit', d: edge.hitPath }),
     h('path', {
       className: 'board-edge',
@@ -131,7 +132,7 @@ function BoardEdges({ edges, previewPath, bindEdge, writeAmount }) {
     }),
     h('polygon', { className: 'edge-arrow', points: edge.arrowPoints }),
     edge.label && h('text', {
-      className: 'edge-label', x: edge.label.x, y: edge.label.y, textAnchor: 'middle',
+      id: labelId + '-amount-' + index, className: 'edge-label', x: edge.label.x, y: edge.label.y, textAnchor: 'middle',
       ref: (element) => { if (element) writeAmount(element, edge.label.amount); },
     }))),
     previewPath && h('path', { key: 'preview', className: 'board-edge is-drawing', d: previewPath }),
