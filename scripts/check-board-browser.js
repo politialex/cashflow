@@ -107,6 +107,46 @@ try {
   await arrival.press('Escape');
   await simulate.waitFor();
 
+  const backupTrigger = page.locator('#open-backup');
+  const backup = page.locator('#backup:popover-open');
+  const backupFile = page.locator('#backup-file');
+  const restore = page.locator('#restore-backup');
+  const editedPosition = await movedCard.evaluate((element) => element.style.left);
+  await backupTrigger.press('Enter');
+  await backup.waitFor();
+  const downloaded = page.waitForEvent('download');
+  await page.locator('#export-backup').press('Enter');
+  const snapshot = await downloaded;
+  assert.equal(snapshot.suggestedFilename(), 'cashflow-studio-backup.json');
+  const snapshotPath = await snapshot.path();
+  await page.keyboard.press('Escape');
+  await backup.waitFor({ state: 'hidden' });
+  assert.equal(await backupTrigger.evaluate((element) => element === element.ownerDocument.activeElement), true);
+
+  await movedCard.press('ArrowRight');
+  const changedPosition = await movedCard.evaluate((element) => element.style.left);
+  assert.notEqual(changedPosition, editedPosition);
+
+  await backupTrigger.press('Enter');
+  await backupFile.setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{'),
+  });
+  await page.getByText('File non valido o versione non supportata.', { exact: true }).waitFor();
+  assert.equal(await restore.isDisabled(), true);
+  await backupFile.setInputFiles(snapshotPath);
+  await page.getByText('Backup valido.', { exact: true }).waitFor();
+  await restore.press('Enter');
+  await page.locator('#cancel-restore').press('Enter');
+  assert.equal(await movedCard.evaluate((element) => element.style.left), changedPosition);
+  await restore.press('Enter');
+  await page.locator('#confirm-restore').press('Enter');
+  await backup.waitFor({ state: 'hidden' });
+  assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
+  await page.reload();
+  assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
+
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
   for (const reducedMotion of ['no-preference', 'reduce']) {
@@ -139,7 +179,7 @@ try {
     assert.deepEqual(animated, [expected, expected], reducedMotion);
   }
   assert.deepEqual(errors, []);
-  console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, projection table and motion.');
+  console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, backup, projection table and motion.');
 } finally {
   await browser?.close();
   server.kill();
