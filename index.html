@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
-  <link rel="stylesheet" href="./public/styles.css?v=simulation-month-picker">
-  <script src="./public/app.js?v=motion-entrance" type="module"></script>
+  <link rel="stylesheet" href="./public/styles.css?v=panel-size-controls">
+  <script src="./public/app.js?v=panel-size-controls" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -67,7 +67,8 @@
       </aside>
 
       <div class="board-surface">
-        <div id="board-viewport" class="board-viewport" role="application" aria-label="Canvas finanziario. Trascina per muoverti, usa la rotellina per lo zoom." tabindex="0">
+        <div id="board-viewport" class="board-viewport" role="application" aria-label="Canvas finanziario" aria-describedby="canvas-keyboard-help" tabindex="0">
+          <p id="canvas-keyboard-help" class="visually-hidden">Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.</p>
           <div id="board-canvas" class="board-canvas">
             <svg id="board-edges" aria-label="Collegamenti" xmlns="http://www.w3.org/2000/svg"></svg>
             <div id="board-nodes" role="group" aria-label="Nodi"></div>
@@ -190,6 +191,12 @@
           </div>
         </div>
         <div class="quick-account-field field"><label for="quick-rate">Rendimento annuo (%)</label><input id="quick-rate" data-private-input name="annualRate" inputmode="decimal"></div>
+        <details id="quick-position" class="summary">
+          <summary>Posizione sulla board</summary>
+          <div class="field"><label for="quick-position-x">Posizione orizzontale (px)</label><input id="quick-position-x" name="positionX" type="number" min="0" step="1"></div>
+          <div class="field"><label for="quick-position-y">Posizione verticale (px)</label><input id="quick-position-y" name="positionY" type="number" min="0" step="1"></div>
+          <button type="submit" formnovalidate>Salva modifiche</button>
+        </details>
         <details class="summary"><summary>Riepilogo del mese 1</summary><div id="quick-node-summary" class="form-summary"></div></details>
       </div>
       <div id="quick-transfer-fields" hidden>
@@ -270,6 +277,11 @@
       <p id="sim-panel-summary" class="sim-panel-summary" aria-live="polite"></p>
       <form id="simulation-form" class="simulation-form"><div class="field"><label for="projection-start">Mese iniziale</label><input id="projection-start" name="startMonth" type="month" aria-label="Mese iniziale" required></div><div class="field"><label for="projection-length">Orizzonte in mesi</label><input id="projection-length" name="months" type="number" min="1" max="120" value="12" required></div><button class="primary-button" type="submit">Calcola</button></form>
       <div class="field sim-panel-period"><label for="projection-month">Periodo</label><select id="projection-month" disabled></select></div>
+      <div id="sim-panel-size" role="group" aria-label="Altezza del pannello">
+        <button id="sim-panel-smaller" class="icon-button" type="button" aria-label="Riduci altezza del pannello">−</button>
+        <button id="sim-panel-larger" class="icon-button" type="button" aria-label="Aumenta altezza del pannello">+</button>
+      </div>
+      <p id="sim-panel-size-status" class="visually-hidden" role="status"></p>
       <button id="close-simulation" class="icon-button" type="button" aria-label="Chiudi simulazione">×</button>
     </div>
     <div id="sim-panel-body" class="sim-panel-body">

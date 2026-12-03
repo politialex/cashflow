@@ -30,12 +30,28 @@ try {
 
   const card = page.locator('.board-node').first();
   await card.waitFor();
+  assert.equal(await card.getAttribute('aria-selected'), null);
+  assert.equal(await card.getByRole('button', { name: /^Collega da/ }).count(), 0);
   const nodeId = await card.getAttribute('data-id');
   const movedCard = page.locator('.board-node[data-id=' + JSON.stringify(nodeId) + ']');
   const before = await movedCard.evaluate((element) => element.style.left);
   await movedCard.press('ArrowRight');
   const after = await movedCard.evaluate((element) => element.style.left);
   assert.notEqual(after, before);
+  assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
+
+  await movedCard.dblclick();
+  await page.getByText('Posizione sulla board', { exact: true }).click();
+  const horizontal = page.getByRole('spinbutton', { name: 'Posizione orizzontale (px)' });
+  const savePosition = page.getByRole('button', { name: 'Salva modifiche' });
+  await horizontal.fill('99999');
+  await savePosition.click();
+  assert.equal(await horizontal.getAttribute('aria-invalid'), 'true');
+  const newPosition = Number.parseInt(after, 10) + 20;
+  await horizontal.fill(String(newPosition));
+  await savePosition.click();
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  assert.equal(await movedCard.evaluate((element) => element.style.left), newPosition + 'px');
   assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
 
   const edge = page.locator('.edge-group').first();
@@ -57,7 +73,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(x + 54, y, { steps: 4 });
   await page.mouse.up();
-  assert.notEqual(await movedCard.evaluate((element) => element.style.left), after);
+  assert.notEqual(await movedCard.evaluate((element) => element.style.left), newPosition + 'px');
   assert.notEqual(await path.getAttribute('d'), beforeDragPath);
 
   const viewport = page.locator('.board-viewport');
@@ -149,6 +165,32 @@ try {
 
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
+  await page.getByRole('button', { name: 'Proiezione Simulazione' }).waitFor();
+  const panelHandle = page.locator('#sim-panel-handle');
+  const taller = page.getByRole('button', { name: 'Aumenta altezza del pannello' });
+  const shorter = page.getByRole('button', { name: 'Riduci altezza del pannello' });
+  await taller.click();
+  assert.equal(await panelHandle.getAttribute('aria-valuenow'), '45');
+  await shorter.press('Enter');
+  assert.equal(await panelHandle.getAttribute('aria-valuenow'), '40');
+  await panelHandle.press('End');
+  assert.equal(await taller.getAttribute('aria-disabled'), 'true');
+  await panelHandle.press('Home');
+  assert.equal(await shorter.getAttribute('aria-disabled'), 'true');
+  await panelHandle.press('PageUp');
+  await panelHandle.press('ArrowUp');
+  const labeledEdge = page.locator('.edge-group').filter({ has: page.locator('.edge-label') }).first();
+  const route = await labeledEdge.locator('title').textContent();
+  const visibleAmount = (await labeledEdge.locator('.edge-label').textContent()).replace(/\s+/g, ' ');
+  assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ' + visibleAmount, exact: true })).count(), 1);
+  await page.locator('#toggle-privacy').press('Enter');
+  assert.equal(await labeledEdge.locator('.edge-label').textContent(), '••••');
+  assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ••••', exact: true })).count(), 1);
+  await page.locator('#toggle-privacy').press('Enter');
+  await page.locator('label[for="projection-start-picker"]').click();
+  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor({ state: 'hidden' });
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
     const animated = await page.evaluate(async () => {
