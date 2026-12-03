@@ -20,6 +20,7 @@ try {
   page.setDefaultTimeout(10_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
   await page.goto('http://127.0.0.1:' + port);
 
   const demo = page.getByRole('tab', { name: 'Demo', exact: true });
@@ -59,6 +60,53 @@ try {
   assert.notEqual(await movedCard.evaluate((element) => element.style.left), after);
   assert.notEqual(await path.getAttribute('d'), beforeDragPath);
 
+  const viewport = page.locator('.board-viewport');
+  const glow = viewport.and(page.locator('.has-grid-pointer'));
+  const assertGridPointer = async (x, y) => {
+    await glow.waitFor();
+    const expected = await viewport.evaluate((element, point) => {
+      const rect = element.getBoundingClientRect();
+      return [point.x - rect.left + 'px', point.y - rect.top + 'px'];
+    }, { x, y });
+    const actual = await viewport.evaluate((element) =>
+      ['--grid-pointer-x', '--grid-pointer-y'].map((name) => element.style.getPropertyValue(name)));
+    assert.deepEqual(actual, expected);
+  };
+  await page.locator('#zoom-in').click();
+  await page.mouse.move(1200, 540);
+  await assertGridPointer(1200, 540);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(1250, 560);
+  await assertGridPointer(1250, 560);
+  await page.mouse.up({ button: 'middle' });
+  await page.locator('#toggle-theme').hover();
+  await glow.waitFor({ state: 'detached' });
+
+  const simulate = page.locator('#open-simulation');
+  await simulate.press('Enter');
+  const arrival = page.getByRole('button', { name: /^Mese di arrivo(?:$|:)/ });
+  const picker = page.getByRole('dialog', { name: 'Mese di arrivo' });
+  const year = picker.locator('strong');
+  const currentYear = Number((await page.locator('#canvas-sim-start').inputValue()).slice(0, 4));
+  await arrival.press('Enter');
+  await picker.waitFor();
+  assert.equal(Number(await year.textContent()), currentYear);
+  assert.equal(await picker.getByRole('button', { name: 'Anno precedente' }).isDisabled(), true);
+  assert.equal(await picker.getByRole('button', { name: 'gennaio', exact: true }).isDisabled(), true);
+  await page.keyboard.press('Escape');
+  await picker.waitFor({ state: 'hidden' });
+  assert.equal(await arrival.evaluate((element) => element === element.ownerDocument.activeElement), true);
+
+  await arrival.press('Space');
+  await picker.getByRole('button', { name: 'Anno successivo' }).press('Enter');
+  assert.equal(Number(await year.textContent()), currentYear + 1);
+  await picker.getByRole('button', { name: 'gennaio', exact: true }).press('Space');
+  await picker.waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#canvas-target-0').inputValue(), (currentYear + 1) + '-01');
+  assert.equal(await arrival.evaluate((element) => element === element.ownerDocument.activeElement), true);
+  await arrival.press('Escape');
+  await simulate.waitFor();
+
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
   for (const reducedMotion of ['no-preference', 'reduce']) {
@@ -91,7 +139,7 @@ try {
     assert.deepEqual(animated, [expected, expected], reducedMotion);
   }
   assert.deepEqual(errors, []);
-  console.log('Chromium: scenario navigation, keyboard and pointer node movement, edge geometry and editor, projection table.');
+  console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, projection table and motion.');
 } finally {
   await browser?.close();
   server.kill();
