@@ -40,6 +40,20 @@ try {
   assert.notEqual(after, before);
   assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
 
+  await movedCard.dblclick();
+  await page.getByText('Posizione sulla board', { exact: true }).click();
+  const horizontal = page.getByRole('spinbutton', { name: 'Posizione orizzontale (px)' });
+  const savePosition = page.getByRole('button', { name: 'Salva modifiche' });
+  await horizontal.fill('99999');
+  await savePosition.click();
+  assert.equal(await horizontal.getAttribute('aria-invalid'), 'true');
+  const newPosition = Number.parseInt(after, 10) + 20;
+  await horizontal.fill(String(newPosition));
+  await savePosition.click();
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  assert.equal(await movedCard.evaluate((element) => element.style.left), newPosition + 'px');
+  assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
+
   const edge = page.locator('.edge-group').first();
   await edge.press('Enter');
   const editor = page.locator('#quick-editor:popover-open');
@@ -59,7 +73,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(x + 54, y, { steps: 4 });
   await page.mouse.up();
-  assert.notEqual(await movedCard.evaluate((element) => element.style.left), after);
+  assert.notEqual(await movedCard.evaluate((element) => element.style.left), newPosition + 'px');
   assert.notEqual(await path.getAttribute('d'), beforeDragPath);
 
   const viewport = page.locator('.board-viewport');

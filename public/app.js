@@ -1160,8 +1160,10 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
   const element = boardElement(kind, key);
   if (node) {
     get('quick-title').textContent = 'Modifica ' + node.name;
+    get('quick-position').open = false;
     setValues(form, {
       name: node.name, provider: providerName(node), type: node.type, opening: moneyInput(node.openingCents),
+      positionX: node.x, positionY: node.y,
       flow: (signedFlow(node) >= 0 ? '+' : '') + moneyInput(signedFlow(node)), annualRate: decimalInput(node.annualRate),
     });
     get('quick-share-enabled').checked = Boolean(node.sharedExpense);
@@ -1228,6 +1230,17 @@ function applyQuickEditor(restoreFocus = true) {
       const provider = read('quick-provider').trim();
       const type = read('quick-type');
       const account = accountTypes.has(type);
+      const readPosition = (axis, limit) => read('quick-position-' + axis, (value) => {
+        if (value === String(current[axis])) return current[axis];
+        const position = Number(value);
+        if (!value || !Number.isInteger(position) || position < 0 || position > limit) {
+          throw new RangeError('Inserisci una posizione intera da 0 a ' + limit + ' px.');
+        }
+        return position;
+      });
+      const { width, height } = nodeSize({ type });
+      const x = readPosition('x', world.width - width);
+      const y = readPosition('y', world.height - height);
       let sharing;
       let flow;
       if (type === 'expense' && get('quick-share-enabled').checked) {
@@ -1240,7 +1253,7 @@ function applyQuickEditor(restoreFocus = true) {
         flow = read('quick-flow', (value) => toCents(value, 'Flusso', true));
       }
       updated = applySignedFlow({
-        ...current, name, type,
+        ...current, name, type, x, y,
         openingCents: account ? read('quick-opening', (value) => toCents(value, 'Saldo iniziale', true)) : 0,
         annualRate: account ? read('quick-rate', (value) => parseDecimal(value, 'Rendimento', -100, 100, 4)) : 0,
       }, flow);
@@ -1292,6 +1305,7 @@ function applyQuickEditor(restoreFocus = true) {
       };
     }
   } catch (error) {
+    if (field.closest('#quick-position')) get('quick-position').open = true;
     field.setAttribute('aria-invalid', 'true');
     field.setAttribute('aria-describedby', field.id === 'quick-flow' ? 'quick-flow-help quick-error' : 'quick-error');
     get('quick-error').textContent = error.message;
@@ -1720,6 +1734,11 @@ get('quick-form').addEventListener('keydown', (event) => {
 get('quick-form').addEventListener('submit', (event) => {
   event.preventDefault();
   applyQuickEditor();
+});
+get('quick-position').addEventListener('toggle', () => {
+  if (quickTarget?.kind !== 'node') return;
+  const node = boardElement('node', quickTarget.id);
+  if (node) placePopover(quickEditor, node.getBoundingClientRect());
 });
 
 function dismissOutside(event) {

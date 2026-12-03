@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=technical-accessibility">
-  <script src="./public/app.js?v=technical-accessibility" type="module"></script>
+  <script src="./public/app.js?v=node-position-editor" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -191,6 +191,12 @@
           </div>
         </div>
         <div class="quick-account-field field"><label for="quick-rate">Rendimento annuo (%)</label><input id="quick-rate" data-private-input name="annualRate" inputmode="decimal"></div>
+        <details id="quick-position" class="summary">
+          <summary>Posizione sulla board</summary>
+          <div class="field"><label for="quick-position-x">Posizione orizzontale (px)</label><input id="quick-position-x" name="positionX" type="number" min="0" step="1"></div>
+          <div class="field"><label for="quick-position-y">Posizione verticale (px)</label><input id="quick-position-y" name="positionY" type="number" min="0" step="1"></div>
+          <button type="submit" formnovalidate>Salva modifiche</button>
+        </details>
         <details class="summary"><summary>Riepilogo del mese 1</summary><div id="quick-node-summary" class="form-summary"></div></details>
       </div>
       <div id="quick-transfer-fields" hidden>
