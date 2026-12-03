@@ -2303,6 +2303,11 @@ get('add-simulation-period').addEventListener('click', () => {
 let panel = initialPanel(window.innerHeight);
 const panelHandle = get('sim-panel-handle');
 const panelToggle = get('sim-panel-toggle');
+const panelSize = get('sim-panel-size');
+const panelSizeButtons = new Map([
+  [get('sim-panel-smaller'), 'ArrowDown'],
+  [get('sim-panel-larger'), 'ArrowUp'],
+]);
 const panelTriggers = [get('simulation-details'), get('open-table')];
 function applyPanel() {
   simulation.hidden = !panel.open;
@@ -2311,6 +2316,10 @@ function applyPanel() {
   document.documentElement.style.setProperty('--sim-panel-height', panel.height + 'px');
   panelHandle.setAttribute('aria-valuenow', String(Math.round(panel.height / window.innerHeight * 100)));
   panelHandle.setAttribute('aria-valuetext', Math.round(panel.height / window.innerHeight * 100) + '% dell’altezza');
+  panelSize.hidden = panel.collapsed;
+  for (const [button, key] of panelSizeButtons) {
+    button.setAttribute('aria-disabled', String(resizeByKey(key, panel.height, window.innerHeight) === panel.height));
+  }
   panelToggle.setAttribute('aria-expanded', String(!panel.collapsed));
   for (const trigger of panelTriggers) trigger.setAttribute('aria-expanded', String(panel.open));
   document.documentElement.style.setProperty('--sim-top', Math.round(header.getBoundingClientRect().bottom + 8) + 'px');
@@ -2377,6 +2386,14 @@ panelHandle.addEventListener('keydown', (event) => {
   panel.height = height;
   applyPanel();
 });
+for (const [button, key] of panelSizeButtons) {
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    panel.height = resizeByKey(key, panel.height, window.innerHeight);
+    applyPanel();
+    get('sim-panel-size-status').textContent = 'Altezza pannello: ' + panelHandle.getAttribute('aria-valuetext') + '.';
+  });
+}
 panelHandle.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   panelHandle.setPointerCapture(event.pointerId);

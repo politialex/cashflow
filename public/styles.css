@@ -853,6 +853,8 @@ body { --panel-width: 200px; }
 .sim-panel-summary { margin-right: auto; color: var(--muted); font-size: var(--font-sm); align-self: center; }
 .sim-panel-summary strong { color: var(--text); font-family: "Noto Sans Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .sim-panel-period { width: 180px; }
+#sim-panel-size { display: flex; gap: 4px; align-self: center; }
+#sim-panel-size[hidden] { display: none; }
 #close-simulation { align-self: center; }
 .sim-panel-body { display: grid; align-content: start; gap: 8px; min-height: 0; overflow: auto; padding: 8px 0; }
 .sim-panel-body .table-scroll { overflow: visible; }
