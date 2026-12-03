@@ -1,4 +1,4 @@
-import { currentMonth, formatMonth, monthIndex, occurrence, occurrenceAmount, readSchedule } from './flow-calendar.js';
+import { currentMonth, dateParts, formatMonth, monthIndex, occurrence, occurrenceAmount, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 
 const MAX_CENTS = 999_999_999;
 const MAX_MONTHS = 120;
@@ -47,6 +47,13 @@ function validateBoard(board, months) {
   for (const node of board.nodes) {
     validateId(node, nodeIds, 'del nodo');
     validateCents(node.openingCents, -MAX_CENTS, 'Saldo iniziale');
+    if (node.balanceSnapshot !== undefined) {
+      if (!accountTypes.has(node.type) || !node.balanceSnapshot) {
+        throw new RangeError('Lo snapshot del saldo si applica solo ai conti.');
+      }
+      dateParts(node.balanceSnapshot.date);
+      validateCents(node.balanceSnapshot.balanceCents, -MAX_CENTS, 'Saldo rilevato');
+    }
     validateCents(node.monthlyInCents, 0, 'Entrata mensile');
     validateCents(node.monthlyOutCents, 0, 'Uscita mensile');
     validatePercentage(node.annualRate, -100, 'Tasso annuo');

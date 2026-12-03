@@ -17,6 +17,16 @@ function transfer(id, from, to, overrides = {}) {
   return { id, from, to, mode: 'fixed', amountCents: 1_000, frequency: 'monthly', ...overrides };
 }
 
+test('validates a dated observed account balance without replacing the forecast opening', () => {
+  const account = node('bank', { type: 'bank', openingCents: 100_000 });
+  const withSnapshot = (balanceSnapshot) => ({ nodes: [{ ...account, balanceSnapshot }], transfers: [] });
+  const observed = { date: '2028-02-29', balanceCents: -1234 };
+  assert.deepEqual(simulateBoard(withSnapshot(observed), 1, '2028-02'),
+    simulateBoard({ nodes: [account], transfers: [] }, 1, '2028-02'));
+  assert.throws(() => simulateBoard(withSnapshot({ ...observed, date: '2027-02-29' }), 1), /Giorno/);
+  assert.throws(() => simulateBoard(withSnapshot({ ...observed, balanceCents: 0.1 }), 1), /Saldo rilevato/);
+});
+
 test('rounds shared expenses to the nearest cent, rounding half a cent up', () => {
   assert.equal(sharedExpenseShareCents(1_699, 6), 283);
   assert.equal(sharedExpenseShareCents(1_701, 6), 284);
