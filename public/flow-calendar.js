@@ -25,13 +25,13 @@ export function formatMonth(index) {
   return Math.floor(index / 12) + '-' + String(index % 12 + 1).padStart(2, '0');
 }
 
-function dateParts(value) {
+export function dateParts(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    throw new RangeError('Data del flusso non valida.');
+    throw new RangeError('Data non valida.');
   }
   const month = monthIndex(value.slice(0, 7));
   const day = Number(value.slice(-2));
-  if (day < 1 || day > daysInMonth(month)) throw new RangeError('Giorno del flusso non valido.');
+  if (day < 1 || day > daysInMonth(month)) throw new RangeError('Giorno non valido.');
   return { month, day };
 }
 

@@ -163,6 +163,24 @@ try {
   await page.reload();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
 
+  const account = page.locator('.board-node[data-type="bank"]');
+  const accountBalance = account.locator('.node-balance');
+  const forecast = await accountBalance.textContent();
+  await account.press('Enter');
+  await page.getByText('Saldo rilevato', { exact: true }).click();
+  await page.locator('#quick-observed-date').fill('2026-06-15');
+  await page.locator('#quick-observed-balance').fill('1234,56');
+  await page.locator('#quick-observed-balance').press('Enter');
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
+  await page.reload();
+  assert.equal(await accountBalance.textContent(), forecast);
+  await account.press('Enter');
+  await page.getByText('Saldo rilevato', { exact: true }).click();
+  assert.equal(await page.locator('#quick-observed-date').inputValue(), '2026-06-15');
+  assert.equal(await page.locator('#quick-observed-balance').inputValue(), '1234,56');
+  await page.keyboard.press('Escape');
+
   const monthlyBalance = page.locator('.board-node[data-type="bank"] .node-balance');
   const expense = page.locator('.board-node[data-type="expense"]');
   const income = page.locator('.board-node[data-type="source"]');

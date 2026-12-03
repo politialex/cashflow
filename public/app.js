@@ -1,6 +1,6 @@
 import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=technical-accessibility';
-import { accountTypes, compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=scenario-comparison';
-import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
+import { accountTypes, compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=balance-snapshot';
+import { currentMonth, dateParts, formatMonth, monthIndex } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
@@ -1184,8 +1184,11 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
   if (node) {
     get('quick-title').textContent = 'Modifica ' + node.name;
     get('quick-position').open = false;
+    get('quick-balance-snapshot').open = false;
     setValues(form, {
       name: node.name, provider: providerName(node), type: node.type, opening: moneyInput(node.openingCents),
+      observedDate: node.balanceSnapshot?.date ?? '',
+      observedBalance: node.balanceSnapshot ? moneyInput(node.balanceSnapshot.balanceCents) : '',
       positionX: node.x, positionY: node.y,
       flow: (signedFlow(node) >= 0 ? '+' : '') + moneyInput(signedFlow(node)), annualRate: decimalInput(node.annualRate),
     });
@@ -1280,6 +1283,20 @@ function applyQuickEditor(restoreFocus = true) {
         openingCents: account ? read('quick-opening', (value) => toCents(value, 'Saldo iniziale', true)) : 0,
         annualRate: account ? read('quick-rate', (value) => parseDecimal(value, 'Rendimento', -100, 100, 4)) : 0,
       }, flow);
+      const observedDate = get('quick-observed-date').value;
+      const observedBalance = get('quick-observed-balance').value;
+      if (account && (observedDate || observedBalance)) {
+        const date = read('quick-observed-date', (value) => {
+          dateParts(value);
+          return value;
+        });
+        const balanceCents = read('quick-observed-balance', (value) => toCents(value, 'Saldo rilevato', true));
+        if (date !== current.balanceSnapshot?.date || balanceCents !== current.balanceSnapshot?.balanceCents) {
+          updated.balanceSnapshot = { date, balanceCents };
+        }
+      } else {
+        delete updated.balanceSnapshot;
+      }
       if (sharing !== current.sharedExpense) updated.sharedExpense = sharing;
       if (provider !== providerName(current)) updated.provider = provider;
       const scheduleMode = read('quick-schedule');
@@ -1328,6 +1345,7 @@ function applyQuickEditor(restoreFocus = true) {
       };
     }
   } catch (error) {
+    if (field.closest('#quick-balance-snapshot')) get('quick-balance-snapshot').open = true;
     if (field.closest('#quick-position')) get('quick-position').open = true;
     field.setAttribute('aria-invalid', 'true');
     field.setAttribute('aria-describedby', field.id === 'quick-flow' ? 'quick-flow-help quick-error' : 'quick-error');
@@ -1335,7 +1353,7 @@ function applyQuickEditor(restoreFocus = true) {
     field.focus();
     return false;
   }
-  if (Object.keys(updated).some((key) => updated[key] !== current[key])) {
+  if (updated.balanceSnapshot !== current.balanceSnapshot || Object.keys(updated).some((key) => updated[key] !== current[key])) {
     const next = { ...board, transfers, [collection]: board[collection].map((item) => item.id === id ? updated : item) };
     if (!commit(next, quickTarget, kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
       get('quick-error').textContent = get('board-status').textContent;
@@ -1739,6 +1757,11 @@ get('quick-delete').addEventListener('click', () => {
   if (deleteSelection(quickTarget)) closeQuickEditor();
 });
 get('quick-form').addEventListener('input', clearEditorError);
+get('quick-balance-snapshot').addEventListener('toggle', () => {
+  if (quickTarget?.kind !== 'node') return;
+  const node = boardElement('node', quickTarget.id);
+  if (node) placePopover(quickEditor, node.getBoundingClientRect());
+});
 
 for (const popover of [newNodeDialog, quickEditor]) {
   popover.addEventListener('keydown', (event) => {
