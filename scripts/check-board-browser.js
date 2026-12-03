@@ -166,9 +166,9 @@ try {
   const monthlyBalance = page.locator('.board-node[data-type="bank"] .node-balance');
   const expense = page.locator('.board-node[data-type="expense"]');
   const income = page.locator('.board-node[data-type="source"]');
-  const expenseLink = page.locator('.edge-group[aria-label="Conto principale verso Spese mensili"]');
-  const incomeLink = page.locator('.edge-group[aria-label="Stipendio verso Conto principale"]');
-  const transferLink = page.locator('.edge-group[aria-label="Conto principale verso Conto deposito"] .edge-label');
+  const expenseLink = page.getByRole('button', { name: 'Conto principale verso Spese mensili', exact: true });
+  const incomeLink = page.getByRole('button', { name: 'Stipendio verso Conto principale', exact: true });
+  const transferLink = page.getByRole('button', { name: /^Conto principale verso Conto deposito / }).locator('.edge-label');
   await expenseLink.waitFor();
   await incomeLink.waitFor();
   assert.equal(await expenseLink.locator('.edge-label').count(), 0);
