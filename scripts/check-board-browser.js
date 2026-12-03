@@ -163,6 +163,36 @@ try {
   await page.reload();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
 
+  const monthlyBalance = page.locator('.board-node[data-type="bank"] .node-balance');
+  const expense = page.locator('.board-node[data-type="expense"]');
+  const income = page.locator('.board-node[data-type="source"]');
+  const expenseLink = page.getByRole('button', { name: 'Conto principale verso Spese mensili', exact: true });
+  const incomeLink = page.getByRole('button', { name: 'Stipendio verso Conto principale', exact: true });
+  const transferLink = page.getByRole('button', { name: /^Conto principale verso Conto deposito / }).locator('.edge-label');
+  await expenseLink.waitFor();
+  await incomeLink.waitFor();
+  assert.equal(await expenseLink.locator('.edge-label').count(), 0);
+  assert.equal(await incomeLink.locator('.edge-label').count(), 0);
+  const transferLabel = await transferLink.textContent();
+  const balanceCents = async () => Number((await monthlyBalance.textContent()).replace(/[^\d-]/g, ''));
+  const initialBalance = await balanceCents();
+  await expense.press('Enter');
+  await page.locator('#quick-flow').fill('-1400');
+  await page.locator('#quick-flow').press('Enter');
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  assert.equal(await balanceCents(), initialBalance - 5_000);
+  await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
+  await page.reload();
+  assert.equal(await balanceCents(), initialBalance - 5_000);
+  await income.press('Enter');
+  await page.locator('#quick-flow').fill('2450');
+  await page.locator('#quick-flow').press('Enter');
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  assert.equal(await balanceCents(), initialBalance);
+  assert.equal(await expenseLink.locator('.edge-label').count(), 0);
+  assert.equal(await incomeLink.locator('.edge-label').count(), 0);
+  assert.equal(await transferLink.textContent(), transferLabel);
+
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
   await page.getByRole('button', { name: 'Proiezione Simulazione' }).waitFor();
