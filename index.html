@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=simulation-month-picker">
-  <script src="./public/app.js?v=motion-entrance" type="module"></script>
+  <script src="./public/app.js?v=transfer-dates" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -198,6 +198,10 @@
         <div class="field"><label for="quick-transfer-mode">Movimento</label><select id="quick-transfer-mode" name="mode"><option value="fixed">Importo fisso</option><option value="percent">Percentuale delle entrate</option></select></div>
         <div class="field"><label for="quick-transfer-value">Valore</label><input id="quick-transfer-value" data-private-input name="value" inputmode="decimal"></div>
         <div class="field"><label for="quick-transfer-frequency">Frequenza</label><select id="quick-transfer-frequency" name="frequency"><option value="monthly">Ogni mese</option><option value="annual">Ogni anno</option><option value="once">Una volta</option></select></div>
+        <div id="quick-transfer-dates" hidden>
+          <div class="field"><label for="quick-transfer-start">Data di inizio</label><input id="quick-transfer-start" name="transferStart" type="date"></div>
+          <div class="field"><label for="quick-transfer-end">Data di fine (facoltativa)</label><input id="quick-transfer-end" name="transferEnd" type="date"></div>
+        </div>
       </div>
       <p id="quick-error" role="alert"></p>
       <button id="quick-delete" class="danger-button" type="button">Elimina</button>

@@ -147,8 +147,27 @@ try {
   await page.reload();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
 
+  const depositTransfer = page.getByRole('button', { name: 'Conto principale verso Conto deposito', exact: true });
+  await depositTransfer.press('Enter');
+  await page.locator('#quick-transfer-start').fill('2026-07-15');
+  await page.locator('#quick-transfer-end').fill('2026-06-15');
+  await page.locator('#close-quick-editor').click();
+  assert.equal(await page.locator('#quick-transfer-end').getAttribute('aria-invalid'), 'true');
+  await page.locator('#quick-transfer-end').fill('2026-07-15');
+  await page.locator('#close-quick-editor').click();
+  await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+  await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
+  await page.reload();
+
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
+  const month = page.locator('#projection-month');
+  const depositMovement = page.locator('#projection-movement-rows tr').filter({ hasText: 'Conto deposito' });
+  assert.equal(await depositMovement.count(), 0);
+  await month.selectOption('2');
+  assert.match(await depositMovement.textContent(), /2026-07-15/);
+  await month.selectOption('3');
+  assert.equal(await depositMovement.count(), 0);
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
     const animated = await page.evaluate(async () => {

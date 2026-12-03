@@ -1,6 +1,6 @@
 import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=motion-entrance';
 import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
-import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
+import { currentMonth, formatMonth, monthIndex, readSchedule } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
@@ -559,6 +559,12 @@ function makeTransfer(from, to) {
 
 function sharedExpenseForTransfer(transfer) {
   return board.nodes.find((node) => node.id === transfer.to && node.sharedExpense);
+}
+
+function allowsTransferDates(transfer) {
+  const { from, to, schedule } = transfer;
+  return [from, to].every((id) => nodeIsAccount(board.nodes.find((node) => node.id === id)))
+    && (!schedule || (schedule.frequency !== 'interval' && !schedule.annualDistribution));
 }
 
 function transferAmount(transfer, firstMonth) {
@@ -1180,12 +1186,15 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
     get('quick-transfer-route').textContent = nodeName(transfer.from) + ' → ' + nodeName(transfer.to);
     const shared = sharedExpenseForTransfer(transfer);
     setValues(form, {
-      mode: shared ? 'fixed' : transfer.mode, frequency: shared ? 'monthly' : transfer.frequency,
+      mode: shared ? 'fixed' : transfer.mode, frequency: shared ? 'monthly' : transfer.schedule?.frequency ?? transfer.frequency,
+      transferStart: transfer.schedule?.startDate ?? '', transferEnd: transfer.schedule?.endDate ?? '',
       value: shared ? moneyInput(Math.abs(signedFlow(shared)))
         : transfer.mode === 'fixed' ? moneyInput(transfer.amountCents) : decimalInput(transfer.percent),
     });
   }
-  const linked = Boolean(transfer && (transfer.schedule || sharedExpenseForTransfer(transfer)));
+  const editableDates = Boolean(transfer && allowsTransferDates(transfer));
+  const linked = Boolean(transfer && !editableDates && (transfer.schedule || sharedExpenseForTransfer(transfer)));
+  get('quick-transfer-dates').hidden = !editableDates;
   get('quick-linked-flow').hidden = !linked;
   for (const id of ['quick-transfer-mode', 'quick-transfer-frequency', 'quick-transfer-value']) get(id).disabled = linked;
   updateEditorFields();
@@ -1279,7 +1288,8 @@ function applyQuickEditor(restoreFocus = true) {
         }
       }
     } else {
-      if (current.schedule || sharedExpenseForTransfer(current)) {
+      const editableDates = allowsTransferDates(current);
+      if (!editableDates && (current.schedule || sharedExpenseForTransfer(current))) {
         closeQuickEditor(restoreFocus);
         return true;
       }
@@ -1291,6 +1301,25 @@ function applyQuickEditor(restoreFocus = true) {
         amountCents: mode === 'fixed' ? Math.round(value * 100) : 0,
         percent: mode === 'percent' ? value : 0,
       };
+      if (editableDates) {
+        const startDate = read('quick-transfer-start', (value) => {
+          if (get('quick-transfer-end').value && !value) throw new RangeError('Inserisci la data di inizio.');
+          if (value) readSchedule({ frequency, startDate: value });
+          return value;
+        });
+        const endDate = read('quick-transfer-end', (value) => {
+          if (value) readSchedule({ frequency, startDate, endDate: value });
+          return value;
+        });
+        if (startDate) {
+          const schedule = { ...current.schedule, frequency, startDate };
+          if (endDate) schedule.endDate = endDate;
+          else delete schedule.endDate;
+          if (JSON.stringify(schedule) !== JSON.stringify(current.schedule)) updated.schedule = schedule;
+        } else {
+          delete updated.schedule;
+        }
+      }
     }
   } catch (error) {
     field.setAttribute('aria-invalid', 'true');
@@ -1299,7 +1328,7 @@ function applyQuickEditor(restoreFocus = true) {
     field.focus();
     return false;
   }
-  if (Object.keys(updated).some((key) => updated[key] !== current[key])) {
+  if (updated.schedule !== current.schedule || Object.keys(updated).some((key) => updated[key] !== current[key])) {
     const next = { ...board, transfers, [collection]: board[collection].map((item) => item.id === id ? updated : item) };
     if (!commit(next, quickTarget, kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
       get('quick-error').textContent = get('board-status').textContent;
