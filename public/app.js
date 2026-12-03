@@ -1,7 +1,7 @@
 import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=technical-accessibility';
-import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
+import { accountTypes, compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=scenario-comparison';
 import { currentMonth, formatMonth, monthIndex } from './flow-calendar.js';
-import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
+import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=scenario-comparison';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
 import { createPopoverController, describeRestore, isCurrencyDirty, validateScenarioName } from './anchored-popover.js';
@@ -996,10 +996,33 @@ function renderNodeList(firstMonth) {
   } });
 }
 
+function drawScenarioComparison(period) {
+  const reference = boardStorage.reference;
+  const comparison = get('scenario-comparison');
+  comparison.hidden = !reference;
+  const rowsElement = get('scenario-comparison-rows');
+  rowsElement.replaceChildren();
+  if (!reference) return;
+  const baseline = simulateBoard(reference.board, period.month, projectionStart).at(-1);
+  const { rows, total } = compareAccountBalances([reference.board, baseline], [board, period]);
+  get('scenario-comparison-caption').textContent = reference.name + ' · ' + period.date;
+  for (const row of [...rows, { ...total, name: 'Totale' }]) {
+    const item = rowsElement.insertRow();
+    const heading = document.createElement('th');
+    heading.scope = 'row';
+    heading.textContent = row.name;
+    item.append(heading);
+    for (const amount of [row.reference, row.variant, row.variant - row.reference]) {
+      writeAmount(item.insertCell(), money(amount));
+    }
+  }
+}
+
 function drawProjection(periods, selection) {
   const year = String(selection).startsWith('y') ? selection.slice(1) : null;
   const selectedPeriods = year ? periods.filter(({ date }) => date.startsWith(year)) : [periods[Number(selection) - 1]];
   const first = selectedPeriods[0];
+  drawScenarioComparison(selectedPeriods.at(-1));
   const totals = first.nodes.map((node, index) => {
     const rest = selectedPeriods.slice(1);
     return rest.reduce((sum, { nodes }) => {
@@ -2034,14 +2057,14 @@ function openScenarioEditor(action, trigger) {
   name.select();
 }
 
-function duplicateBoard(keepLinks) {
+function duplicateBoard() {
   const keyMap = new Map(board.nodes.map((node) => [node.id, id()]));
   return {
     ...board,
     nodes: board.nodes.map((node) => ({ ...node, id: keyMap.get(node.id) })),
-    transfers: keepLinks ? board.transfers.map((transfer) => ({
+    transfers: board.transfers.map((transfer) => ({
       ...transfer, id: id(), from: keyMap.get(transfer.from), to: keyMap.get(transfer.to),
-    })) : [],
+    })),
   };
 }
 
@@ -2084,8 +2107,15 @@ get('scenario-form').addEventListener('submit', async (event) => {
   }
   const save = get('scenario-save');
   save.disabled = true;
-  const initial = scenarioAction === 'copy' ? duplicateBoard(get('scenario-keep-links').checked) : undefined;
-  await changeScenario(() => boardStorage.createScenario(name, initial));
+  if (scenarioAction === 'copy') {
+    const { activeId, scenarios } = boardStorage.archive;
+    const source = scenarios.find(({ id }) => id === activeId);
+    const snapshot = duplicateBoard();
+    const initial = get('scenario-keep-links').checked ? snapshot : { ...snapshot, transfers: [] };
+    await changeScenario(() => boardStorage.createScenario(name, initial, { name: source.name, board: snapshot }));
+  } else {
+    await changeScenario(() => boardStorage.createScenario(name));
+  }
   save.disabled = false;
 });
 

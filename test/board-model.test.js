@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flowOrder, sharedExpenseShareCents, simulateBoard } from '../public/board-model.js';
+import { compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from '../public/board-model.js';
 
 function node(id, overrides = {}) {
   return {
@@ -16,6 +16,20 @@ function node(id, overrides = {}) {
 function transfer(id, from, to, overrides = {}) {
   return { id, from, to, mode: 'fixed', amountCents: 1_000, frequency: 'monthly', ...overrides };
 }
+
+test('compares the same month after a €50 monthly transfer increase', () => {
+  const reference = {
+    nodes: [node('a', { name: 'A', type: 'bank', openingCents: 500_000 }), node('b', { name: 'B', type: 'cash' })],
+    transfers: [transfer('ab', 'a', 'b', { amountCents: 20_000 })],
+  };
+  const variant = structuredClone(reference);
+  variant.transfers[0].amountCents += 5_000;
+  const last = (board) => simulateBoard(board, 12, '2027-01').at(-1);
+  const { rows, total } = compareAccountBalances([reference, last(reference)], [variant, last(variant)]);
+  assert.deepEqual(rows.map(({ reference, variant }) => variant - reference), [-60_000, 60_000]);
+  assert.deepEqual(total, { reference: 500_000, variant: 500_000 });
+  assert.equal(reference.transfers[0].amountCents, 20_000);
+});
 
 test('rounds shared expenses to the nearest cent, rounding half a cent up', () => {
   assert.equal(sharedExpenseShareCents(1_699, 6), 283);

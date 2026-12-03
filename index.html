@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=panel-size-controls">
-  <script src="./public/app.js?v=panel-size-controls" type="module"></script>
+  <script src="./public/app.js?v=scenario-comparison-a11y" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -287,6 +287,16 @@
     <div id="sim-panel-body" class="sim-panel-body">
       <p id="simulation-status" class="field-help" role="status"></p>
       <div class="table-scroll" role="region" aria-label="Risultati" tabindex="0"><table><thead><tr><th scope="col">Elemento</th><th scope="col">Inizio</th><th scope="col">Entrate</th><th scope="col">Uscite</th><th scope="col">Rendimento</th><th scope="col">Disponibilità</th></tr></thead><tbody id="projection-rows"></tbody></table></div>
+      <details id="scenario-comparison" class="summary" hidden>
+        <summary>Confronto con il riferimento</summary>
+        <div class="table-scroll" role="region" aria-label="Confronto dei saldi" tabindex="0">
+          <table>
+            <caption id="scenario-comparison-caption"></caption>
+            <thead><tr><th scope="col">Conto</th><th scope="col">Riferimento</th><th scope="col">Variante</th><th scope="col">Differenza</th></tr></thead>
+            <tbody id="scenario-comparison-rows"></tbody>
+          </table>
+        </div>
+      </details>
       <details id="projection-event-details" class="summary"><summary>Movimenti del periodo</summary>
         <div class="table-scroll" role="region" aria-label="Movimenti in ordine di applicazione" tabindex="0">
           <table><thead><tr><th scope="col">Data</th><th scope="col">Origine</th><th scope="col">Destinazione</th><th scope="col">Cadenza</th><th scope="col">Importo</th></tr></thead><tbody id="projection-movement-rows"></tbody></table>
