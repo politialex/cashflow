@@ -178,6 +178,20 @@ try {
     const expected = reducedMotion === 'no-preference';
     assert.deepEqual(animated, [expected, expected], reducedMotion);
   }
+  await page.locator('#close-simulation').click();
+  await page.locator('#scenario-options').click();
+  await page.locator('#scenario-copy').click();
+  await page.locator('#scenario-name').fill('Variante demo');
+  await page.locator('#scenario-save').click();
+  await page.getByRole('tab', { name: 'Variante demo' }).and(page.locator('[aria-selected="true"]')).waitFor();
+  await page.reload();
+  await page.locator('#open-table').click();
+  await page.getByText('Confronto con il riferimento').click();
+  assert.match(await page.locator('#scenario-comparison-caption').textContent(), /^Demo · /);
+  const totals = page.locator('#scenario-comparison-rows tr').last();
+  const [reference, variant, difference] = await totals.locator('td').allTextContents();
+  assert.equal(reference, variant);
+  assert.match(difference, /^0,00/);
   assert.deepEqual(errors, []);
   console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, backup, projection table and motion.');
 } finally {
