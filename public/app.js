@@ -1,5 +1,5 @@
 import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=motion-entrance';
-import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard } from './board-model.js?v=shared-expenses';
+import { accountTypes, flowOrder, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=transfer-overrides';
 import { currentMonth, formatMonth, monthIndex, readSchedule } from './flow-calendar.js';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
@@ -1149,6 +1149,7 @@ function clearEditorError() {
     invalid.removeAttribute('aria-invalid');
     if (invalid === get('quick-flow')) invalid.setAttribute('aria-describedby', 'quick-flow-help');
     else if (invalid === get('quick-transfer-exclusions')) invalid.setAttribute('aria-describedby', 'quick-transfer-exclusions-help');
+    else if (invalid === get('quick-transfer-overrides')) invalid.setAttribute('aria-describedby', 'quick-transfer-overrides-help');
     else invalid.removeAttribute('aria-describedby');
   }
   get('quick-error').textContent = '';
@@ -1190,6 +1191,7 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
       mode: shared ? 'fixed' : transfer.mode, frequency: shared ? 'monthly' : transfer.schedule?.frequency ?? transfer.frequency,
       transferStart: transfer.schedule?.startDate ?? '', transferEnd: transfer.schedule?.endDate ?? '',
       transferExclusions: transfer.schedule?.excludedDates?.join(', ') ?? '',
+      transferOverrides: Object.entries(transfer.amountOverrides ?? {}).map(([date, amount]) => date + ' = ' + moneyInput(amount)).join('\n'),
       value: shared ? moneyInput(Math.abs(signedFlow(shared)))
         : transfer.mode === 'fixed' ? moneyInput(transfer.amountCents) : decimalInput(transfer.percent),
     });
@@ -1330,6 +1332,21 @@ function applyQuickEditor(restoreFocus = true) {
         } else {
           delete updated.schedule;
         }
+        const overrides = read('quick-transfer-overrides', (value) => {
+          const entries = new Map();
+          for (const line of value.split('\n').map((line) => line.trim()).filter(Boolean)) {
+            const match = /^(\d{4}-\d{2}-\d{2})\s*=\s*(.+)$/.exec(line);
+            if (!match) throw new RangeError('Usa una riga per data nel formato AAAA-MM-GG = importo.');
+            const [, date, amount] = match;
+            if (entries.has(date)) throw new RangeError('Importo duplicato per il ' + date + '.');
+            entries.set(date, toCents(amount, 'Importo per data'));
+          }
+          if (!entries.size) return undefined;
+          const result = Object.fromEntries(entries);
+          validateTransferOverrides(result, mode, updated.schedule);
+          return result;
+        });
+        if (JSON.stringify(overrides) !== JSON.stringify(current.amountOverrides)) updated.amountOverrides = overrides;
       }
     }
   } catch (error) {

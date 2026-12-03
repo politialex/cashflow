@@ -159,6 +159,11 @@ try {
   await page.locator('#close-quick-editor').click();
   assert.equal(await exclusions.getAttribute('aria-invalid'), 'true');
   await exclusions.fill('2026-08-15');
+  const overrides = page.locator('#quick-transfer-overrides');
+  await overrides.fill('2026-08-15 = 150,00');
+  await page.locator('#close-quick-editor').click();
+  assert.equal(await overrides.getAttribute('aria-invalid'), 'true');
+  await overrides.fill('2026-07-15 = 150,00');
   await page.locator('#close-quick-editor').click();
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
@@ -171,10 +176,12 @@ try {
   assert.equal(await depositMovement.count(), 0);
   await month.selectOption('2');
   assert.match(await depositMovement.textContent(), /2026-07-15/);
+  assert.match(await depositMovement.locator('td').last().textContent(), /150,00/);
   await month.selectOption('3');
   assert.equal(await depositMovement.count(), 0);
   await month.selectOption('4');
   assert.match(await depositMovement.textContent(), /2026-09-15/);
+  assert.match(await depositMovement.locator('td').last().textContent(), /600,00/);
   await month.selectOption('5');
   assert.equal(await depositMovement.count(), 0);
   for (const reducedMotion of ['no-preference', 'reduce']) {

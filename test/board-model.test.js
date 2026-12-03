@@ -17,6 +17,20 @@ function transfer(id, from, to, overrides = {}) {
   return { id, from, to, mode: 'fixed', amountCents: 1_000, frequency: 'monthly', ...overrides };
 }
 
+test('applies a fixed transfer override only on its scheduled date and preserves the total', () => {
+  const rule = transfer('ab', 'a', 'b', {
+    amountCents: 2_000,
+    schedule: { frequency: 'monthly', startDate: '2027-01-15', excludedDates: ['2027-03-15'] },
+    amountOverrides: { '2027-02-15': 0 },
+  });
+  const board = { nodes: [node('a', { openingCents: 20_000 }), node('b')], transfers: [rule] };
+  const periods = simulateBoard(board, 4, '2027-01');
+  assert.deepEqual(periods.map(({ timeline }) => timeline.map(({ amount }) => amount)), [[2_000], [0], [], [2_000]]);
+  for (const { nodes } of periods) assert.equal(nodes[0].balance + nodes[1].balance, 20_000);
+  rule.amountOverrides['2027-03-15'] = 5_000;
+  assert.throws(() => simulateBoard(board, 4, '2027-01'), /Nessuna occorrenza/);
+});
+
 test('rounds shared expenses to the nearest cent, rounding half a cent up', () => {
   assert.equal(sharedExpenseShareCents(1_699, 6), 283);
   assert.equal(sharedExpenseShareCents(1_701, 6), 284);
