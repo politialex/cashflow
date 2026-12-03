@@ -1,6 +1,7 @@
 const format = 'cashflow-studio';
 const scenarioFormat = 'cashflow-studio-scenarios';
 const schemaVersion = 1;
+const splitLayoutVersion = 2;
 const fallbackKey = 'cashflow-studio.saved-board';
 const legacyKey = 'cashflow-studio.board.v1';
 
@@ -23,6 +24,29 @@ function scenarioName(value) {
   return value.trim();
 }
 
+function writeScenarioArchive(archive) {
+  const scenarios = archive.scenarios.map(({ board, ...scenario }) => {
+    const layout = [];
+    const nodes = board.nodes.map(({ x, y, ...node }) => {
+      layout.push({ id: node.id, x, y });
+      return node;
+    });
+    return { ...scenario, data: { ...board, nodes }, layout };
+  });
+  return { ...archive, schemaVersion: splitLayoutVersion, scenarios };
+}
+
+function readSplitScenario({ data, layout, ...scenario }) {
+  if (!Array.isArray(data?.nodes) || !Array.isArray(layout) || layout.length !== data.nodes.length) {
+    throw new RangeError('Layout dello scenario non valido.');
+  }
+  const positions = new Map(layout.map(({ id, x, y }) => [id, { x, y }]));
+  if (positions.size !== layout.length || data.nodes.some(({ id }) => !positions.has(id))) {
+    throw new RangeError('Coordinate dello scenario mancanti o duplicate.');
+  }
+  return { ...scenario, board: { ...data, nodes: data.nodes.map((node) => ({ ...node, ...positions.get(node.id) })) } };
+}
+
 export function readScenarioArchive(value, validateBoard) {
   if (value?.format !== scenarioFormat) {
     return {
@@ -32,11 +56,12 @@ export function readScenarioArchive(value, validateBoard) {
       scenarios: [{ id: 'scenario-principale', name: 'Scenario principale', board: readBoardBackup(value, validateBoard) }],
     };
   }
-  if (value.schemaVersion !== schemaVersion || !Array.isArray(value.scenarios)) {
+  if (![schemaVersion, splitLayoutVersion].includes(value.schemaVersion) || !Array.isArray(value.scenarios)) {
     throw new RangeError('Versione o formato degli scenari non supportati.');
   }
   const ids = new Set();
-  const scenarios = value.scenarios.map((scenario) => {
+  const scenarios = value.scenarios.map((savedScenario) => {
+    const scenario = value.schemaVersion === splitLayoutVersion ? readSplitScenario(savedScenario) : savedScenario;
     if (typeof scenario?.id !== 'string' || !scenario.id.trim() || ids.has(scenario.id)) {
       throw new RangeError('Identificatore dello scenario mancante o duplicato.');
     }
@@ -49,7 +74,7 @@ export function readScenarioArchive(value, validateBoard) {
     return entry;
   });
   if (!ids.has(value.activeId)) throw new RangeError('Scenario attivo mancante.');
-  return { ...value, scenarios };
+  return { ...value, schemaVersion, scenarios };
 }
 
 function openDatabase() {
@@ -103,13 +128,14 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
       return localRecord(fallbackKey);
     },
     async write(record, expectedRevision) {
+      const persisted = writeScenarioArchive(record);
       if (database) {
         return transact(database, 'readwrite', (store, abort) => {
           const previous = store.get('current');
           previous.onsuccess = () => {
             try {
               assertRevision(previous.result, expectedRevision);
-              store.put(record, 'current');
+              store.put(persisted, 'current');
             } catch (error) {
               abort(error);
             }
@@ -124,7 +150,7 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
         if (!(error instanceof SyntaxError)) throw error;
       }
       assertRevision(previous, expectedRevision);
-      localStorage.setItem(fallbackKey, JSON.stringify(record));
+      localStorage.setItem(fallbackKey, JSON.stringify(persisted));
     },
   };
 
