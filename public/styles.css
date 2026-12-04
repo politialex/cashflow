@@ -871,3 +871,28 @@ body { --panel-width: 200px; }
   .sim-panel-period { order: 4; }
   .sim-panel-body .table-scroll { overflow-x: auto; }
 }
+
+/* Aliases expose the board's validated palette and its fallback to the shared React primitives. */
+:root {
+  --cf-font: "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  --cf-text: var(--text);
+  --cf-text-secondary: var(--muted);
+  --cf-font-sm: var(--font-sm);
+  --cf-font-md: var(--font-md);
+  --cf-font-lg: var(--font-lg);
+  --cf-radius-sm: var(--radius-sm);
+  --cf-radius-md: var(--radius-md);
+  --cf-space-2: var(--space-2);
+  --cf-space-4: var(--space-4);
+}
+
+.cf-shell-empty {
+  display: grid;
+  gap: var(--cf-space-2);
+  font-family: var(--cf-font);
+}
+
+.board-empty .cf-shell-title { color: var(--cf-text); font-size: var(--cf-font-md); }
+.board-empty .cf-shell-description { color: var(--cf-text-secondary); font-size: var(--cf-font-sm); }
+.cf-desktop-message h2 { color: var(--cf-text); font-size: var(--cf-font-lg); margin-bottom: var(--cf-space-4); }
+.cf-desktop-message p { color: var(--cf-text-secondary); font-size: var(--cf-font-md); }

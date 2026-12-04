@@ -40,6 +40,8 @@
     "registry": "https://npm.pkg.github.com"
   },
   "dependencies": {
+    "@mantine/core": "9.8.2",
+    "@mantine/hooks": "9.8.2",
     "motion": "^14.14.0"
   }
 }
