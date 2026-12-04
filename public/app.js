@@ -1,4 +1,4 @@
-import { mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=react-board-chrome';
+import { createSimulationView, mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=react-simulation';
 import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardSession } from './board-session.js';
@@ -18,10 +18,12 @@ try {
 
 const grid = 20;
 const canvasView = mountBoardViewport(document.getElementById('board-viewport'), document.getElementById('zoom-level'), grid);
+const simulationView = createSimulationView();
 const renderBoardShell = mountBoardShell({
   desktop: document.getElementById('desktop-required'),
   empty: document.getElementById('board-empty'),
   session,
+  simulationView,
 });
 renderBoardShell(document.documentElement.dataset.theme ?? 'dark');
 
@@ -2432,24 +2434,21 @@ get('add-simulation-period').addEventListener('click', () => {
 let panel = initialPanel(window.innerHeight);
 const panelHandle = get('sim-panel-handle');
 const panelToggle = get('sim-panel-toggle');
-const panelSize = get('sim-panel-size');
 const panelSizeButtons = new Map([
   [get('sim-panel-smaller'), 'ArrowDown'],
   [get('sim-panel-larger'), 'ArrowUp'],
 ]);
 const panelTriggers = [get('simulation-details'), get('open-table')];
 function applyPanel() {
-  simulation.hidden = !panel.open;
-  simulation.classList.toggle('is-collapsed', panel.collapsed);
   panel.height = clampPanelHeight(panel.height, window.innerHeight);
   document.documentElement.style.setProperty('--sim-panel-height', panel.height + 'px');
-  panelHandle.setAttribute('aria-valuenow', String(Math.round(panel.height / window.innerHeight * 100)));
-  panelHandle.setAttribute('aria-valuetext', Math.round(panel.height / window.innerHeight * 100) + '% dell’altezza');
-  panelSize.hidden = panel.collapsed;
-  for (const [button, key] of panelSizeButtons) {
-    button.setAttribute('aria-disabled', String(resizeByKey(key, panel.height, window.innerHeight) === panel.height));
-  }
-  panelToggle.setAttribute('aria-expanded', String(!panel.collapsed));
+  simulationView.update('layout', {
+    open: panel.open,
+    collapsed: panel.collapsed,
+    percent: Math.round(panel.height / window.innerHeight * 100),
+    canShrink: resizeByKey('ArrowDown', panel.height, window.innerHeight) !== panel.height,
+    canGrow: resizeByKey('ArrowUp', panel.height, window.innerHeight) !== panel.height,
+  });
   for (const trigger of panelTriggers) trigger.setAttribute('aria-expanded', String(panel.open));
   document.documentElement.style.setProperty('--sim-top', Math.round(header.getBoundingClientRect().bottom + 8) + 'px');
   const offset = !panel.open ? 0 : simulation.getBoundingClientRect().height;
@@ -2461,12 +2460,7 @@ function dispatchPanel(action) {
 }
 function updatePanelSummary(periods) {
   const { months, finalBalance } = panelSummary(periods, session.board.nodes, (node) => accountTypes.has(node.type));
-  const summary = get('sim-panel-summary');
-  summary.replaceChildren(months + ' mesi · Disponibilità finale ');
-  const amount = document.createElement('strong');
-  amount.dataset.privateAmount = '';
-  amount.textContent = money(finalBalance);
-  summary.append(amount);
+  simulationView.update('summary', { months, amount: money(finalBalance) });
 }
 function openPanel(month) {
   if (month !== undefined) {

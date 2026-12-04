@@ -54,3 +54,5 @@ export { mountBoardCards, mountBoardEdges, mountBoardViews } from './board-views
 export { mountBoardShell } from './board-shell.js';
 
 export { mountBoardViewport } from './board-viewport.js';
+
+export { createSimulationView } from './simulation-panel.jsx';

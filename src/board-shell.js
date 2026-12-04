@@ -3,6 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { MantineProvider, createTheme } from '@mantine/core';
 import { EmptyState, Surface } from './ui-lab-primitives.js';
+import { SimulationPanel } from './simulation-panel.jsx';
 import { renderBoardChrome } from './board-chrome.jsx';
 
 const theme = createTheme({
@@ -15,13 +16,14 @@ const theme = createTheme({
   focusRing: 'auto',
 });
 
-function BoardShell({ desktop, empty, targets, session, themeName }) {
+function BoardShell({ desktop, empty, targets, session, simulationView, themeName }) {
   return h(MantineProvider, {
     theme,
     forceColorScheme: themeName === 'light' ? 'light' : 'dark',
     withCssVariables: false,
   },
   ...renderBoardChrome(targets, session),
+  createPortal(h(SimulationPanel, { host: targets.simulation, session, view: simulationView }), targets.simulation),
   createPortal(h(Surface, { className: 'desktop-required-card cf-desktop-message' },
     h('h2', { id: 'desktop-required-title' }, 'Apri Cashflow su uno schermo più grande'),
     h('p', { id: 'desktop-required-help' }, 'La board richiede una finestra larga almeno 1024 pixel.')), desktop),
@@ -31,15 +33,15 @@ function BoardShell({ desktop, empty, targets, session, themeName }) {
   }), empty));
 }
 
-export function mountBoardShell({ desktop, empty, session }) {
+export function mountBoardShell({ desktop, empty, session, simulationView }) {
   const targets = Object.fromEntries([
     'board-header', 'board-toolbar', 'scenario-actions', 'scenario-editor',
-    'quick-editor', 'new-node-dialog', 'backup', 'currency-view',
+    'quick-editor', 'new-node-dialog', 'backup', 'currency-view', 'simulation',
   ].map((id) => [id, document.getElementById(id)]));
   const root = createRoot(document.createElement('div'));
   desktop.replaceChildren();
   empty.replaceChildren();
   return (themeName) => {
-    flushSync(() => root.render(h(BoardShell, { desktop, empty, targets, session, themeName })));
+    flushSync(() => root.render(h(BoardShell, { desktop, empty, targets, session, simulationView, themeName })));
   };
 }
