@@ -1,0 +1,129 @@
+name: Probe React Flow
+on:
+  push:
+    branches: [codex/bit-224-canvas-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false @xyflow/react
+      - run: npm ls @xyflow/react motion
+      - run: npx playwright-core install --with-deps chromium
+      - name: Exercise React Flow interactions
+        timeout-minutes: 3
+        run: |
+          mkdir -p .canvas-probe
+          cat > .canvas-probe/probe.jsx <<'SOURCE'
+          import { createElement as h, useCallback, useState } from 'react';
+          import { createRoot } from 'react-dom/client';
+          import { ReactFlow, Controls, Handle, Position, addEdge, reconnectEdge, useEdgesState, useNodesState } from '@xyflow/react';
+          import '@xyflow/react/dist/style.css';
+          
+          function Node({ id, data }) {
+            return h('div', { style: { background: 'white', border: '1px solid black', padding: '16px', width: '100px' } },
+              h(Handle, { type: 'target', position: Position.Left, 'data-testid': id + '-in' }),
+              data.label,
+              h(Handle, { type: 'source', position: Position.Right, 'data-testid': id + '-out' }));
+          }
+          const nodeTypes = { account: Node };
+          const initial = [['a', 100, 100], ['b', 500, 100], ['c', 450, 310], ['d', 620, 310]].map(([id, x, y]) =>
+            ({ id, position: { x, y }, type: 'account', data: { label: 'Conto ' + id.toUpperCase() } }));
+          function Probe() {
+            const [nodes, setNodes, onNodesChange] = useNodesState(initial);
+            const [edges, setEdges, onEdgesChange] = useEdgesState([{ id: 'existing', source: 'a', target: 'b' }]);
+            const [zoom, setZoom] = useState(1);
+            const connect = useCallback((connection) => setEdges((current) => addEdge(connection, current)), [setEdges]);
+            const reconnect = useCallback((edge, connection) => setEdges((current) =>
+              reconnectEdge(edge, connection, current, { shouldReplaceId: false })), [setEdges]);
+            return h('main', { style: { width: '900px', height: '500px' } },
+              h(ReactFlow, { nodes, edges, nodeTypes, onNodesChange, onEdgesChange, onConnect: connect, onReconnect: reconnect,
+                onViewportChange: ({ zoom }) => setZoom(zoom), nodesFocusable: true, edgesFocusable: true,
+                edgesReconnectable: true, reconnectRadius: 16 },
+                h(Controls, { showInteractive: false })),
+              h('output', { id: 'state' }, JSON.stringify({ nodes, edges, zoom })));
+          }
+          createRoot(document.getElementById('root')).render(h(Probe));
+          SOURCE
+          cat > .canvas-probe/check.mjs <<'TEST'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { chromium } from 'playwright-core';
+          
+          const browser = await chromium.launch();
+          try {
+            const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+            page.on('pageerror', (error) => console.error(error));
+            await page.route('http://cashflow-probe.test/**', async (route) => {
+              const path = new URL(route.request().url()).pathname;
+              if (path === '/') {
+                await route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/probe.css"><div id="root"></div><script src="/probe.js"></script>' });
+                return;
+              }
+              const assets = { '/probe.js': 'text/javascript', '/probe.css': 'text/css' };
+              if (!assets[path]) { await route.abort(); return; }
+              await route.fulfill({ contentType: assets[path], body: await readFile('.canvas-probe' + path) });
+            });
+            await page.goto('http://cashflow-probe.test/');
+            const node = (id) => page.locator('.react-flow__node[data-id="' + id + '"]');
+            await node('a').waitFor();
+            const state = async () => JSON.parse(await page.locator('#state').textContent());
+            const center = async (target) => {
+              const box = await target.boundingBox();
+              assert.ok(box);
+              return [box.x + box.width / 2, box.y + box.height / 2];
+            };
+            const drag = async (from, to) => {
+              await page.mouse.move(...from);
+              await page.mouse.down();
+              await page.mouse.move(...to, { steps: 15 });
+              await page.mouse.up();
+            };
+            await drag(await center(page.getByTestId('a-out')), await center(page.getByTestId('c-in')));
+            await page.waitForFunction(() => JSON.parse(document.getElementById('state').textContent).edges
+              .some((edge) => edge.source === 'a' && edge.target === 'c'));
+            console.log('PASS connect custom source and target handles');
+          
+            const edge = page.locator('.react-flow__edge[data-id="existing"]');
+            await edge.focus();
+            await page.keyboard.press('Enter');
+            const updater = edge.locator('.react-flow__edgeupdater-target');
+            await drag(await center(updater), await center(page.getByTestId('d-in')));
+            await page.waitForFunction(() => JSON.parse(document.getElementById('state').textContent).edges
+              .some((edge) => edge.id === 'existing' && edge.target === 'd'));
+            console.log('PASS reconnect an existing edge with its identity preserved');
+          
+            const origin = await center(node('a'));
+            await drag(origin, [origin[0] + 85, origin[1] + 50]);
+            assert.ok((await state()).nodes.find((entry) => entry.id === 'a').position.x > 150);
+            console.log('PASS drag a custom node');
+          
+            await node('b').focus();
+            await page.keyboard.press('Enter');
+            assert.equal((await state()).nodes.find((entry) => entry.id === 'b').selected, true);
+            await page.keyboard.press('ArrowRight');
+            assert.ok((await state()).nodes.find((entry) => entry.id === 'b').position.x > 500);
+            console.log('PASS keyboard selection and movement');
+          
+            await page.locator('.react-flow__controls-zoomin').click();
+            await page.waitForFunction(() => JSON.parse(document.getElementById('state').textContent).zoom > 1);
+            console.log('PASS viewport zoom');
+          } finally {
+            await browser.close();
+          }
+          TEST
+          npx esbuild .canvas-probe/probe.jsx --bundle --outfile=.canvas-probe/probe.js
+          node .canvas-probe/check.mjs
+      - name: Check existing board and Motion integration
+        run: |
+          npm run build
+          node scripts/check-board-browser.js
