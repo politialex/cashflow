@@ -1,4 +1,4 @@
-import { createSimulationView, mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=react-simulation';
+import { createSimulationView, mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=dark-only';
 import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardSession } from './board-session.js';
@@ -25,7 +25,7 @@ const renderBoardShell = mountBoardShell({
   session,
   simulationView,
 });
-renderBoardShell(document.documentElement.dataset.theme ?? 'dark');
+renderBoardShell('dark');
 
 const desktopViewport = matchMedia('(min-width: 1024px)');
 
@@ -47,7 +47,6 @@ if (!desktopViewport.matches) await new Promise((resolve) => {
 });
 
 const cameraKey = 'cashflow-studio.camera.v1';
-const themeKey = 'cashflow-studio.theme.v1';
 const currencyCodes = new Set(['EUR', 'USD', 'GBP']);
 let displayCurrency = 'EUR';
 let displayRate = 1;
@@ -59,42 +58,8 @@ const types = {
   savings: 'Risparmio', cash: 'Liquidità', source: 'Entrata', expense: 'Spesa', other: 'Altro',
 };
 const get = (id) => document.getElementById(id);
-const themeButton = get('toggle-theme');
-const themePicker = get('theme-picker');
-const themeOptions = { dark: 'Scuro', light: 'Chiaro', contrast: 'Alto contrasto' };
-
-function applyTheme(theme) {
-  const root = document.documentElement;
-  root.classList.add('theme-changing');
-  root.dataset.theme = theme;
-  renderBoardShell(theme);
-  const label = 'Tema: ' + themeOptions[theme];
-  themeButton.setAttribute('aria-label', label);
-  themeButton.title = label;
-  themePicker.querySelector('input[value="' + theme + '"]').checked = true;
-  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--chrome').trim();
-  requestAnimationFrame(() => root.classList.remove('theme-changing'));
-}
-
-let savedTheme;
-try {
-  savedTheme = localStorage.getItem(themeKey);
-} catch {
-  // Il cambio tema funziona anche se il browser blocca lo storage.
-}
-applyTheme(Object.hasOwn(themeOptions, savedTheme) ? savedTheme : 'dark');
-themePicker.addEventListener('toggle', (event) => {
-  if (event.newState === 'open') themePicker.querySelector('input:checked').focus();
-});
-themePicker.addEventListener('change', (event) => {
-  const theme = event.target.value;
-  applyTheme(theme);
-  try {
-    localStorage.setItem(themeKey, theme);
-  } catch {
-    // La scelta resta valida per la pagina corrente.
-  }
-});
+document.querySelector('meta[name="theme-color"]').content =
+  getComputedStyle(document.documentElement).getPropertyValue('--chrome').trim();
 
 const viewport = get('board-viewport');
 const fitButton = get('fit-view');
@@ -2003,7 +1968,7 @@ get('currency-form').addEventListener('submit', (event) => {
 
 function renderScenarioTabs(focus = false) {
   const { scenarios, activeId } = session.archive;
-  renderBoardShell(document.documentElement.dataset.theme);
+  renderBoardShell('dark');
   const active = get('scenario-tab-' + activeId);
   scenarioOptions.hidden = false;
   const optionsLabel = 'Azioni per ' + active.textContent;

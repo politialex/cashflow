@@ -26,23 +26,6 @@ const BoardHeader = memo(function BoardHeader({ session }) {
       </div>
       <button id="scenario-create" className="icon-button" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor" aria-expanded="false">+</button>
     </div>
-    <div className="header-actions">
-      <button id="toggle-theme" className="icon-button" type="button" popoverTarget="theme-picker" aria-label="Tema: Scuro" title="Tema: Scuro">
-        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-          <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.5"></circle>
-          <path d="M10 2.5a7.5 7.5 0 0 1 0 15Z" fill="currentColor"></path>
-        </svg>
-      </button>
-      <div id="theme-picker" popover="">
-        <fieldset>
-          <legend>Tema</legend>
-          <label><input type="radio" name="theme" defaultValue="dark" defaultChecked /> Scuro</label>
-          <label><input type="radio" name="theme" defaultValue="light" /> Chiaro</label>
-          <label><input type="radio" name="theme" defaultValue="contrast" /> Alto contrasto</label>
-        </fieldset>
-        <a className="ui-lab-link" href="https://politialex.github.io/cashflow/ui-lab/">Anteprima UI</a>
-      </div>
-    </div>
   </>;
 });
 
