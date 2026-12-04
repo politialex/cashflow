@@ -1,0 +1,26 @@
+name: Prepare Mantine foundation
+on:
+  push:
+    branches: [codex/bit-225-mantine-shell]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install --save-exact @mantine/core@9.8.2 @mantine/hooks@9.8.2
+      - name: Export dependency manifests
+        run: |
+          echo "BASE_TREE $(git rev-parse 'HEAD^{}^{tree}')"
+          for file in package.json package-lock.json; do
+            printf 'BEGIN %s\n' "$file"
+            base64 -w 120 "$file"
+            printf 'END %s\n' "$file"
+          done
