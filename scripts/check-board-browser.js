@@ -80,6 +80,36 @@ try {
   assert.equal(await movedCard.evaluate((element) => element.style.left), newPosition + 'px');
   assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
 
+  const depositEdge = page.getByRole('button', { name: /^Conto principale verso Conto deposito / });
+  const depositId = await depositEdge.getAttribute('data-id');
+  const depositAmount = await depositEdge.locator('.edge-label').textContent();
+  await depositEdge.press('Enter');
+  const endpoint = page.getByLabel('Conto di destinazione', { exact: true });
+  await endpoint.selectOption({ label: 'Conto principale' });
+  await page.locator('#close-quick-editor').click();
+  assert.equal(await endpoint.getAttribute('aria-invalid'), 'true');
+  await endpoint.selectOption({ label: 'Contanti' });
+  await page.locator('#close-quick-editor').click();
+  const reconnected = page.getByRole('button', { name: /^Conto principale verso Contanti / });
+  await reconnected.waitFor();
+  assert.equal(await reconnected.getAttribute('data-id'), depositId);
+  assert.equal(await reconnected.locator('.edge-label').textContent(), depositAmount);
+  assert.equal(await reconnected.evaluate((element) => element.ownerDocument.activeElement === element), true);
+  await page.keyboard.press('Control+z');
+  await depositEdge.waitFor();
+
+  if (process.env.CASHFLOW_AXE) {
+    await page.addScriptTag({ path: process.env.CASHFLOW_AXE });
+    const violations = await page.evaluate(async () => {
+      const result = await globalThis.axe.run('#board-viewport', {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+      });
+      return result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }));
+    });
+    assert.deepEqual(violations, [], 'axe canvas WCAG 2.2 AA rules');
+    console.log('axe: canvas WCAG 2.2 AA checks passed.');
+  }
+
   const edge = page.locator('.edge-group').first();
   await edge.press('Enter');
   const editor = page.locator('#quick-editor:popover-open');

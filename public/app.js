@@ -1,4 +1,4 @@
-import { mountBoardShell, mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=react-board-session';
+import { mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=react-canvas';
 import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardSession } from './board-session.js';
@@ -16,6 +16,8 @@ try {
   console.warn('Palette predefinita in uso.', error);
 }
 
+const grid = 20;
+const canvasView = mountBoardViewport(document.getElementById('board-viewport'), document.getElementById('zoom-level'), grid);
 const renderBoardShell = mountBoardShell({
   desktop: document.getElementById('desktop-required'),
   empty: document.getElementById('board-empty'),
@@ -106,10 +108,8 @@ const syncHeaderBottom = () => {
 new ResizeObserver(syncHeaderBottom).observe(header);
 window.addEventListener('resize', syncHeaderBottom);
 syncHeaderBottom();
-const canvas = get('board-canvas');
 const nodesLayer = get('board-nodes');
 const edgesLayer = get('board-edges');
-const selectionBox = get('board-selection-box');
 const simulation = get('simulation');
 const newNodeDialog = get('new-node-dialog');
 const quickEditor = get('quick-editor');
@@ -120,7 +120,6 @@ const restoreBackupButton = get('restore-backup');
 const nodesPanel = get('nodes-panel');
 const toggleNodes = get('toggle-nodes');
 const closeNodes = get('close-nodes');
-const grid = 20;
 const minZoom = .01;
 const world = { width: 6400, height: 4400 };
 let camera = { x: 0, y: 0, zoom: 1 };
@@ -342,17 +341,7 @@ function screenToWorld(clientX, clientY) {
 }
 
 function applyCamera() {
-  const displayX = Math.round(camera.x);
-  const displayY = Math.round(camera.y);
-  const period = grid * camera.zoom;
-  const wrap = (value) => ((value % period) + period) % period;
-  canvas.style.zoom = camera.zoom;
-  canvas.style.transform = 'translate(' + displayX / camera.zoom + 'px,' + displayY / camera.zoom + 'px)';
-  viewport.style.setProperty('--grid-screen', period + 'px');
-  viewport.style.setProperty('--grid-x', wrap(displayX) + 'px');
-  viewport.style.setProperty('--grid-y', wrap(displayY) + 'px');
-  viewport.classList.toggle('is-zoomed-out', camera.zoom < 0.5);
-  get('zoom-level').value = Math.round(camera.zoom * 100) + '%';
+  canvasView.applyCamera(camera);
   saveCamera();
 }
 
@@ -1236,6 +1225,14 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
   }
   const editableDates = Boolean(transfer && allowsTransferDates(transfer));
   const linked = Boolean(transfer && !editableDates && (transfer.schedule || sharedExpenseForTransfer(transfer)));
+  get('quick-transfer-endpoints').hidden = !editableDates;
+  if (editableDates) {
+    for (const [field, value] of [['quick-transfer-from', transfer.from], ['quick-transfer-to', transfer.to]]) {
+      const select = get(field);
+      select.replaceChildren(...session.board.nodes.filter(nodeIsAccount).map((account) => new Option(account.name, account.id)));
+      select.value = value;
+    }
+  }
   get('quick-transfer-dates').hidden = !editableDates;
   get('quick-linked-flow').hidden = !linked;
   for (const id of ['quick-transfer-mode', 'quick-transfer-frequency', 'quick-transfer-value']) get(id).disabled = linked;
@@ -1363,8 +1360,13 @@ function applyQuickEditor(restoreFocus = true) {
       const mode = read('quick-transfer-mode');
       const frequency = read('quick-transfer-frequency');
       const value = read('quick-transfer-value', (raw) => parseDecimal(raw, 'Valore', 0, mode === 'fixed' ? 9_999_999.99 : 100));
+      const from = editableDates ? read('quick-transfer-from') : current.from;
+      const to = editableDates ? read('quick-transfer-to', (destination) => {
+        if (!canConnect(from, destination, id)) throw new RangeError('Scegli due conti diversi che non siano già collegati in questa direzione.');
+        return destination;
+      }) : current.to;
       updated = {
-        ...current, mode, frequency,
+        ...current, from, to, mode, frequency,
         amountCents: mode === 'fixed' ? Math.round(value * 100) : 0,
         percent: mode === 'percent' ? value : 0,
       };
@@ -1447,8 +1449,9 @@ function deleteSelection(target = session.selected) {
   return commit({ ...session.board, transfers: session.board.transfers.filter(({ id }) => id !== target.id) }, null, 'Collegamento eliminato.');
 }
 
-function canConnect(from, to) {
-  return from !== to && !session.board.transfers.some((transfer) => transfer.from === from && transfer.to === to);
+function canConnect(from, to, exceptId) {
+  return from !== to && !session.board.transfers.some((transfer) =>
+    transfer.id !== exceptId && transfer.from === from && transfer.to === to);
 }
 
 function previewConnection(x, y) {
@@ -1526,11 +1529,12 @@ viewport.addEventListener('pointermove', (event) => {
   if (drag?.kind === 'selection' && drag.pointerId === event.pointerId) {
     const bounds = selectionRect(event);
     const rect = viewport.getBoundingClientRect();
-    selectionBox.style.left = bounds.left - rect.left + 'px';
-    selectionBox.style.top = bounds.top - rect.top + 'px';
-    selectionBox.style.width = bounds.right - bounds.left + 'px';
-    selectionBox.style.height = bounds.bottom - bounds.top + 'px';
-    selectionBox.hidden = false;
+    canvasView.setMarquee({
+      left: bounds.left - rect.left,
+      top: bounds.top - rect.top,
+      width: bounds.right - bounds.left,
+      height: bounds.bottom - bounds.top,
+    });
     return;
   }
   if (connection) {
@@ -1547,7 +1551,7 @@ viewport.addEventListener('pointerup', (event) => {
   if (drag?.kind === 'selection' && drag.pointerId === event.pointerId) {
     const bounds = selectionRect(event);
     drag = null;
-    selectionBox.hidden = true;
+    canvasView.setMarquee(null);
     const within = bounds.right - bounds.left >= 3 && bounds.bottom - bounds.top >= 3
       ? [...nodesLayer.children].filter((card) => {
         const rect = card.getBoundingClientRect();
@@ -1572,7 +1576,7 @@ viewport.addEventListener('pointerup', (event) => {
 viewport.addEventListener('pointercancel', () => {
   connection = null;
   drag = null;
-  selectionBox.hidden = true;
+  canvasView.setMarquee(null);
   viewport.classList.remove('is-panning');
   render();
 });
@@ -2062,7 +2066,7 @@ async function changeScenario(operation, replaceBoard = true) {
       connection = null;
       setConnectMode(false);
       viewport.classList.remove('is-panning');
-      selectionBox.hidden = true;
+      canvasView.setMarquee(null);
       render();
       fitView();
     }
@@ -2582,15 +2586,13 @@ document.addEventListener('keydown', (event) => {
       nodesLayer.querySelector('[data-id="' + CSS.escape(draggedId) + '"]').focus({ preventScroll: true });
     } else if (drag?.kind === 'selection') {
       drag = null;
-      selectionBox.hidden = true;
+      canvasView.setMarquee(null);
     }
     if (session.selected) updateSelection(null);
     updatePanels();
   }
 });
 
-canvas.style.width = world.width + 'px';
-canvas.style.height = world.height + 'px';
 if (!cameraRestored) centerBoard();
 render();
 renderScenarioTabs();
