@@ -14,17 +14,15 @@ const BoardHeader = memo(function BoardHeader({ session }) {
       <div className="scenario-strip">
         <div id="scenario-tabs" role="tablist" aria-label="Scenari"><ScenarioTabs session={session} /></div>
         <button id="scenario-options" className="icon-button" type="button" popoverTarget="scenario-actions" aria-label="Azioni scenario" hidden>
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true" focusable="false">
-            <circle cx="4" cy="10" r="1" fill="currentColor"/><circle cx="10" cy="10" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/>
-          </svg>
+          <span className="fa-icon fa-ellipsis" aria-hidden="true" />
         </button>
         <form id="scenario-inline-form" hidden>
           <input id="scenario-inline-name" aria-label="Nome dello scenario" maxLength="60" required />
-          <button className="icon-button" type="submit" aria-label="Salva nome">✓</button>
-          <button id="scenario-inline-cancel" className="icon-button" type="button" aria-label="Annulla rinomina">×</button>
+          <button className="icon-button" type="submit" aria-label="Salva nome"><span className="fa-icon fa-check" aria-hidden="true" /></button>
+          <button id="scenario-inline-cancel" className="icon-button" type="button" aria-label="Annulla rinomina"><span className="fa-icon fa-xmark" aria-hidden="true" /></button>
         </form>
       </div>
-      <button id="scenario-create" className="icon-button" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor" aria-expanded="false">+</button>
+      <button id="scenario-create" className="icon-button" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor" aria-expanded="false"><span className="fa-icon fa-plus" aria-hidden="true" /></button>
     </div>
   </>;
 });
@@ -32,28 +30,28 @@ const BoardHeader = memo(function BoardHeader({ session }) {
 const BoardToolbar = memo(function BoardToolbar({ session }) {
   const privacy = useSyncExternalStore(session.subscribe, session.getPrivacy);
   return <>
-    <button id="toggle-nodes" className="icon-button" type="button" aria-label="Apri pannello Elementi" aria-controls="nodes-panel" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
-    <button id="close-nodes" className="icon-button" type="button" aria-label="Chiudi pannello Elementi" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
+    <button id="toggle-nodes" className="icon-button" type="button" aria-label="Apri pannello Elementi" aria-controls="nodes-panel" aria-expanded="false"><span className="fa-icon fa-angle-right" aria-hidden="true" /></button>
+    <button id="close-nodes" className="icon-button" type="button" aria-label="Chiudi pannello Elementi" hidden><span className="fa-icon fa-angle-left" aria-hidden="true" /></button>
     <div className="board-action-pair">
     <button id="add-node" className="primary-button icon-button" type="button" aria-label="Aggiungi" aria-haspopup="dialog" aria-controls="new-node-dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+      <span className="fa-icon fa-plus" aria-hidden="true" />
     </button>
     <button id="add-transfer" className="icon-button" type="button" aria-label="Collega" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v9h9"/></svg>
+      <span className="fa-icon fa-diagram-project" aria-hidden="true" />
     </button>
     </div>
     <div className="board-action-pair">
     <button id="open-currency" className="icon-button" type="button" aria-label="Valuta di visualizzazione: EUR" aria-haspopup="dialog" aria-controls="currency-view" aria-expanded="false"><span data-currency-code="" aria-hidden="true">€</span></button>
     <button id="toggle-privacy" className="icon-button" type="button" aria-label="Nascondi importi" aria-pressed={privacy} onClick={session.togglePrivacy}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path className="privacy-slash" d="m4 4 16 16"/></svg>
+      {privacy ? <span className="fa-icon fa-eye-slash" aria-hidden="true" /> : <span className="fa-icon fa-eye" aria-hidden="true" />}
     </button>
     </div>
     <div className="board-action-pair">
     <button id="open-table" className="icon-button" type="button" aria-label="Vista tabella" aria-controls="simulation" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M4 14.5h16M10 10v9"/></svg>
+      <span className="fa-icon fa-table-cells" aria-hidden="true" />
     </button>
     <button id="open-backup" className="icon-button" type="button" aria-label="Download e ripristino backup" aria-haspopup="dialog" aria-controls="backup" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>
+      <span className="fa-icon fa-download" aria-hidden="true" />
     </button>
     </div>
   </>;
@@ -70,7 +68,7 @@ const ScenarioActions = memo(function ScenarioActions() {
 const ScenarioEditor = memo(function ScenarioEditor() {
   return <>
     <form id="scenario-form" className="editor">
-      <div className="dialog-heading"><h2 id="scenario-editor-title">Scenario</h2><button id="scenario-cancel" className="icon-button" type="button" aria-label="Chiudi">×</button></div>
+      <div className="dialog-heading"><h2 id="scenario-editor-title">Scenario</h2><button id="scenario-cancel" className="icon-button" type="button" aria-label="Chiudi"><span className="fa-icon fa-xmark" aria-hidden="true" /></button></div>
       <div className="field"><label htmlFor="scenario-name">Nome</label><input id="scenario-name" name="name" maxLength="60" aria-describedby="scenario-error" enterKeyHint="done" /><p id="scenario-error" className="field-error" role="alert"></p></div>
       <div id="scenario-links-field" hidden><label><input id="scenario-keep-links" type="checkbox" defaultChecked /> Mantieni i collegamenti</label></div>
       <div className="editor-actions">
@@ -84,7 +82,7 @@ const ScenarioEditor = memo(function ScenarioEditor() {
 const QuickEditor = memo(function QuickEditor() {
   return <>
     <form id="quick-form">
-      <div className="quick-heading"><h2 id="quick-title">Modifica</h2><button id="close-quick-editor" data-popover-close="" className="icon-button" type="button" aria-label="Chiudi editor">×</button></div>
+      <div className="quick-heading"><h2 id="quick-title">Modifica</h2><button id="close-quick-editor" data-popover-close="" className="icon-button" type="button" aria-label="Chiudi editor"><span className="fa-icon fa-xmark" aria-hidden="true" /></button></div>
       <div id="quick-node-fields">
         <div className="field"><label htmlFor="quick-name">Nome</label><input id="quick-name" name="name" maxLength="60" /></div>
         <div className="field"><label htmlFor="quick-provider">Fornitore</label><input id="quick-provider" name="provider" maxLength="60" /></div>
@@ -166,7 +164,7 @@ const QuickEditor = memo(function QuickEditor() {
 const NodeChooser = memo(function NodeChooser() {
   return <>
     <form id="new-node-form">
-      <h2 id="new-node-title" className="visually-hidden">Cosa vuoi aggiungere?</h2><button id="close-new-node" data-popover-close="" className="icon-button visually-hidden" type="button" aria-label="Chiudi selettore">×</button>
+      <h2 id="new-node-title" className="visually-hidden">Cosa vuoi aggiungere?</h2><button id="close-new-node" data-popover-close="" className="icon-button visually-hidden" type="button" aria-label="Chiudi selettore"><span className="fa-icon fa-xmark" aria-hidden="true" /></button>
       <div className="node-chooser-content">
         <div className="node-type-grid">
           <button type="submit" name="type" value="source"><span className="type-icon" aria-hidden="true">+</span><span><strong>Entrata</strong><small>Stipendio o altra fonte</small></span></button>
@@ -185,7 +183,7 @@ const BackupPopover = memo(function BackupPopover() {
   return <>
     <div className="dialog-heading">
       <h2 id="backup-heading">Backup della board</h2>
-      <button id="close-backup" className="icon-button" type="button" aria-label="Chiudi backup">×</button>
+      <button id="close-backup" className="icon-button" type="button" aria-label="Chiudi backup"><span className="fa-icon fa-xmark" aria-hidden="true" /></button>
     </div>
     <div className="editor">
       <p id="backup-privacy-warning" className="field-help" hidden>La privacy è attiva. Il backup JSON contiene comunque gli importi in chiaro.</p>
@@ -215,7 +213,7 @@ const BackupPopover = memo(function BackupPopover() {
 const CurrencyPopover = memo(function CurrencyPopover() {
   return <>
     <form id="currency-form" className="editor">
-      <div className="dialog-heading"><h2 id="currency-heading">Valuta di visualizzazione</h2><button id="close-currency" className="icon-button" type="button" aria-label="Chiudi">×</button></div>
+      <div className="dialog-heading"><h2 id="currency-heading">Valuta di visualizzazione</h2><button id="close-currency" className="icon-button" type="button" aria-label="Chiudi"><span className="fa-icon fa-xmark" aria-hidden="true" /></button></div>
       <p className="field-help">La conversione è indicativa. Dati, calcoli, campi di modifica e backup restano in EUR.</p>
       <div className="field"><label htmlFor="display-currency">Valuta</label><select id="display-currency"><option value="EUR">EUR · Euro</option><option value="USD">USD · Dollaro USA</option><option value="GBP">GBP · Sterlina</option></select></div>
       <div id="currency-rate-field" className="field" hidden><label id="currency-rate-label" htmlFor="currency-rate">Tasso fisso</label><input id="currency-rate" data-private-input="" inputMode="decimal" /></div>

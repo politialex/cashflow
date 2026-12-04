@@ -35,6 +35,8 @@ try {
     return { base: view.getComputedStyle(element).backgroundImage,
       glow: view.getComputedStyle(element, '::before').opacity };
   });
+  const plus = page.locator('#zoom-in .fa-plus');
+  assert.match(await plus.evaluate((element) => element.ownerDocument.defaultView.getComputedStyle(element).maskImage), /data:image\/svg\+xml/);
   const idle = await gridStyle();
   assert.match(idle.base, /radial-gradient/);
   assert.equal(idle.glow, '0');
@@ -331,6 +333,7 @@ try {
   const visibleAmount = (await labeledEdge.locator('.edge-label').textContent()).replace(/\s+/g, ' ');
   assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ' + visibleAmount, exact: true })).count(), 1);
   await page.locator('#toggle-privacy').press('Enter');
+  await page.locator('#toggle-privacy .fa-eye-slash').waitFor();
   assert.equal(await labeledEdge.locator('.edge-label').textContent(), '••••');
   assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ••••', exact: true })).count(), 1);
   await page.locator('#toggle-privacy').press('Enter');

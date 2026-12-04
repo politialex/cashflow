@@ -1,0 +1,26 @@
+name: Prepare board icons
+on:
+  push:
+    branches: [codex/bit-234-icons-verify]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:month-picker
+      - run: |
+          echo "BASE_TREE $(git rev-parse 'HEAD^{tree}')"
+          echo BEGIN_PUBLIC_BUNDLE
+          gzip -n -c public/simulation-month-picker.js | base64 -w 120
+          echo END_PUBLIC_BUNDLE
+      - run: npm run lint && npm test && npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: node scripts/check-board-browser.js
