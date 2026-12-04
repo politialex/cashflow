@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=mantine-shell">
-  <script src="./public/app.js?v=react-canvas" type="module"></script>
+  <script src="./public/app.js?v=react-board-chrome" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -16,46 +16,7 @@
     </div>
   </div>
   <a class="skip-link" href="#board-viewport">Vai alla board</a>
-  <header class="site-header">
-    <a class="brand" href="#board-viewport" aria-label="Cashflow Studio">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>Cashflow <span>Studio</span></span>
-    </a>
-    <span id="storage-state" class="visually-hidden" role="status">Caricamento…</span>
-    <div class="scenario-bar" aria-label="Gestione scenari">
-      <div class="scenario-strip">
-        <div id="scenario-tabs" role="tablist" aria-label="Scenari"></div>
-        <button id="scenario-options" class="icon-button" type="button" popovertarget="scenario-actions" aria-label="Azioni scenario" hidden>
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <circle cx="4" cy="10" r="1" fill="currentColor"/><circle cx="10" cy="10" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/>
-          </svg>
-        </button>
-        <form id="scenario-inline-form" hidden>
-          <input id="scenario-inline-name" aria-label="Nome dello scenario" maxlength="60" required>
-          <button class="icon-button" type="submit" aria-label="Salva nome">✓</button>
-          <button id="scenario-inline-cancel" class="icon-button" type="button" aria-label="Annulla rinomina">×</button>
-        </form>
-      </div>
-      <button id="scenario-create" class="icon-button" type="button" aria-label="Nuovo scenario" title="Nuovo scenario" aria-haspopup="dialog" aria-controls="scenario-editor" aria-expanded="false">+</button>
-    </div>
-    <div class="header-actions">
-      <button id="toggle-theme" class="icon-button" type="button" popovertarget="theme-picker" aria-label="Tema: Scuro" title="Tema: Scuro">
-        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-          <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
-          <path d="M10 2.5a7.5 7.5 0 0 1 0 15Z" fill="currentColor"></path>
-        </svg>
-      </button>
-      <div id="theme-picker" popover>
-        <fieldset>
-          <legend>Tema</legend>
-          <label><input type="radio" name="theme" value="dark" checked> Scuro</label>
-          <label><input type="radio" name="theme" value="light"> Chiaro</label>
-          <label><input type="radio" name="theme" value="contrast"> Alto contrasto</label>
-        </fieldset>
-        <a class="ui-lab-link" href="https://politialex.github.io/cashflow/ui-lab/">Anteprima UI</a>
-      </div>
-    </div>
-  </header>
+  <header id="board-header" class="site-header"></header>
 
   <main>
     <h1 class="visually-hidden">Cashflow Studio: board dei flussi</h1>
@@ -93,32 +54,7 @@
           </button>
           <output id="zoom-level" aria-label="Livello di zoom">100%</output>
         </div>
-        <div class="board-tools" role="group" aria-label="Azioni della board">
-          <button id="toggle-nodes" class="icon-button" type="button" aria-label="Apri pannello Elementi" aria-controls="nodes-panel" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
-          <button id="close-nodes" class="icon-button" type="button" aria-label="Chiudi pannello Elementi" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
-          <div class="board-action-pair">
-          <button id="add-node" class="primary-button icon-button" type="button" aria-label="Aggiungi" aria-haspopup="dialog" aria-controls="new-node-dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
-          <button id="add-transfer" class="icon-button" type="button" aria-label="Collega" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v9h9"/></svg>
-          </button>
-          </div>
-          <div class="board-action-pair">
-          <button id="open-currency" class="icon-button" type="button" aria-label="Valuta di visualizzazione: EUR" aria-haspopup="dialog" aria-controls="currency-view" aria-expanded="false"><span data-currency-code aria-hidden="true">€</span></button>
-          <button id="toggle-privacy" class="icon-button" type="button" aria-label="Nascondi importi" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/><path class="privacy-slash" d="m4 4 16 16"/></svg>
-          </button>
-          </div>
-          <div class="board-action-pair">
-          <button id="open-table" class="icon-button" type="button" aria-label="Vista tabella" aria-controls="simulation" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M4 14.5h16M10 10v9"/></svg>
-          </button>
-          <button id="open-backup" class="icon-button" type="button" aria-label="Download e ripristino backup" aria-haspopup="dialog" aria-controls="backup" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>
-          </button>
-          </div>
-        </div>
+        <div id="board-toolbar" class="board-tools" role="group" aria-label="Azioni della board"></div>
         <button id="open-simulation" class="simulation-control" type="button" aria-expanded="false" aria-controls="canvas-simulation"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3.5 16 10 6 16.5Z"/></svg>Simula</button>
         <section id="canvas-simulation" aria-label="Simulazione sulla board" hidden>
           <details id="canvas-sim-options">
@@ -144,159 +80,17 @@
     </section>
   </main>
 
-  <div id="scenario-actions" popover="auto" role="group" aria-label="Azioni per lo scenario">
-    <button id="scenario-delete" class="danger-button" type="button">Elimina</button>
-    <button id="scenario-copy" type="button" aria-haspopup="dialog" aria-controls="scenario-editor" aria-expanded="false">Duplica</button>
-    <button id="scenario-rename" type="button">Rinomina</button>
-  </div>
+  <div id="scenario-actions" popover="auto" role="group" aria-label="Azioni per lo scenario"></div>
 
-  <div id="scenario-editor" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="scenario-editor-title">
-    <form id="scenario-form" class="editor">
-      <div class="dialog-heading"><h2 id="scenario-editor-title">Scenario</h2><button id="scenario-cancel" class="icon-button" type="button" aria-label="Chiudi">×</button></div>
-      <div class="field"><label for="scenario-name">Nome</label><input id="scenario-name" name="name" maxlength="60" aria-describedby="scenario-error" enterkeyhint="done"><p id="scenario-error" class="field-error" role="alert"></p></div>
-      <div id="scenario-links-field" hidden><label><input id="scenario-keep-links" type="checkbox" checked> Mantieni i collegamenti</label></div>
-      <div class="editor-actions">
-        <button class="primary-button" type="submit" id="scenario-save">Crea</button>
-        <button id="scenario-demo-create" type="button">Crea demo</button>
-      </div>
-    </form>
-  </div>
+  <div id="scenario-editor" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="scenario-editor-title"></div>
 
-  <div id="quick-editor" class="context-popover" popover="manual" role="dialog" aria-labelledby="quick-title">
-    <form id="quick-form">
-      <div class="quick-heading"><h2 id="quick-title">Modifica</h2><button id="close-quick-editor" data-popover-close class="icon-button" type="button" aria-label="Chiudi editor">×</button></div>
-      <div id="quick-node-fields">
-        <div class="field"><label for="quick-name">Nome</label><input id="quick-name" name="name" maxlength="60"></div>
-        <div class="field"><label for="quick-provider">Fornitore</label><input id="quick-provider" name="provider" maxlength="60"></div>
-        <div class="field"><label for="quick-type">Tipo</label><select id="quick-type" name="type">
-          <option value="bank">Conto bancario</option><option value="deposit">Conto deposito</option><option value="investment">Investimento</option><option value="savings">Risparmio</option><option value="cash">Liquidità</option><option value="source">Entrata</option><option value="expense">Spesa</option><option value="other">Altro</option>
-        </select></div>
-        <div class="quick-account-field field"><label for="quick-opening">Saldo iniziale (€)</label><input id="quick-opening" data-private-input name="opening" inputmode="decimal"></div>
-        <details id="quick-balance-snapshot" class="quick-account-field summary">
-          <summary>Saldo rilevato</summary>
-          <div class="field"><label for="quick-observed-date">Data del saldo rilevato</label><input id="quick-observed-date" name="observedDate" type="date"></div>
-          <div class="field"><label for="quick-observed-balance">Saldo rilevato (€)</label><input id="quick-observed-balance" data-private-input name="observedBalance" inputmode="decimal"></div>
-          <div class="form-summary" id="quick-reconciliation" aria-live="polite" hidden>
-            <p id="quick-reconciliation-status" class="field-help"></p>
-            <dl id="quick-reconciliation-values" hidden>
-              <dt>Previsione alla stessa data</dt><dd id="quick-reconciliation-forecast"></dd>
-              <dt>Differenza rispetto alla previsione</dt><dd id="quick-reconciliation-difference"></dd>
-            </dl>
-          </div>
-        </details>
-        <div id="quick-flow-field" class="field"><label for="quick-flow">Importo del flusso (€)</label><input id="quick-flow" data-private-input name="flow" inputmode="decimal" aria-describedby="quick-flow-help"><p id="quick-flow-help" class="field-help">+ entrata, − uscita</p></div>
-        <label id="quick-share-toggle-field" for="quick-share-enabled" hidden><input id="quick-share-enabled" type="checkbox"> Spesa condivisa</label>
-        <div id="quick-share-fields" class="field" hidden>
-          <div class="field"><label for="quick-share-total">Spesa totale (€)</label><input id="quick-share-total" data-private-input inputmode="decimal"></div>
-          <div class="field"><label for="quick-share-people">Partecipanti (te incluso)</label><input id="quick-share-people" type="number" min="1" step="1"></div>
-          <p class="field-help">La tua quota <output id="quick-share-amount" for="quick-share-total quick-share-people"></output></p>
-        </div>
-        <div class="field"><label for="quick-schedule">Cadenza del flusso</label><select id="quick-schedule" name="schedule">
-          <option value="">Mensile, dal mese iniziale</option><option value="monthly">Mensile con data</option>
-          <option value="annual">Annuale, importo intero</option><option value="installments">Annuale, in 12 quote</option>
-          <option value="once">Una tantum</option><option value="interval">Ogni N mesi</option>
-        </select></div>
-        <div id="quick-schedule-fields" class="field" hidden><label for="quick-schedule-start">Data di partenza</label>
-          <input id="quick-schedule-start" name="scheduleStart" type="date">
-          <div id="quick-schedule-interval-field" class="field" hidden><label for="quick-schedule-interval">Ogni quanti mesi</label>
-            <input id="quick-schedule-interval" name="scheduleInterval" type="number" min="1" step="1">
-          </div>
-        </div>
-        <div class="quick-account-field field"><label for="quick-rate">Rendimento annuo (%)</label><input id="quick-rate" data-private-input name="annualRate" inputmode="decimal"></div>
-        <details id="quick-position" class="summary">
-          <summary>Posizione sulla board</summary>
-          <div class="field"><label for="quick-position-x">Posizione orizzontale (px)</label><input id="quick-position-x" name="positionX" type="number" min="0" step="1"></div>
-          <div class="field"><label for="quick-position-y">Posizione verticale (px)</label><input id="quick-position-y" name="positionY" type="number" min="0" step="1"></div>
-          <button type="submit" formnovalidate>Salva modifiche</button>
-        </details>
-        <details class="summary"><summary>Riepilogo del mese 1</summary><div id="quick-node-summary" class="form-summary"></div></details>
-      </div>
-      <div id="quick-transfer-fields" hidden>
-        <p id="quick-transfer-route" class="connection-summary"></p>
-        <fieldset id="quick-transfer-endpoints" hidden>
-          <legend>Estremi del collegamento</legend>
-          <div class="field"><label for="quick-transfer-from">Conto di origine</label><select id="quick-transfer-from" name="transferFrom"></select></div>
-          <div class="field"><label for="quick-transfer-to">Conto di destinazione</label><select id="quick-transfer-to" name="transferTo"></select></div>
-        </fieldset>
-        <p id="quick-linked-flow" class="field-help" hidden>Importo e cadenza seguono il nodo collegato. Modificali nel nodo.</p>
-        <div class="field"><label for="quick-transfer-mode">Movimento</label><select id="quick-transfer-mode" name="mode"><option value="fixed">Importo fisso</option><option value="percent">Percentuale delle entrate</option></select></div>
-        <div class="field"><label for="quick-transfer-value">Valore</label><input id="quick-transfer-value" data-private-input name="value" inputmode="decimal"></div>
-        <div class="field"><label for="quick-transfer-frequency">Frequenza</label><select id="quick-transfer-frequency" name="frequency"><option value="monthly">Ogni mese</option><option value="annual">Ogni anno</option><option value="once">Una volta</option></select></div>
-        <div id="quick-transfer-dates" hidden>
-          <div class="field"><label for="quick-transfer-start">Data di inizio</label><input id="quick-transfer-start" name="transferStart" type="date"></div>
-          <div class="field"><label for="quick-transfer-end">Data di fine (facoltativa)</label><input id="quick-transfer-end" name="transferEnd" type="date"></div>
-          <div class="field">
-            <label for="quick-transfer-exclusions">Date da saltare</label>
-            <input id="quick-transfer-exclusions" name="transferExclusions" aria-describedby="quick-transfer-exclusions-help">
-            <p id="quick-transfer-exclusions-help" class="field-help">Usa il formato AAAA-MM-GG. Separa più date con una virgola.</p>
-          </div>
-          <div class="field">
-            <label for="quick-transfer-overrides">Importi per singola data (€)</label>
-            <textarea id="quick-transfer-overrides" name="transferOverrides" rows="2" data-private-input aria-describedby="quick-transfer-overrides-help"></textarea>
-            <p id="quick-transfer-overrides-help" class="field-help">Una riga per occorrenza, ad esempio 2026-07-15 = 150,00.</p>
-          </div>
-        </div>
-      </div>
-      <p id="quick-error" role="alert"></p>
-      <button id="quick-delete" class="danger-button" type="button">Elimina</button>
-    </form>
-  </div>
+  <div id="quick-editor" class="context-popover" popover="manual" role="dialog" aria-labelledby="quick-title"></div>
 
-  <div id="new-node-dialog" class="context-popover" popover="manual" role="dialog" aria-labelledby="new-node-title">
-    <form id="new-node-form">
-      <h2 id="new-node-title" class="visually-hidden">Cosa vuoi aggiungere?</h2><button id="close-new-node" data-popover-close class="icon-button visually-hidden" type="button" aria-label="Chiudi selettore">×</button>
-      <div class="node-chooser-content">
-        <div class="node-type-grid">
-          <button type="submit" name="type" value="source"><span class="type-icon" aria-hidden="true">+</span><span><strong>Entrata</strong><small>Stipendio o altra fonte</small></span></button>
-          <button type="submit" name="type" value="expense"><span class="type-icon" aria-hidden="true">−</span><span><strong>Uscita</strong><small>Uscita mensile</small></span></button>
-          <button type="submit" name="type" value="bank"><span class="type-icon" aria-hidden="true">▤</span><span><strong>Conto</strong><small>Saldo e movimenti</small></span></button>
-          <button type="submit" name="type" value="deposit"><span class="type-icon" aria-hidden="true">▣</span><span><strong>Deposito</strong><small>Saldo e rendimento</small></span></button>
-          <button type="submit" name="type" value="investment"><span class="type-icon" aria-hidden="true">↗</span><span><strong>Investimento</strong><small>Capitale e rendimento</small></span></button>
-          <button type="submit" name="type" value="savings"><span class="type-icon" aria-hidden="true">◇</span><span><strong>Risparmio</strong><small>Disponibilità accantonata</small></span></button>
-        </div>
-      </div>
-    </form>
-  </div>
+  <div id="new-node-dialog" class="context-popover" popover="manual" role="dialog" aria-labelledby="new-node-title"></div>
 
-  <div id="backup" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="backup-heading">
-    <div class="dialog-heading">
-      <h2 id="backup-heading">Backup della board</h2>
-      <button id="close-backup" class="icon-button" type="button" aria-label="Chiudi backup">×</button>
-    </div>
-    <div class="editor">
-      <p id="backup-privacy-warning" class="field-help" hidden>La privacy è attiva. Il backup JSON contiene comunque gli importi in chiaro.</p>
-      <div class="editor-actions"><button id="export-backup" type="button">Scarica backup JSON</button></div>
-      <div class="field">
-        <label for="backup-file">Ripristina da un file di backup JSON</label>
-        <input id="backup-file" type="file" accept=".json,application/json" aria-describedby="backup-help">
-        <p id="backup-help" class="field-help">Il ripristino sostituisce la board corrente.</p>
-      </div>
-      <div class="editor-actions"><button id="restore-backup" type="button" disabled>Ripristina board</button></div>
-      <div id="backup-confirm" class="backup-confirm" role="group" aria-labelledby="backup-confirm-text" hidden>
-        <p id="backup-confirm-text"></p>
-        <p class="field-help">Prima di continuare, scarica un backup della board corrente.</p>
-        <div class="editor-actions">
-          <button id="export-backup-before" type="button">Scarica backup attuale</button>
-        </div>
-        <div class="editor-actions">
-          <button id="confirm-restore" class="danger-solid-button" type="button">Sostituisci board</button>
-          <button id="cancel-restore" type="button">Annulla</button>
-        </div>
-      </div>
-      <p id="backup-status" class="field-help" role="status"></p>
-    </div>
-  </div>
+  <div id="backup" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="backup-heading"></div>
 
-  <div id="currency-view" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="currency-heading">
-    <form id="currency-form" class="editor">
-      <div class="dialog-heading"><h2 id="currency-heading">Valuta di visualizzazione</h2><button id="close-currency" class="icon-button" type="button" aria-label="Chiudi">×</button></div>
-      <p class="field-help">La conversione è indicativa. Dati, calcoli, campi di modifica e backup restano in EUR.</p>
-      <div class="field"><label for="display-currency">Valuta</label><select id="display-currency"><option value="EUR">EUR · Euro</option><option value="USD">USD · Dollaro USA</option><option value="GBP">GBP · Sterlina</option></select></div>
-      <div id="currency-rate-field" class="field" hidden><label id="currency-rate-label" for="currency-rate">Tasso fisso</label><input id="currency-rate" data-private-input inputmode="decimal"></div>
-      <p id="currency-error" class="field-error" role="alert"></p>
-      <div class="editor-actions"><button class="primary-button" type="submit">Applica</button></div>
-    </form>
-  </div>
+  <div id="currency-view" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="currency-heading"></div>
 
   <section id="simulation" class="sim-panel" aria-labelledby="simulation-heading" hidden>
     <div id="sim-panel-handle" class="sim-panel-handle" role="separator" aria-orientation="horizontal" aria-label="Ridimensiona il pannello Simulazione" aria-controls="simulation" aria-valuemin="25" aria-valuemax="70" aria-valuenow="40" tabindex="0"></div>
