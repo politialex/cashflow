@@ -1518,7 +1518,7 @@ viewport.addEventListener('pointerdown', (event) => {
 viewport.addEventListener('pointerleave', () => viewport.classList.remove('has-grid-pointer'));
 viewport.addEventListener('lostpointercapture', () => viewport.classList.remove('has-grid-pointer'));
 viewport.addEventListener('pointermove', (event) => {
-  if (event.pointerType !== 'touch' && document.documentElement.dataset.theme === 'dark') {
+  if (event.pointerType !== 'touch') {
     const rect = viewport.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
