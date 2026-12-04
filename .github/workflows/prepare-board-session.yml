@@ -1,0 +1,14 @@
+name: Prepare React board session
+on:
+  push:
+    branches: [codex/bit-226-react-board-session]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: echo "BASE_TREE $(git rev-parse 'HEAD^{tree}')"
