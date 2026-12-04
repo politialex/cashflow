@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard } from '../public/board-model.js';
+import { compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard } from '../public/board-model.js';
 
 function node(id, overrides = {}) {
   return {
@@ -16,6 +16,21 @@ function node(id, overrides = {}) {
 function transfer(id, from, to, overrides = {}) {
   return { id, from, to, mode: 'fixed', amountCents: 1_000, frequency: 'monthly', ...overrides };
 }
+
+test('reconciles at the end of the observation day and applies interest at month end', () => {
+  const board = {
+    nodes: [node('a', { openingCents: 10_000, annualRate: 12 }), node('b')],
+    transfers: [transfer('ab', 'a', 'b', { schedule: { frequency: 'monthly', startDate: '2028-02-15' } })],
+  };
+  const balance = (date) => forecastBalanceOnDate(board, 'a', date, '2028-02', 1);
+  assert.equal(balance('2028-01-31'), null);
+  assert.equal(balance('2028-02-14'), 10_000);
+  assert.equal(balance('2028-02-15'), 9_000);
+  assert.equal(balance('2028-02-28'), 9_000);
+  assert.equal(balance('2028-02-29'), simulateBoard(board, 1, '2028-02')[0].nodes[0].balance);
+  assert.ok(balance('2028-02-29') > 9_000);
+  assert.equal(balance('2028-03-01'), null);
+});
 
 test('applies a fixed transfer override only on its scheduled date and preserves the total', () => {
   const rule = transfer('ab', 'a', 'b', {

@@ -179,6 +179,13 @@ try {
   await page.getByText('Saldo rilevato', { exact: true }).click();
   assert.equal(await page.locator('#quick-observed-date').inputValue(), '2026-06-15');
   assert.equal(await page.locator('#quick-observed-balance').inputValue(), '1234,56');
+  const forecastAtSnapshot = page.locator('#quick-reconciliation-forecast');
+  await forecastAtSnapshot.waitFor();
+  assert.equal(await forecastAtSnapshot.textContent(), forecast);
+  assert.match(await page.locator('#quick-reconciliation-difference').textContent(), /84,56/);
+  await page.locator('#quick-observed-date').fill('2026-05-15');
+  await page.locator('#quick-observed-date').dispatchEvent('change');
+  await page.getByText('La data è fuori dal periodo della simulazione.', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
 
   const monthlyBalance = page.locator('.board-node[data-type="bank"] .node-balance');

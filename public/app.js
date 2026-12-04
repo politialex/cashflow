@@ -1,5 +1,5 @@
 import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=technical-accessibility';
-import { accountTypes, compareAccountBalances, flowOrder, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=transfer-overrides';
+import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
@@ -916,6 +916,35 @@ function setValues(form, values) {
   for (const [key, value] of Object.entries(values)) form.elements.namedItem(key).value = value;
 }
 
+function renderBalanceReconciliation() {
+  const region = get('quick-reconciliation');
+  const values = get('quick-reconciliation-values');
+  const status = get('quick-reconciliation-status');
+  region.hidden = true;
+  values.hidden = true;
+  status.textContent = '';
+  if (quickTarget?.kind !== 'node') return;
+  const date = get('quick-observed-date').value;
+  const observed = get('quick-observed-balance').value;
+  if (!date || !observed.trim()) return;
+  let amount;
+  try {
+    dateParts(date);
+    amount = toCents(observed, 'Saldo rilevato', true);
+  } catch {
+    return;
+  }
+  const forecast = forecastBalanceOnDate(board, quickTarget.id, date, projectionStart, horizon);
+  region.hidden = false;
+  if (forecast === null) {
+    status.textContent = 'La data è fuori dal periodo della simulazione.';
+    return;
+  }
+  writeAmount(get('quick-reconciliation-forecast'), money(forecast));
+  writeAmount(get('quick-reconciliation-difference'), money(amount - forecast));
+  values.hidden = false;
+}
+
 function renderEditorSummary(node) {
   const result = simulateBoard(board, 1, projectionStart)[0].nodes.find(({ id }) => id === node.id);
   const details = document.createElement('dl');
@@ -1817,9 +1846,17 @@ get('quick-delete').addEventListener('click', () => {
 get('quick-form').addEventListener('input', clearEditorError);
 get('quick-balance-snapshot').addEventListener('toggle', () => {
   if (quickTarget?.kind !== 'node') return;
+  if (get('quick-balance-snapshot').open) renderBalanceReconciliation();
   const node = boardElement('node', quickTarget.id);
   if (node) placePopover(quickEditor, node.getBoundingClientRect());
 });
+for (const id of ['quick-observed-date', 'quick-observed-balance']) {
+  get(id).addEventListener('change', () => {
+    renderBalanceReconciliation();
+    const node = quickTarget?.kind === 'node' && boardElement('node', quickTarget.id);
+    if (node) placePopover(quickEditor, node.getBoundingClientRect());
+  });
+}
 
 for (const popover of [newNodeDialog, quickEditor]) {
   popover.addEventListener('keydown', (event) => {
