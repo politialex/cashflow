@@ -66,7 +66,22 @@ try {
   assert.notEqual(after, before);
   assert.equal(await movedCard.evaluate((element) => element.ownerDocument.activeElement === element), true);
 
+  if (process.env.CASHFLOW_AXE) await page.addScriptTag({ path: process.env.CASHFLOW_AXE });
+  const audit = async (...selectors) => {
+    if (!process.env.CASHFLOW_AXE) return;
+    const violations = await page.evaluate(async (include) => {
+      const result = await globalThis.axe.run({ include }, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+      });
+      return result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }));
+    }, selectors.map((selector) => [selector]));
+    assert.deepEqual(violations, [], 'axe ' + selectors.join(', '));
+    console.log('axe: ' + selectors.join(', ') + ' passed.');
+  };
+  await audit('#board-viewport', '#board-toolbar', '#board-header');
+
   await movedCard.dblclick();
+  await audit('#quick-editor');
   await page.getByText('Posizione sulla board', { exact: true }).click();
   const horizontal = page.getByRole('spinbutton', { name: 'Posizione orizzontale (px)' });
   const savePosition = page.getByRole('button', { name: 'Salva modifiche' });
@@ -97,18 +112,6 @@ try {
   assert.equal(await reconnected.evaluate((element) => element.ownerDocument.activeElement === element), true);
   await page.keyboard.press('Control+z');
   await depositEdge.waitFor();
-
-  if (process.env.CASHFLOW_AXE) {
-    await page.addScriptTag({ path: process.env.CASHFLOW_AXE });
-    const violations = await page.evaluate(async () => {
-      const result = await globalThis.axe.run('#board-viewport', {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-      });
-      return result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }));
-    });
-    assert.deepEqual(violations, [], 'axe canvas WCAG 2.2 AA rules');
-    console.log('axe: canvas WCAG 2.2 AA checks passed.');
-  }
 
   const edge = page.locator('.edge-group').first();
   await edge.press('Enter');

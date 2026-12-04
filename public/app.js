@@ -1,4 +1,4 @@
-import { mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=react-canvas';
+import { mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=react-board-chrome';
 import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardSession } from './board-session.js';
@@ -21,7 +21,6 @@ const canvasView = mountBoardViewport(document.getElementById('board-viewport'),
 const renderBoardShell = mountBoardShell({
   desktop: document.getElementById('desktop-required'),
   empty: document.getElementById('board-empty'),
-  storageStatus: document.getElementById('storage-state'),
   session,
 });
 renderBoardShell(document.documentElement.dataset.theme ?? 'dark');
@@ -157,11 +156,8 @@ const privateInputs = [...document.querySelectorAll('[data-private-input]')].map
   input.after(placeholder);
   return { input, placeholder };
 });
-const privacyButton = get('toggle-privacy');
 
-function applyPrivacyMode() {
-  const privacy = session.getPrivacy();
-  privacyButton.setAttribute('aria-pressed', String(privacy));
+function applyPrivacyMode(privacy) {
   document.documentElement.classList.toggle('privacy-active', privacy);
   get('backup-privacy-warning').hidden = !privacy;
   if (privacy) get('export-backup').setAttribute('aria-describedby', 'backup-privacy-warning');
@@ -177,11 +173,13 @@ function applyPrivacyMode() {
 }
 
 session.loadPrivacy();
-applyPrivacyMode();
-
-privacyButton.addEventListener('click', () => {
-  session.togglePrivacy();
-  applyPrivacyMode();
+let displayedPrivacy = session.getPrivacy();
+applyPrivacyMode(displayedPrivacy);
+session.subscribe(() => {
+  const privacy = session.getPrivacy();
+  if (privacy === displayedPrivacy) return;
+  displayedPrivacy = privacy;
+  applyPrivacyMode(privacy);
 });
 
 const money = (cents) => (displayCurrency === 'EUR' ? '' : '≈ ') + displayFormatter.format(cents * displayRate / 100);
@@ -1880,7 +1878,6 @@ document.addEventListener('pointerdown', dismissOutside, true);
 document.addEventListener('click', dismissOutside, true);
 
 const scenarioTabs = get('scenario-tabs');
-const renderReactScenarioTabs = mountScenarioTabs(scenarioTabs, session);
 const scenarioStrip = scenarioTabs.parentElement;
 const scenarioOptions = get('scenario-options');
 const scenarioActions = get('scenario-actions');
@@ -2004,7 +2001,7 @@ get('currency-form').addEventListener('submit', (event) => {
 
 function renderScenarioTabs(focus = false) {
   const { scenarios, activeId } = session.archive;
-  renderReactScenarioTabs();
+  renderBoardShell(document.documentElement.dataset.theme);
   const active = get('scenario-tab-' + activeId);
   scenarioOptions.hidden = false;
   const optionsLabel = 'Azioni per ' + active.textContent;
