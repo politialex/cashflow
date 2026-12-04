@@ -1,0 +1,14 @@
+name: Prepare React simulation
+on:
+  push:
+    branches: [codex/bit-229-react-simulation]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: echo "BASE_TREE $(git rev-parse 'HEAD^{tree}')"
