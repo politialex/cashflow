@@ -1,4 +1,4 @@
-import { createElement as h } from 'react';
+import { createElement as h, useSyncExternalStore } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { MantineProvider, createTheme } from '@mantine/core';
@@ -14,12 +14,17 @@ const theme = createTheme({
   focusRing: 'auto',
 });
 
-function BoardShell({ desktop, empty, themeName }) {
+function StorageStatus({ session }) {
+  return useSyncExternalStore(session.subscribe, session.getSaveStatus);
+}
+
+function BoardShell({ desktop, empty, storageStatus, session, themeName }) {
   return h(MantineProvider, {
     theme,
     forceColorScheme: themeName === 'light' ? 'light' : 'dark',
     withCssVariables: false,
   },
+  createPortal(h(StorageStatus, { session }), storageStatus),
   createPortal(h(Surface, { className: 'desktop-required-card cf-desktop-message' },
     h('h2', { id: 'desktop-required-title' }, 'Apri Cashflow su uno schermo più grande'),
     h('p', { id: 'desktop-required-help' }, 'La board richiede una finestra larga almeno 1024 pixel.')), desktop),
@@ -29,11 +34,12 @@ function BoardShell({ desktop, empty, themeName }) {
   }), empty));
 }
 
-export function mountBoardShell({ desktop, empty }) {
+export function mountBoardShell({ desktop, empty, storageStatus, session }) {
   const root = createRoot(document.createElement('div'));
   desktop.replaceChildren();
   empty.replaceChildren();
+  storageStatus.replaceChildren();
   return (themeName) => {
-    flushSync(() => root.render(h(BoardShell, { desktop, empty, themeName })));
+    flushSync(() => root.render(h(BoardShell, { desktop, empty, storageStatus, session, themeName })));
   };
 }

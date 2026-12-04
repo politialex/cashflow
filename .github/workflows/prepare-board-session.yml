@@ -11,4 +11,18 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: echo "BASE_TREE $(git rev-parse 'HEAD^{tree}')"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:month-picker
+      - name: Export public board asset
+        run: |
+          echo BEGIN_PUBLIC_BUNDLE
+          gzip -n -c public/simulation-month-picker.js | base64 -w 120
+          echo END_PUBLIC_BUNDLE
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: node scripts/check-board-browser.js

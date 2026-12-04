@@ -1,13 +1,14 @@
-import { mountBoardShell, mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=mantine-shell';
+import { mountBoardShell, mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=react-board-session';
 import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
-import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
+import { createBoardSession } from './board-session.js';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
 import { clampPanelHeight, initialPanel, panelReducer, panelSummary, resizeByKey } from './sim-panel.js';
 import { createPopoverController, describeRestore, isCurrencyDirty, validateScenarioName } from './anchored-popover.js';
 import { createBoardMotionMarkers } from './board-motion.js?v=board-motion';
 
 const popovers = createPopoverController();
+const session = createBoardSession();
 
 try {
   applyDesignTokens(await loadDesignTokens(), 'board');
@@ -18,6 +19,8 @@ try {
 const renderBoardShell = mountBoardShell({
   desktop: document.getElementById('desktop-required'),
   empty: document.getElementById('board-empty'),
+  storageStatus: document.getElementById('storage-state'),
+  session,
 });
 renderBoardShell(document.documentElement.dataset.theme ?? 'dark');
 
@@ -41,7 +44,6 @@ if (!desktopViewport.matches) await new Promise((resolve) => {
 });
 
 const cameraKey = 'cashflow-studio.camera.v1';
-const privacyKey = 'cashflow-studio.privacy.v1';
 const themeKey = 'cashflow-studio.theme.v1';
 const currencyCodes = new Set(['EUR', 'USD', 'GBP']);
 let displayCurrency = 'EUR';
@@ -121,10 +123,8 @@ const closeNodes = get('close-nodes');
 const grid = 20;
 const minZoom = .01;
 const world = { width: 6400, height: 4400 };
-let board = { nodes: [], transfers: [] };
 let camera = { x: 0, y: 0, zoom: 1 };
 let cameraRestored = false;
-let selected = null;
 let horizon = 12;
 let projectionStart = currentMonth();
 let canvasProjection = null;
@@ -141,19 +141,16 @@ let history = [];
 let future = [];
 let desktopNodesOpen = true;
 let fullscreenChanging = false;
-let saveRevision = 0;
 let backupRead = 0;
 let pendingBackup;
 let restoringBackup = false;
-let scenarioChanging = false;
 let scenarioAction = 'create';
-let privacyMode = false;
 const displayedAmounts = new WeakMap();
 
 function writeAmount(element, text) {
   displayedAmounts.set(element, text);
   element.dataset.privateAmount = '';
-  element.textContent = privacyMode ? '••••' : text;
+  element.textContent = session.getPrivacy() ? '••••' : text;
 }
 
 const privateInputs = [...document.querySelectorAll('[data-private-input]')].map((input) => {
@@ -164,36 +161,28 @@ const privateInputs = [...document.querySelectorAll('[data-private-input]')].map
 const privacyButton = get('toggle-privacy');
 
 function applyPrivacyMode() {
-  privacyButton.setAttribute('aria-pressed', String(privacyMode));
-  document.documentElement.classList.toggle('privacy-active', privacyMode);
-  get('backup-privacy-warning').hidden = !privacyMode;
-  if (privacyMode) get('export-backup').setAttribute('aria-describedby', 'backup-privacy-warning');
+  const privacy = session.getPrivacy();
+  privacyButton.setAttribute('aria-pressed', String(privacy));
+  document.documentElement.classList.toggle('privacy-active', privacy);
+  get('backup-privacy-warning').hidden = !privacy;
+  if (privacy) get('export-backup').setAttribute('aria-describedby', 'backup-privacy-warning');
   else get('export-backup').removeAttribute('aria-describedby');
   document.querySelectorAll('[data-private-amount]').forEach((element) => {
-    element.textContent = privacyMode ? '••••' : displayedAmounts.get(element);
+    element.textContent = privacy ? '••••' : displayedAmounts.get(element);
   });
   for (const { input, placeholder } of privateInputs) {
-    input.hidden = privacyMode;
-    input.readOnly = privacyMode;
-    placeholder.hidden = !privacyMode;
+    input.hidden = privacy;
+    input.readOnly = privacy;
+    placeholder.hidden = !privacy;
   }
 }
 
-try {
-  privacyMode = sessionStorage.getItem(privacyKey) === 'on';
-} catch {
-  // Il controllo funziona anche in una pagina senza accesso allo storage.
-}
+session.loadPrivacy();
 applyPrivacyMode();
 
 privacyButton.addEventListener('click', () => {
-  privacyMode = !privacyMode;
+  session.togglePrivacy();
   applyPrivacyMode();
-  try {
-    sessionStorage.setItem(privacyKey, privacyMode ? 'on' : 'off');
-  } catch {
-    // La preferenza resta valida finché la pagina rimane aperta.
-  }
 });
 
 const money = (cents) => (displayCurrency === 'EUR' ? '' : '≈ ') + displayFormatter.format(cents * displayRate / 100);
@@ -216,7 +205,7 @@ function boundPosition(type, x, y, snapToGrid = false) {
   return { x: limit(x, world.width - width), y: limit(y, world.height - height) };
 }
 
-const cloneBoard = (value = board) => structuredClone(value);
+const cloneBoard = (value = session.board) => structuredClone(value);
 
 function parseDecimal(raw, label, minimum, maximum, digits = 2) {
   const text = String(raw ?? '').trim().replace(',', '.');
@@ -238,7 +227,7 @@ function applySignedFlow(target, cents) {
 }
 
 function nodeName(key) {
-  return board.nodes.find((node) => node.id === key)?.name ?? 'Elemento';
+  return session.board.nodes.find((node) => node.id === key)?.name ?? 'Elemento';
 }
 
 function writeStatus(message) {
@@ -256,11 +245,13 @@ function validateSavedBoard(value) {
   return { ...value, nodes: value.nodes.map((node) => ({ ...node, ...boundPosition(node.type, node.x, node.y) })) };
 }
 
-const boardStorage = await openBoardStorage(validateSavedBoard, makeDemoBoard);
-if (boardStorage.board) board = boardStorage.board;
+const healthyStorage = await session.initialize({
+  validate: validateSavedBoard,
+  createDemo: makeDemoBoard,
+  onError: () => writeStatus('Le modifiche non sono state salvate. Scarica un backup per conservarle.'),
+});
 loadDisplayCurrency();
-get('storage-state').textContent = boardStorage.readError ? 'Verifica il backup' : 'Salvato nel browser';
-if (boardStorage.readError) {
+if (!healthyStorage) {
   writeStatus('Non tutti i dati locali sono stati letti. Puoi ripristinare da un file di backup.');
 }
 
@@ -275,22 +266,6 @@ try {
   // Un’inquadratura illeggibile può essere sostituita senza perdere la board.
 }
 
-async function saveBoard(value = board) {
-  const revision = ++saveRevision;
-  get('storage-state').textContent = 'Salvataggio…';
-  try {
-    await boardStorage.save(value);
-    if (revision === saveRevision) get('storage-state').textContent = 'Salvato nel browser';
-    return true;
-  } catch {
-    if (revision === saveRevision) {
-      get('storage-state').textContent = 'Salvataggio non riuscito';
-      writeStatus('Le modifiche non sono state salvate. Scarica un backup per conservarle.');
-    }
-    return false;
-  }
-}
-
 function saveCamera() {
   try {
     localStorage.setItem(cameraKey, JSON.stringify(camera));
@@ -300,7 +275,7 @@ function saveCamera() {
 }
 
 function commit(next, nextSelection, message, record = true) {
-  if (scenarioChanging) return false;
+  if (session.scenarioChanging) return false;
   try {
     simulateBoard(next, horizon, projectionStart);
     const datedFlows = next.nodes.filter((node) => node.schedule && ['source', 'expense'].includes(node.type));
@@ -321,30 +296,30 @@ function commit(next, nextSelection, message, record = true) {
     if (history.length > 60) history.shift();
     future = [];
   }
-  board = { ...next, nodes: next.nodes.map((node) => ({ ...node, ...boundPosition(node.type, node.x, node.y) })) };
-  selected = nextSelection;
-  void saveBoard();
+  session.board = { ...next, nodes: next.nodes.map((node) => ({ ...node, ...boundPosition(node.type, node.x, node.y) })) };
+  session.selected = nextSelection;
+  void session.save(session.board);
   render();
   writeStatus(message);
   return true;
 }
 
 function undo() {
-  if (scenarioChanging || !history.length) return;
+  if (session.scenarioChanging || !history.length) return;
   future.push(cloneBoard());
-  board = history.pop();
-  selected = null;
-  void saveBoard();
+  session.board = history.pop();
+  session.selected = null;
+  void session.save(session.board);
   render();
   writeStatus('Modifica annullata.');
 }
 
 function redo() {
-  if (scenarioChanging || !future.length) return;
+  if (session.scenarioChanging || !future.length) return;
   history.push(cloneBoard());
-  board = future.pop();
-  selected = null;
-  void saveBoard();
+  session.board = future.pop();
+  session.selected = null;
+  void session.save(session.board);
   render();
   writeStatus('Modifica ripristinata.');
 }
@@ -449,7 +424,7 @@ function visibleFitAreas() {
   return areas;
 }
 
-function fitView(nodes = board.nodes) {
+function fitView(nodes = session.board.nodes) {
   // Keyboard focus can scroll an overflow-hidden viewport before the camera is fitted.
   viewport.scrollTo(0, 0);
   const bounds = nodes.reduce((area, node) => {
@@ -485,13 +460,13 @@ function fitView(nodes = board.nodes) {
 }
 
 function fitSelection() {
-  const transfer = selected?.kind === 'transfer' && board.transfers.find(({ id }) => id === selected.id);
-  const nodes = board.nodes.filter(({ id }) => transfer ? id === transfer.from || id === transfer.to : isNodeSelected(id));
-  fitView(nodes.length ? nodes : board.nodes);
+  const transfer = session.selected?.kind === 'transfer' && session.board.transfers.find(({ id }) => id === session.selected.id);
+  const nodes = session.board.nodes.filter(({ id }) => transfer ? id === transfer.from || id === transfer.to : isNodeSelected(id));
+  fitView(nodes.length ? nodes : session.board.nodes);
 }
 
 function updateFitControl() {
-  const centered = Boolean(selected);
+  const centered = Boolean(session.selected);
   fitButton.title = centered ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
   fitButton.setAttribute('aria-label', centered ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi');
 }
@@ -565,12 +540,12 @@ function makeTransfer(from, to) {
 }
 
 function sharedExpenseForTransfer(transfer) {
-  return board.nodes.find((node) => node.id === transfer.to && node.sharedExpense);
+  return session.board.nodes.find((node) => node.id === transfer.to && node.sharedExpense);
 }
 
 function allowsTransferDates(transfer) {
   const { from, to, schedule } = transfer;
-  return [from, to].every((id) => nodeIsAccount(board.nodes.find((node) => node.id === id)))
+  return [from, to].every((id) => nodeIsAccount(session.board.nodes.find((node) => node.id === id)))
     && (!schedule || (schedule.frequency !== 'interval' && !schedule.annualDistribution));
 }
 
@@ -669,9 +644,9 @@ function bindBoardEdge(element, id) {
   return () => handlers.abort();
 }
 
-function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
+function drawEdges(firstMonth, temporaryPoint = null, nodes = session.board.nodes) {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const edges = board.transfers.map((transfer) => {
+  const edges = session.board.transfers.map((transfer) => {
     const from = nodeById.get(transfer.from);
     const to = nodeById.get(transfer.to);
     const [fromSide, toSide] = bestSides(from, to);
@@ -691,7 +666,7 @@ function drawEdges(firstMonth, temporaryPoint = null, nodes = board.nodes) {
     return {
       id: transfer.id,
       name: from.name + ' verso ' + to.name,
-      selected: selected?.kind === 'transfer' && selected.id === transfer.id,
+      selected: session.selected?.kind === 'transfer' && session.selected.id === transfer.id,
       entering: boardMotion.consumeTransfer(transfer.id),
       hitPath: edgePath(start, end, fromSide),
       ...flowArrowGeometry(start, end, fromSide),
@@ -712,7 +687,7 @@ function createText(className, text) {
 }
 
 function isNodeSelected(key) {
-  return selected?.kind === 'node' && (selected.ids?.has(key) ?? selected.id === key);
+  return session.selected?.kind === 'node' && (session.selected.ids?.has(key) ?? session.selected.id === key);
 }
 
 function nodeSelection(ids, lead = ids.at(-1)) {
@@ -727,7 +702,7 @@ function setCardSelection(card, name) {
 }
 
 function updateSelection(selection) {
-  selected = selection;
+  session.selected = selection;
   updateFitControl();
   for (const card of nodesLayer.children) {
     setCardSelection(card, card.querySelector('.node-title').textContent);
@@ -736,12 +711,12 @@ function updateSelection(selection) {
     item.setAttribute('aria-pressed', String(isNodeSelected(item.dataset.id)));
   }
   for (const edge of edgesLayer.querySelectorAll('.edge-group')) {
-    edge.classList.toggle('is-selected', selected?.kind === 'transfer' && selected.id === edge.dataset.id);
+    edge.classList.toggle('is-selected', session.selected?.kind === 'transfer' && session.selected.id === edge.dataset.id);
   }
 }
 
 function toggleNodeSelection(key) {
-  const ids = selected?.kind === 'node' ? new Set(selected.ids ?? [selected.id]) : new Set();
+  const ids = session.selected?.kind === 'node' ? new Set(session.selected.ids ?? [session.selected.id]) : new Set();
   if (ids.has(key)) {
     ids.delete(key);
     updateSelection(nodeSelection([...ids]));
@@ -753,15 +728,15 @@ function toggleNodeSelection(key) {
 }
 
 function selectionForMove(node) {
-  return isNodeSelected(node.id) ? { ...selected, id: node.id } : { kind: 'node', id: node.id };
+  return isNodeSelected(node.id) ? { ...session.selected, id: node.id } : { kind: 'node', id: node.id };
 }
 
 function moveNodes(selection, dx, dy) {
   if (!selection.ids) {
-    const node = board.nodes.find(({ id }) => id === selection.id);
+    const node = session.board.nodes.find(({ id }) => id === selection.id);
     const position = boundPosition(node.type, node.x + dx, node.y + dy, true);
-    if (position.x === node.x && position.y === node.y) return board.nodes;
-    return board.nodes.map((item) => item === node ? { ...item, ...position } : item);
+    if (position.x === node.x && position.y === node.y) return session.board.nodes;
+    return session.board.nodes.map((item) => item === node ? { ...item, ...position } : item);
   }
 
   // Clamp the common, snapped offset against every selected card before moving any card.
@@ -769,7 +744,7 @@ function moveNodes(selection, dx, dy) {
   let right = Infinity;
   let top = -Infinity;
   let bottom = Infinity;
-  for (const node of board.nodes) {
+  for (const node of session.board.nodes) {
     if (!selection.ids.has(node.id)) continue;
     const size = nodeSize(node);
     left = Math.max(left, -node.x);
@@ -779,8 +754,8 @@ function moveNodes(selection, dx, dy) {
   }
   const offsetX = Math.max(Math.ceil(left / grid) * grid, Math.min(snap(dx), Math.floor(right / grid) * grid));
   const offsetY = Math.max(Math.ceil(top / grid) * grid, Math.min(snap(dy), Math.floor(bottom / grid) * grid));
-  if (offsetX === 0 && offsetY === 0) return board.nodes;
-  return board.nodes.map((node) => selection.ids.has(node.id)
+  if (offsetX === 0 && offsetY === 0) return session.board.nodes;
+  return session.board.nodes.map((node) => selection.ids.has(node.id)
     ? { ...node, x: node.x + offsetX, y: node.y + offsetY }
     : node);
 }
@@ -791,7 +766,7 @@ function startNodeDrag(event, node, card) {
   drag = {
     kind: 'node', id: node.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
     selection: selectionForMove(node), toggle: event.shiftKey && !viewport.classList.contains('connect-mode'),
-    linking: viewport.classList.contains('connect-mode'), nodes: board.nodes,
+    linking: viewport.classList.contains('connect-mode'), nodes: session.board.nodes,
   };
   card.setPointerCapture(event.pointerId);
 }
@@ -809,7 +784,7 @@ function moveNodeDrag(event, node) {
     return;
   }
   if (!drag.firstMonth && Math.hypot(dx, dy) < 3) return;
-  drag.firstMonth ??= simulateBoard(board, 1, projectionStart)[0];
+  drag.firstMonth ??= simulateBoard(session.board, 1, projectionStart)[0];
   drag.nodes = moveNodes(drag.selection, dx, dy);
   const positions = new Map(drag.nodes.map((item) => [item.id, item]));
   for (const card of nodesLayer.children) {
@@ -826,8 +801,8 @@ function endNodeDrag(event, node) {
   drag = null;
   if (toggle) {
     toggleNodeSelection(node.id);
-  } else if (nodes !== board.nodes) {
-    commit({ ...board, nodes }, selection, 'Posizione aggiornata.');
+  } else if (nodes !== session.board.nodes) {
+    commit({ ...session.board, nodes }, selection, 'Posizione aggiornata.');
   } else {
     updateSelection(firstMonth ? selection : nodeSelection([node.id]));
     if (!firstMonth && event.pointerType === 'touch' && !viewport.classList.contains('connect-mode')) {
@@ -841,7 +816,7 @@ function startConnection(event, node, side) {
   event.stopPropagation();
   connection = { from: node.id, side, pointerId: event.pointerId };
   viewport.setPointerCapture(event.pointerId);
-  selected = { kind: 'node', id: node.id };
+  session.selected = { kind: 'node', id: node.id };
   writeStatus('Trascina fino a un altro elemento.');
 }
 
@@ -879,8 +854,8 @@ function bindBoardCard(card, node) {
     const scale = event.shiftKey ? 3 : 1;
     const selection = selectionForMove(node);
     const nodes = moveNodes(selection, direction[0] * scale, direction[1] * scale);
-    if (nodes === board.nodes) return;
-    if (commit({ ...board, nodes }, selection, 'Posizione aggiornata.')) {
+    if (nodes === session.board.nodes) return;
+    if (commit({ ...session.board, nodes }, selection, 'Posizione aggiornata.')) {
       nodesLayer.querySelector('[data-id="' + CSS.escape(node.id) + '"]').focus({ preventScroll: true });
     }
   });
@@ -889,10 +864,10 @@ function bindBoardCard(card, node) {
 
 function renderBoard(firstMonth) {
   const displayedMonth = canvasProjection ?? firstMonth;
-  get('board-empty').hidden = board.nodes.length > 0;
+  get('board-empty').hidden = session.board.nodes.length > 0;
   const results = new Map(displayedMonth.nodes.map((result) => [result.id, result]));
-  const nodes = new Map(board.nodes.map((node) => [node.id, node]));
-  const cards = board.nodes.map((node) => {
+  const nodes = new Map(session.board.nodes.map((node) => [node.id, node]));
+  const cards = session.board.nodes.map((node) => {
     const { balance } = results.get(node.id);
     const account = nodeIsAccount(node);
     const flow = signedFlow(node);
@@ -941,7 +916,7 @@ function renderBalanceReconciliation() {
   } catch {
     return;
   }
-  const forecast = forecastBalanceOnDate(board, quickTarget.id, date, projectionStart, horizon);
+  const forecast = forecastBalanceOnDate(session.board, quickTarget.id, date, projectionStart, horizon);
   region.hidden = false;
   if (forecast === null) {
     status.textContent = 'La data è fuori dal periodo della simulazione.';
@@ -953,7 +928,7 @@ function renderBalanceReconciliation() {
 }
 
 function renderEditorSummary(node) {
-  const result = simulateBoard(board, 1, projectionStart)[0].nodes.find(({ id }) => id === node.id);
+  const result = simulateBoard(session.board, 1, projectionStart)[0].nodes.find(({ id }) => id === node.id);
   const details = document.createElement('dl');
   for (const [label, value] of Object.entries({ Entrate: result.inflow, Uscite: result.outflow, Disponibilità: result.balance })) {
     const term = document.createElement('dt');
@@ -979,9 +954,9 @@ function renderNodeList(firstMonth) {
   const list = get('node-list');
   const previousGroups = new Map([...list.querySelectorAll('details')].map((section) => [section.dataset.group, section.open]));
   const results = new Map(firstMonth.nodes.map((result) => [result.id, result]));
-  const accounts = new Map(board.nodes.filter(nodeIsAccount).map((node) => [node.id, { node, incoming: [], outgoing: [] }]));
+  const accounts = new Map(session.board.nodes.filter(nodeIsAccount).map((node) => [node.id, { node, incoming: [], outgoing: [] }]));
   const linkedAccounts = new Map();
-  for (const { from, to } of board.transfers) {
+  for (const { from, to } of session.board.transfers) {
     const accountId = accounts.has(from) ? from : to;
     const nodeId = accountId === from ? to : from;
     if (!accounts.has(accountId) || accounts.has(nodeId)) continue;
@@ -990,7 +965,7 @@ function renderNodeList(firstMonth) {
   }
   const shared = [];
   const unassigned = [];
-  for (const node of board.nodes) {
+  for (const node of session.board.nodes) {
     if (nodeIsAccount(node)) continue;
     const linked = linkedAccounts.get(node.id);
     if (linked?.size === 1) {
@@ -1025,7 +1000,7 @@ function renderNodeList(firstMonth) {
   ));
   if (shared.length) groups.push(makeGroup('shared', 'Collegati a più conti', shared.map((node) => makeItem(node))));
   if (unassigned.length) groups.push(makeGroup('unassigned', 'Senza conto', unassigned.map((node) => makeItem(node))));
-  get('node-list-empty').hidden = board.nodes.length > 0;
+  get('node-list-empty').hidden = session.board.nodes.length > 0;
   renderList({ groups, writeAmount, onSelect: (node) => {
     updateSelection({ kind: 'node', id: node.id });
     const size = nodeSize(node);
@@ -1039,14 +1014,14 @@ function renderNodeList(firstMonth) {
 }
 
 function drawScenarioComparison(period) {
-  const reference = boardStorage.reference;
+  const reference = session.reference;
   const comparison = get('scenario-comparison');
   comparison.hidden = !reference;
   const rowsElement = get('scenario-comparison-rows');
   rowsElement.replaceChildren();
   if (!reference) return;
   const baseline = simulateBoard(reference.board, period.month, projectionStart).at(-1);
-  const { rows, total } = compareAccountBalances([reference.board, baseline], [board, period]);
+  const { rows, total } = compareAccountBalances([reference.board, baseline], [session.board, period]);
   get('scenario-comparison-caption').textContent = reference.name + ' · ' + period.date;
   for (const row of [...rows, { ...total, name: 'Totale' }]) {
     const item = rowsElement.insertRow();
@@ -1073,7 +1048,7 @@ function drawProjection(periods, selection) {
         interest: sum.interest + current.interest, balance: current.balance };
     }, node);
   });
-  const ranks = flowOrder(board);
+  const ranks = flowOrder(session.board);
   totals.sort((left, right) => ranks.get(left.id) - ranks.get(right.id));
   renderBalances({ writeAmount, rows: totals.map((result) => {
     const { id, opening, inflow, outflow, interest, balance } = result;
@@ -1088,8 +1063,8 @@ function drawProjection(periods, selection) {
   }) });
   get('simulation-status').textContent = year ? 'Anno ' + year + ' · ' + selectedPeriods.length + ' mesi simulati'
     : 'Mese ' + first.month + ' di ' + periods.length;
-  const nodeRules = new Map(board.nodes.map((node) => [node.id, node]));
-  const transferRules = new Map(board.transfers.map((transfer) => [transfer.id, transfer]));
+  const nodeRules = new Map(session.board.nodes.map((node) => [node.id, node]));
+  const transferRules = new Map(session.board.transfers.map((transfer) => [transfer.id, transfer]));
   const rows = selectedPeriods.flatMap(({ date, timeline }) => timeline.flatMap((event, eventIndex) => {
     const isTransfer = event.kind === 'transfer';
     const rule = (isTransfer ? transferRules : nodeRules).get(event.id);
@@ -1112,7 +1087,7 @@ function drawProjection(periods, selection) {
 function render() {
   calculateCanvasProjection();
   updateFitControl();
-  const periods = simulateBoard(board, horizon, projectionStart);
+  const periods = simulateBoard(session.board, horizon, projectionStart);
   renderBoard(periods[0]);
   renderNodeList(canvasProjection ?? periods[0]);
   const projectionMonth = get('projection-month');
@@ -1124,7 +1099,7 @@ function render() {
   );
   projectionMonth.value = previous && [...projectionMonth.options].some(({ value }) => value === previous)
     ? previous : String(Math.min(Number(previous) || horizon, horizon));
-  projectionMonth.disabled = board.nodes.length === 0;
+  projectionMonth.disabled = session.board.nodes.length === 0;
   drawProjection(periods, projectionMonth.value);
   updatePanelSummary(periods);
   applyCamera();
@@ -1215,8 +1190,8 @@ function clearEditorError() {
 
 function openQuickEditor(kind, key, clientX = null, clientY = null) {
   if (quickTarget && !applyQuickEditor(false)) return;
-  const node = kind === 'node' ? board.nodes.find(({ id }) => id === key) : null;
-  const transfer = kind === 'transfer' ? board.transfers.find(({ id }) => id === key) : null;
+  const node = kind === 'node' ? session.board.nodes.find(({ id }) => id === key) : null;
+  const transfer = kind === 'transfer' ? session.board.transfers.find(({ id }) => id === key) : null;
   if (!node && !transfer) return;
   quickTarget = { kind, id: key };
   updateSelection(quickTarget);
@@ -1284,7 +1259,7 @@ function applyQuickEditor(restoreFocus = true) {
   clearEditorError();
   const { kind, id } = quickTarget;
   const collection = kind === 'node' ? 'nodes' : 'transfers';
-  const current = board[collection].find((item) => item.id === id);
+  const current = session.board[collection].find((item) => item.id === id);
   if (!current) {
     closeQuickEditor(restoreFocus);
     return true;
@@ -1295,7 +1270,7 @@ function applyQuickEditor(restoreFocus = true) {
     return parser(field.value);
   };
   let updated;
-  let transfers = board.transfers;
+  let transfers = session.board.transfers;
   try {
     if (kind === 'node') {
       const name = read('quick-name', (value) => {
@@ -1365,10 +1340,10 @@ function applyQuickEditor(restoreFocus = true) {
       if (JSON.stringify(schedule) !== JSON.stringify(current.schedule) || signedFlow(updated) !== signedFlow(current)
         || sharing !== current.sharedExpense) {
         updated.schedule = schedule;
-        const links = board.transfers.filter(({ from, to }) => from === id || to === id);
+        const links = session.board.transfers.filter(({ from, to }) => from === id || to === id);
         const link = links.length === 1 ? links[0] : null;
-        const previousSource = link && board.nodes.find((node) => node.id === link.from);
-        const previousTarget = link && board.nodes.find((node) => node.id === link.to);
+        const previousSource = link && session.board.nodes.find((node) => node.id === link.from);
+        const previousTarget = link && session.board.nodes.find((node) => node.id === link.to);
         const owner = link && linkedFlowNode(previousSource, previousTarget);
         const matching = owner?.id === id && (link.schedule
           || (link.frequency === 'monthly' && ((link.mode === 'fixed' && link.amountCents === Math.abs(signedFlow(current)))
@@ -1448,7 +1423,7 @@ function applyQuickEditor(restoreFocus = true) {
     return false;
   }
   if (updated.balanceSnapshot !== current.balanceSnapshot || updated.schedule !== current.schedule || Object.keys(updated).some((key) => updated[key] !== current[key])) {
-    const next = { ...board, transfers, [collection]: board[collection].map((item) => item.id === id ? updated : item) };
+    const next = { ...session.board, transfers, [collection]: session.board[collection].map((item) => item.id === id ? updated : item) };
     if (!commit(next, quickTarget, kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
       get('quick-error').textContent = get('board-status').textContent;
       return false;
@@ -1458,42 +1433,42 @@ function applyQuickEditor(restoreFocus = true) {
   return true;
 }
 
-function deleteSelection(target = selected) {
+function deleteSelection(target = session.selected) {
   if (!target) return false;
   if (target.kind === 'node') {
-    const node = board.nodes.find(({ id }) => id === target.id);
+    const node = session.board.nodes.find(({ id }) => id === target.id);
     if (!confirm('Eliminare «' + node.name + '» e i suoi collegamenti?')) return false;
     return commit({
-      nodes: board.nodes.filter(({ id }) => id !== node.id),
-      transfers: board.transfers.filter(({ from, to }) => from !== node.id && to !== node.id),
+      nodes: session.board.nodes.filter(({ id }) => id !== node.id),
+      transfers: session.board.transfers.filter(({ from, to }) => from !== node.id && to !== node.id),
     }, null, 'Elemento eliminato.');
   }
   if (!confirm('Eliminare il collegamento?')) return false;
-  return commit({ ...board, transfers: board.transfers.filter(({ id }) => id !== target.id) }, null, 'Collegamento eliminato.');
+  return commit({ ...session.board, transfers: session.board.transfers.filter(({ id }) => id !== target.id) }, null, 'Collegamento eliminato.');
 }
 
 function canConnect(from, to) {
-  return from !== to && !board.transfers.some((transfer) => transfer.from === from && transfer.to === to);
+  return from !== to && !session.board.transfers.some((transfer) => transfer.from === from && transfer.to === to);
 }
 
 function previewConnection(x, y) {
   const target = document.elementFromPoint(x, y)?.closest('.board-node');
   const accepted = target && canConnect(connection.from, target.dataset.id) ? target : null;
   for (const card of nodesLayer.children) card.classList.toggle('is-connect-target', card === accepted);
-  drawEdges(simulateBoard(board, 1, projectionStart)[0], screenToWorld(x, y));
+  drawEdges(simulateBoard(session.board, 1, projectionStart)[0], screenToWorld(x, y));
 }
 
 function finishConnection(clientX, clientY) {
   if (!connection) return;
-  const origin = board.nodes.find(({ id }) => id === connection.from);
+  const origin = session.board.nodes.find(({ id }) => id === connection.from);
   const hit = document.elementFromPoint(clientX, clientY);
   const targetElement = hit?.closest('.board-node');
-  const target = targetElement && board.nodes.find(({ id }) => id === targetElement.dataset.id);
+  const target = targetElement && session.board.nodes.find(({ id }) => id === targetElement.dataset.id);
   connection = null;
   setConnectMode(false);
   for (const card of nodesLayer.children) card.classList.remove('is-connect-target');
   if (!target || !canConnect(origin.id, target.id)) {
-    drawEdges(simulateBoard(board, 1, projectionStart)[0]);
+    drawEdges(simulateBoard(session.board, 1, projectionStart)[0]);
     if (!target && hit?.closest('#board-viewport') && !hit.closest('.edge-group')) {
       nodesLayer.querySelector('[data-id="' + CSS.escape(origin.id) + '"]').focus({ preventScroll: true });
       openNewNode(clientX, clientY, origin, boardElement('node', origin.id));
@@ -1505,7 +1480,7 @@ function finishConnection(clientX, clientY) {
   const transfer = makeTransfer(origin, target);
   const motion = { transfers: [transfer.id] };
   boardMotion.mark(motion);
-  if (commit({ ...board, transfers: [...board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
+  if (commit({ ...session.board, transfers: [...session.board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
     openQuickEditor('transfer', transfer.id, clientX, clientY);
   } else {
     boardMotion.clear(motion);
@@ -1533,7 +1508,7 @@ viewport.addEventListener('pointerdown', (event) => {
   }
   drag = { kind: 'canvas', startX: event.clientX, startY: event.clientY, x: camera.x, y: camera.y };
   viewport.classList.add('is-panning');
-  selected = null;
+  session.selected = null;
   render();
 });
 
@@ -1698,7 +1673,7 @@ get('open-backup').addEventListener('click', (event) => {
 get('close-backup').addEventListener('click', () => popovers.close());
 
 function downloadBackup() {
-  const json = JSON.stringify(createBoardBackup(board), null, 2);
+  const json = JSON.stringify(session.createBackup(), null, 2);
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
@@ -1725,7 +1700,7 @@ backupFile.addEventListener('change', async () => {
   backupFileName = file.name;
 
   try {
-    const restored = readBoardBackup(JSON.parse(await file.text()), validateSavedBoard);
+    const restored = session.readBackup(JSON.parse(await file.text()));
     if (read !== backupRead) return;
     pendingBackup = restored;
     restoreBackupButton.disabled = false;
@@ -1755,7 +1730,7 @@ get('confirm-restore').addEventListener('click', async () => {
   const controls = [...backupDialog.querySelectorAll('button, input')];
   for (const control of controls) control.disabled = true;
   backupStatus.textContent = 'Ripristino…';
-  const saved = await saveBoard(pendingBackup);
+  const saved = await session.restoreBackup(pendingBackup);
   restoringBackup = false;
   for (const control of controls) control.disabled = false;
   if (!saved) {
@@ -1764,10 +1739,9 @@ get('confirm-restore').addEventListener('click', async () => {
     return;
   }
 
-  board = pendingBackup;
   history = [];
   future = [];
-  selected = null;
+  session.selected = null;
   setConnectMode(false);
   if (quickEditor.matches(':popover-open')) quickEditor.hidePopover();
   quickTarget = null;
@@ -1786,12 +1760,12 @@ newNodeForm.addEventListener('submit', (event) => {
   const type = event.submitter?.value;
   if (!nodeDraft || !Object.hasOwn(types, type)) return;
   const node = makeNode(type, nodeDraft.position.x, nodeDraft.position.y);
-  const origin = board.nodes.find(({ id }) => id === nodeDraft.origin);
+  const origin = session.board.nodes.find(({ id }) => id === nodeDraft.origin);
   const transfer = origin ? makeTransfer(origin, node) : null;
-  const transfers = transfer ? [...board.transfers, transfer] : board.transfers;
+  const transfers = transfer ? [...session.board.transfers, transfer] : session.board.transfers;
   const motion = { nodes: [node.id], transfers: transfer ? [transfer.id] : [] };
   boardMotion.mark(motion);
-  if (commit({ nodes: [...board.nodes, node], transfers }, { kind: 'node', id: node.id },
+  if (commit({ nodes: [...session.board.nodes, node], transfers }, { kind: 'node', id: node.id },
     origin ? 'Elemento aggiunto e collegato.' : 'Elemento aggiunto.')) {
     closeNewNode(false);
     setConnectMode(false);
@@ -1827,7 +1801,7 @@ function chooseConnectionNode(node) {
   setConnectMode(false);
   const motion = { transfers: [transfer.id] };
   boardMotion.mark(motion);
-  if (commit({ ...board, transfers: [...board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
+  if (commit({ ...session.board, transfers: [...session.board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
     edgesLayer.querySelector('[data-id="' + CSS.escape(transfer.id) + '"]').focus({ preventScroll: true });
   } else {
     boardMotion.clear(motion);
@@ -1837,7 +1811,7 @@ function chooseConnectionNode(node) {
 nodesLayer.addEventListener('click', (event) => {
   if (!viewport.classList.contains('connect-mode')) return;
   const element = event.target.closest('.board-node');
-  if (element) chooseConnectionNode(board.nodes.find(({ id }) => id === element.dataset.id));
+  if (element) chooseConnectionNode(session.board.nodes.find(({ id }) => id === element.dataset.id));
 });
 
 get('quick-type').addEventListener('change', updateEditorFields);
@@ -1902,7 +1876,7 @@ document.addEventListener('pointerdown', dismissOutside, true);
 document.addEventListener('click', dismissOutside, true);
 
 const scenarioTabs = get('scenario-tabs');
-const renderReactScenarioTabs = mountScenarioTabs(scenarioTabs);
+const renderReactScenarioTabs = mountScenarioTabs(scenarioTabs, session);
 const scenarioStrip = scenarioTabs.parentElement;
 const scenarioOptions = get('scenario-options');
 const scenarioActions = get('scenario-actions');
@@ -1944,7 +1918,7 @@ function syncScenarioOverflow() {
 }
 
 function displayCurrencyKey() {
-  return 'cashflow-studio.display-currency.' + boardStorage.archive.activeId;
+  return 'cashflow-studio.display-currency.' + session.archive.activeId;
 }
 
 function setDisplayCurrency(code, rate) {
@@ -2009,7 +1983,7 @@ get('currency-form').addEventListener('submit', (event) => {
   const code = currencySelect.value;
   try {
     if (!currencyCodes.has(code)) throw new RangeError('Scegli una valuta supportata.');
-    if (privacyMode && code !== 'EUR') throw new Error('Mostra gli importi per inserire e verificare il tasso.');
+    if (session.getPrivacy() && code !== 'EUR') throw new Error('Mostra gli importi per inserire e verificare il tasso.');
     const rate = code === 'EUR' ? 1 : parseDecimal(rateInput.value, 'Tasso', .000001, 100000, 6);
     try {
       localStorage.setItem(displayCurrencyKey(), JSON.stringify({ code, rate }));
@@ -2025,8 +1999,8 @@ get('currency-form').addEventListener('submit', (event) => {
 });
 
 function renderScenarioTabs(focus = false) {
-  const { scenarios, activeId } = boardStorage.archive;
-  renderReactScenarioTabs(scenarios, activeId);
+  const { scenarios, activeId } = session.archive;
+  renderReactScenarioTabs();
   const active = get('scenario-tab-' + activeId);
   scenarioOptions.hidden = false;
   const optionsLabel = 'Azioni per ' + active.textContent;
@@ -2053,7 +2027,7 @@ function endScenarioRename(restoreFocus = false) {
 }
 
 function startScenarioRename(tab, trigger = tab) {
-  if (scenarioChanging || renamingScenario) return;
+  if (session.scenarioChanging || renamingScenario) return;
   scenarioActions.hidePopover();
   renamingScenario = { tab, trigger };
   tab.classList.add('is-renaming');
@@ -2069,22 +2043,21 @@ function startScenarioRename(tab, trigger = tab) {
 }
 
 async function changeScenario(operation, replaceBoard = true) {
-  if (scenarioChanging) return false;
-  scenarioChanging = true;
+  if (session.scenarioChanging) return false;
+  session.scenarioChanging = true;
   scenarioTabs.setAttribute('aria-busy', 'true');
   try {
-    await operation();
+    await session.runScenario(operation, replaceBoard);
     endScenarioRename();
     if (replaceBoard) {
       canvasProjection = null;
       canvasSim.hidden = true;
       canvasSimButton.hidden = false;
       canvasSimButton.setAttribute('aria-expanded', 'false');
-      board = boardStorage.board;
       loadDisplayCurrency();
       history = [];
       future = [];
-      selected = null;
+      session.selected = null;
       drag = null;
       connection = null;
       setConnectMode(false);
@@ -2101,18 +2074,18 @@ async function changeScenario(operation, replaceBoard = true) {
     else writeStatus(error.message);
     return false;
   } finally {
-    scenarioChanging = false;
+    session.scenarioChanging = false;
     scenarioTabs.setAttribute('aria-busy', 'false');
   }
 }
 
 function activateScenario(id) {
-  if (id === boardStorage.archive.activeId) return Promise.resolve(true);
+  if (id === session.archive.activeId) return Promise.resolve(true);
   if (pendingActivation?.id === id) return pendingActivation.result;
-  if (scenarioChanging) return Promise.resolve(false);
+  if (session.scenarioChanging) return Promise.resolve(false);
   endScenarioRename();
   scenarioActions.hidePopover();
-  const result = changeScenario(() => boardStorage.activateScenario(id));
+  const result = changeScenario((storage) => storage.activateScenario(id));
   pendingActivation = { id, result };
   void result.then(() => { pendingActivation = null; });
   return result;
@@ -2155,7 +2128,7 @@ window.addEventListener('resize', positionScenarioControls);
 
 let scenarioInitialName = '';
 function openScenarioEditor(action, trigger) {
-  const { activeId, scenarios } = boardStorage.archive;
+  const { activeId, scenarios } = session.archive;
   const active = scenarios.find(({ id }) => id === activeId);
   scenarioAction = action;
   endScenarioRename();
@@ -2176,18 +2149,18 @@ function openScenarioEditor(action, trigger) {
     placement: 'bottom-start',
     focus: name,
     isDirty: () => name.value !== scenarioInitialName,
-    isLocked: () => scenarioChanging,
-    canClose: () => !scenarioChanging,
+    isLocked: () => session.scenarioChanging,
+    canClose: () => !session.scenarioChanging,
   });
   name.select();
 }
 
 function duplicateBoard() {
-  const keyMap = new Map(board.nodes.map((node) => [node.id, id()]));
+  const keyMap = new Map(session.board.nodes.map((node) => [node.id, id()]));
   return {
-    ...board,
-    nodes: board.nodes.map((node) => ({ ...node, id: keyMap.get(node.id) })),
-    transfers: board.transfers.map((transfer) => ({
+    ...session.board,
+    nodes: session.board.nodes.map((node) => ({ ...node, id: keyMap.get(node.id) })),
+    transfers: session.board.transfers.map((transfer) => ({
       ...transfer, id: id(), from: keyMap.get(transfer.from), to: keyMap.get(transfer.to),
     })),
   };
@@ -2204,7 +2177,7 @@ get('scenario-name').addEventListener('input', () => { get('scenario-error').tex
 get('scenario-inline-cancel').addEventListener('click', () => endScenarioRename(true));
 scenarioRenameName.addEventListener('input', () => scenarioRenameName.setCustomValidity(''));
 scenarioRenameForm.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || scenarioChanging) return;
+  if (event.key !== 'Escape' || session.scenarioChanging) return;
   event.preventDefault();
   event.stopPropagation();
   endScenarioRename(true);
@@ -2218,7 +2191,7 @@ scenarioRenameForm.addEventListener('submit', async (event) => {
     return;
   }
   const id = renamingScenario.tab.dataset.scenarioId;
-  const renamed = await changeScenario(() => boardStorage.renameScenario(id, name), false);
+  const renamed = await changeScenario((storage) => storage.renameScenario(id, name), false);
   if (!renamed) scenarioRenameName.focus({ preventScroll: true });
 });
 get('scenario-form').addEventListener('submit', async (event) => {
@@ -2233,13 +2206,13 @@ get('scenario-form').addEventListener('submit', async (event) => {
   const save = get('scenario-save');
   save.disabled = true;
   if (scenarioAction === 'copy') {
-    const { activeId, scenarios } = boardStorage.archive;
+    const { activeId, scenarios } = session.archive;
     const source = scenarios.find(({ id }) => id === activeId);
     const snapshot = duplicateBoard();
     const initial = get('scenario-keep-links').checked ? snapshot : { ...snapshot, transfers: [] };
-    await changeScenario(() => boardStorage.createScenario(name, initial, { name: source.name, board: snapshot }));
+    await changeScenario((storage) => storage.createScenario(name, initial, { name: source.name, board: snapshot }));
   } else {
-    await changeScenario(() => boardStorage.createScenario(name));
+    await changeScenario((storage) => storage.createScenario(name));
   }
   save.disabled = false;
 });
@@ -2247,15 +2220,15 @@ get('scenario-form').addEventListener('submit', async (event) => {
 get('scenario-delete').addEventListener('click', () => {
   scenarioActions.hidePopover();
   scenarioOptions.focus({ preventScroll: true });
-  const { activeId, scenarios } = boardStorage.archive;
+  const { activeId, scenarios } = session.archive;
   const active = scenarios.find(({ id }) => id === activeId);
   if (confirm('Eliminare lo scenario «' + active.name + '»?')) {
-    void changeScenario(() => boardStorage.deleteScenario(activeId));
+    void changeScenario((storage) => storage.deleteScenario(activeId));
   }
 });
 
 get('scenario-demo-create').addEventListener('click', () => {
-  void changeScenario(() => boardStorage.createScenario('Demo', makeDemoBoard()));
+  void changeScenario((storage) => storage.createScenario('Demo', makeDemoBoard()));
 });
 
 function makeDemoBoard() {
@@ -2337,7 +2310,7 @@ function calculateCanvasProjection() {
     try {
       const months = monthIndex(target) - monthIndex(canvasSimStart) + 1;
       if (months < 1 || months > 120) throw new RangeError('Scegli un mese tra quello iniziale e i 119 successivi.');
-      canvasProjection = simulateBoard(board, months, canvasSimStart).at(-1);
+      canvasProjection = simulateBoard(session.board, months, canvasSimStart).at(-1);
       status.textContent = 'Sulla board: proiezione al ' + target + '.';
       get('add-simulation-period').disabled = false;
     } catch (error) {
@@ -2486,7 +2459,7 @@ function dispatchPanel(action) {
   applyPanel();
 }
 function updatePanelSummary(periods) {
-  const { months, finalBalance } = panelSummary(periods, board.nodes, (node) => accountTypes.has(node.type));
+  const { months, finalBalance } = panelSummary(periods, session.board.nodes, (node) => accountTypes.has(node.type));
   const summary = get('sim-panel-summary');
   summary.replaceChildren(months + ' mesi · Disponibilità finale ');
   const amount = document.createElement('strong');
@@ -2497,7 +2470,7 @@ function updatePanelSummary(periods) {
 function openPanel(month) {
   if (month !== undefined) {
     get('projection-month').value = String(month);
-    drawProjection(simulateBoard(board, horizon, projectionStart), String(month));
+    drawProjection(simulateBoard(session.board, horizon, projectionStart), String(month));
   }
   dispatchPanel('open');
   projectionStartPicker.button.focus({ preventScroll: true });
@@ -2573,7 +2546,7 @@ get('simulation-form').addEventListener('submit', (event) => {
   const months = Number(fields.get('months'));
   const start = String(fields.get('startMonth'));
   try {
-    simulateBoard(board, months, start);
+    simulateBoard(session.board, months, start);
     horizon = months;
     projectionStart = start;
     render();
@@ -2581,7 +2554,7 @@ get('simulation-form').addEventListener('submit', (event) => {
     get('simulation-status').textContent = error.message;
   }
 });
-get('projection-month').addEventListener('change', () => drawProjection(simulateBoard(board, horizon, projectionStart), get('projection-month').value));
+get('projection-month').addEventListener('change', () => drawProjection(simulateBoard(session.board, horizon, projectionStart), get('projection-month').value));
 
 document.addEventListener('keydown', (event) => {
   if (!desktopViewport.matches || popovers.current || event.target.matches('input, select, textarea') || quickTarget || nodeDraft) return;
@@ -2611,7 +2584,7 @@ document.addEventListener('keydown', (event) => {
       drag = null;
       selectionBox.hidden = true;
     }
-    if (selected) updateSelection(null);
+    if (session.selected) updateSelection(null);
     updatePanels();
   }
 });

@@ -1,8 +1,9 @@
-import { createElement as h } from 'react';
+import { createElement as h, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
-function ScenarioTabs({ scenarios, activeId }) {
+function ScenarioTabs({ session }) {
+  const { scenarios, activeId } = useSyncExternalStore(session.subscribe, session.getScenarios);
   return scenarios.map(({ id, name }) => h('button', {
     key: id,
     id: 'scenario-tab-' + id,
@@ -15,10 +16,10 @@ function ScenarioTabs({ scenarios, activeId }) {
   }, name));
 }
 
-export function mountScenarioTabs(container) {
+export function mountScenarioTabs(container, session) {
   const root = createRoot(container);
-  return (scenarios, activeId) => {
+  return () => {
     // The existing controller measures and focuses the active tab immediately.
-    flushSync(() => root.render(h(ScenarioTabs, { scenarios, activeId })));
+    flushSync(() => root.render(h(ScenarioTabs, { session })));
   };
 }
