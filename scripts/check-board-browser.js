@@ -86,10 +86,10 @@ try {
   await depositEdge.press('Enter');
   const endpoint = page.getByLabel('Conto di destinazione', { exact: true });
   await endpoint.selectOption({ label: 'Conto principale' });
-  await page.getByRole('button', { name: 'Salva modifiche' }).click();
+  await page.locator('#close-quick-editor').click();
   assert.equal(await endpoint.getAttribute('aria-invalid'), 'true');
   await endpoint.selectOption({ label: 'Contanti' });
-  await page.getByRole('button', { name: 'Salva modifiche' }).click();
+  await page.locator('#close-quick-editor').click();
   const reconnected = page.getByRole('button', { name: /^Conto principale verso Contanti / });
   await reconnected.waitFor();
   assert.equal(await reconnected.getAttribute('data-id'), depositId);
