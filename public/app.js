@@ -1,4 +1,4 @@
-import { mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=technical-accessibility';
+import { mountBoardShell, mountBoardCards, mountBoardEdges, mountBoardViews, mountScenarioTabs, openMonthPicker } from './simulation-month-picker.js?v=mantine-shell';
 import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
@@ -14,6 +14,12 @@ try {
 } catch (error) {
   console.warn('Palette predefinita in uso.', error);
 }
+
+const renderBoardShell = mountBoardShell({
+  desktop: document.getElementById('desktop-required'),
+  empty: document.getElementById('board-empty'),
+});
+renderBoardShell(document.documentElement.dataset.theme ?? 'dark');
 
 const desktopViewport = matchMedia('(min-width: 1024px)');
 
@@ -56,6 +62,7 @@ function applyTheme(theme) {
   const root = document.documentElement;
   root.classList.add('theme-changing');
   root.dataset.theme = theme;
+  renderBoardShell(theme);
   const label = 'Tema: ' + themeOptions[theme];
   themeButton.setAttribute('aria-label', label);
   themeButton.title = label;

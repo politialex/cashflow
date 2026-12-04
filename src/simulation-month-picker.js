@@ -52,3 +52,5 @@ export function openMonthPicker(input, initialMonth, trigger) {
 export { mountScenarioTabs } from './scenario-tabs.js';
 
 export { mountBoardCards, mountBoardEdges, mountBoardViews } from './board-views.js';
+
+export { mountBoardShell } from './board-shell.js';

@@ -23,6 +23,32 @@ try {
   await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
   await page.goto('http://127.0.0.1:' + port);
 
+  const empty = page.locator('#board-empty .cf-shell-empty');
+  await empty.waitFor();
+  assert.equal(await empty.locator('strong').textContent(), 'Costruisci il tuo flusso');
+  const titleColor = () => empty.locator('strong').evaluate((element) => {
+    const view = element.ownerDocument.defaultView;
+    return { color: view.getComputedStyle(element).color,
+      token: view.getComputedStyle(element).getPropertyValue('--cf-text').trim() };
+  });
+  const dark = await titleColor();
+  for (const [label, mode] of [['Chiaro', 'light'], ['Alto contrasto', 'contrast'], ['Scuro', 'dark']]) {
+    await page.locator('#toggle-theme').click();
+    await page.getByRole('radio', { name: label, exact: true }).check();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), mode);
+    const themed = await titleColor();
+    assert.ok(themed.token);
+    if (mode === 'light') assert.notEqual(themed.color, dark.color);
+    if (mode === 'dark') assert.equal(themed.color, dark.color);
+    await page.keyboard.press('Escape');
+    await page.locator('#theme-picker').waitFor({ state: 'hidden' });
+  }
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.locator('#desktop-required .cf-desktop-message').waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('header.site-header:not([inert])').waitFor();
+  await empty.waitFor();
+
   const demo = page.getByRole('tab', { name: 'Demo', exact: true });
   const primary = page.getByRole('tab', { name: 'Scenario principale', exact: true });
   await primary.press('End');
