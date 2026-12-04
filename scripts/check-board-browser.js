@@ -41,10 +41,12 @@ try {
     if (mode === 'light') assert.notEqual(themed.color, dark.color);
     if (mode === 'dark') assert.equal(themed.color, dark.color);
     await page.keyboard.press('Escape');
+    await page.locator('#theme-picker').waitFor({ state: 'hidden' });
   }
   await page.setViewportSize({ width: 900, height: 900 });
   await page.locator('#desktop-required .cf-desktop-message').waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('header.site-header:not([inert])').waitFor();
   await empty.waitFor();
 
   const demo = page.getByRole('tab', { name: 'Demo', exact: true });
