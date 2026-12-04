@@ -42,6 +42,19 @@ try {
     if (mode === 'dark') assert.equal(themed.color, dark.color);
     await page.keyboard.press('Escape');
     await page.locator('#theme-picker').waitFor({ state: 'hidden' });
+    const grid = page.locator('.board-viewport');
+    const gridStyle = () => grid.evaluate((element) => {
+      const view = element.ownerDocument.defaultView;
+      return { base: view.getComputedStyle(element).backgroundImage,
+        glow: view.getComputedStyle(element, '::before').opacity };
+    });
+    await page.locator('#toggle-theme').hover();
+    const idle = await gridStyle();
+    assert.match(idle.base, /radial-gradient/);
+    assert.equal(idle.glow, '0');
+    await page.mouse.move(1100, 500);
+    await grid.and(page.locator('.has-grid-pointer')).waitFor();
+    assert.deepEqual(await gridStyle(), { base: idle.base, glow: '1' });
   }
   await page.setViewportSize({ width: 900, height: 900 });
   await page.locator('#desktop-required .cf-desktop-message').waitFor();

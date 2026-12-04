@@ -297,7 +297,7 @@ h3 { font-size: var(--font-sm); }
   cursor: grab;
   touch-action: none;
   background-color: var(--canvas);
-  background-image: radial-gradient(circle, var(--board-dot) 1px, transparent 1.1px);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--board-dot) 32%, transparent) 1px, transparent 1.1px);
   background-size: var(--grid-screen, 20px) var(--grid-screen, 20px);
   background-position: var(--grid-x, 0px) var(--grid-y, 0px);
 }
@@ -791,8 +791,7 @@ body { --panel-width: 200px; }
 .node-port { width: 11px; height: 11px; }
 .node-port::before { inset: -6.5px; }
 
-:root[data-theme="dark"] .board-viewport { background-image: none; }
-:root[data-theme="dark"] .board-viewport::before {
+.board-viewport::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -802,7 +801,7 @@ body { --panel-width: 200px; }
   opacity: 0;
   mask-image: radial-gradient(ellipse 260px 245px at var(--grid-pointer-x, 0px) var(--grid-pointer-y, 0px), black 0%, rgb(0 0 0 / 25%) 52%, transparent 100%);
 }
-:root[data-theme="dark"] .board-viewport.has-grid-pointer::before { opacity: 1; }
+.board-viewport.has-grid-pointer::before { opacity: 1; }
 :root[data-theme="dark"] .nodes-panel,
 :root[data-theme="dark"] .board-action-pair,
 :root[data-theme="dark"] .zoom-pair,
