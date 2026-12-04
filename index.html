@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=mantine-shell">
-  <script src="./public/app.js?v=react-board-session" type="module"></script>
+  <script src="./public/app.js?v=react-canvas" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -213,6 +213,11 @@
       </div>
       <div id="quick-transfer-fields" hidden>
         <p id="quick-transfer-route" class="connection-summary"></p>
+        <fieldset id="quick-transfer-endpoints" hidden>
+          <legend>Estremi del collegamento</legend>
+          <div class="field"><label for="quick-transfer-from">Conto di origine</label><select id="quick-transfer-from" name="transferFrom"></select></div>
+          <div class="field"><label for="quick-transfer-to">Conto di destinazione</label><select id="quick-transfer-to" name="transferTo"></select></div>
+        </fieldset>
         <p id="quick-linked-flow" class="field-help" hidden>Importo e cadenza seguono il nodo collegato. Modificali nel nodo.</p>
         <div class="field"><label for="quick-transfer-mode">Movimento</label><select id="quick-transfer-mode" name="mode"><option value="fixed">Importo fisso</option><option value="percent">Percentuale delle entrate</option></select></div>
         <div class="field"><label for="quick-transfer-value">Valore</label><input id="quick-transfer-value" data-private-input name="value" inputmode="decimal"></div>
