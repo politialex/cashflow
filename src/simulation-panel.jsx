@@ -30,18 +30,18 @@ export function SimulationPanel({ host, session, view }) {
     <div id="sim-panel-handle" className="sim-panel-handle" role="separator" aria-orientation="horizontal" aria-label="Ridimensiona il pannello Simulazione" aria-controls="simulation" aria-valuemin="25" aria-valuemax="70" aria-valuenow={layout.percent} aria-valuetext={layout.percent + '% dell’altezza'} tabIndex="0"></div>
     <div className="sim-panel-header">
       <button id="sim-panel-toggle" className="sim-panel-toggle" type="button" aria-expanded={!layout.collapsed} aria-controls="sim-panel-body">
-        <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m5 8 5 5 5-5"/></svg>
+        <span className="fa-icon fa-angle-down" aria-hidden="true" />
         <span className="sim-panel-title"><span className="eyebrow">Proiezione</span><span id="simulation-heading">Simulazione</span></span>
       </button>
       <p id="sim-panel-summary" className="sim-panel-summary" aria-live="polite">{summary && <>{summary.months} mesi · Disponibilità finale <strong data-simulation-amount="">{privacy ? '••••' : summary.amount}</strong></>}</p>
       <form id="simulation-form" className="simulation-form"><div className="field"><label htmlFor="projection-start">Mese iniziale</label><input id="projection-start" name="startMonth" type="month" aria-label="Mese iniziale" required /></div><div className="field"><label htmlFor="projection-length">Orizzonte in mesi</label><input id="projection-length" name="months" type="number" min="1" max="120" defaultValue="12" required /></div><button className="primary-button" type="submit">Calcola</button></form>
       <div className="field sim-panel-period"><label htmlFor="projection-month">Periodo</label><select id="projection-month" disabled></select></div>
       <div id="sim-panel-size" hidden={layout.collapsed} role="group" aria-label="Altezza del pannello">
-        <button id="sim-panel-smaller" aria-disabled={!layout.canShrink} className="icon-button" type="button" aria-label="Riduci altezza del pannello">−</button>
-        <button id="sim-panel-larger" aria-disabled={!layout.canGrow} className="icon-button" type="button" aria-label="Aumenta altezza del pannello">+</button>
+        <button id="sim-panel-smaller" aria-disabled={!layout.canShrink} className="icon-button" type="button" aria-label="Riduci altezza del pannello"><span className="fa-icon fa-minus" aria-hidden="true" /></button>
+        <button id="sim-panel-larger" aria-disabled={!layout.canGrow} className="icon-button" type="button" aria-label="Aumenta altezza del pannello"><span className="fa-icon fa-plus" aria-hidden="true" /></button>
       </div>
       <p id="sim-panel-size-status" className="visually-hidden" role="status"></p>
-      <button id="close-simulation" className="icon-button" type="button" aria-label="Chiudi simulazione">×</button>
+      <button id="close-simulation" className="icon-button" type="button" aria-label="Chiudi simulazione"><span className="fa-icon fa-xmark" aria-hidden="true" /></button>
     </div>
     <div id="sim-panel-body" className="sim-panel-body">
       <p id="simulation-status" className="field-help" role="status"></p>
