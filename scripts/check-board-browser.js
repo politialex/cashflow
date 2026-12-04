@@ -21,41 +21,26 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
+  await page.addInitScript(() => localStorage.setItem('cashflow-studio.theme.v1', 'light'));
   await page.goto('http://127.0.0.1:' + port);
 
   const empty = page.locator('#board-empty .cf-shell-empty');
   await empty.waitFor();
   assert.equal(await empty.locator('strong').textContent(), 'Costruisci il tuo flusso');
-  const titleColor = () => empty.locator('strong').evaluate((element) => {
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  assert.equal(await page.locator('html').getAttribute('data-mantine-color-scheme'), 'dark');
+  assert.equal(await page.locator('#toggle-theme, #theme-picker').count(), 0);
+  const gridStyle = () => page.locator('.board-viewport').evaluate((element) => {
     const view = element.ownerDocument.defaultView;
-    return { color: view.getComputedStyle(element).color,
-      token: view.getComputedStyle(element).getPropertyValue('--cf-text').trim() };
+    return { base: view.getComputedStyle(element).backgroundImage,
+      glow: view.getComputedStyle(element, '::before').opacity };
   });
-  const dark = await titleColor();
-  for (const [label, mode] of [['Chiaro', 'light'], ['Alto contrasto', 'contrast'], ['Scuro', 'dark']]) {
-    await page.locator('#toggle-theme').click();
-    await page.getByRole('radio', { name: label, exact: true }).check();
-    assert.equal(await page.locator('html').getAttribute('data-theme'), mode);
-    const themed = await titleColor();
-    assert.ok(themed.token);
-    if (mode === 'light') assert.notEqual(themed.color, dark.color);
-    if (mode === 'dark') assert.equal(themed.color, dark.color);
-    await page.keyboard.press('Escape');
-    await page.locator('#theme-picker').waitFor({ state: 'hidden' });
-    const grid = page.locator('.board-viewport');
-    const gridStyle = () => grid.evaluate((element) => {
-      const view = element.ownerDocument.defaultView;
-      return { base: view.getComputedStyle(element).backgroundImage,
-        glow: view.getComputedStyle(element, '::before').opacity };
-    });
-    await page.locator('#toggle-theme').hover();
-    const idle = await gridStyle();
-    assert.match(idle.base, /radial-gradient/);
-    assert.equal(idle.glow, '0');
-    await page.mouse.move(1100, 500);
-    await grid.and(page.locator('.has-grid-pointer')).waitFor();
-    assert.deepEqual(await gridStyle(), { base: idle.base, glow: '1' });
-  }
+  const idle = await gridStyle();
+  assert.match(idle.base, /radial-gradient/);
+  assert.equal(idle.glow, '0');
+  await page.mouse.move(1100, 500);
+  await page.locator('.board-viewport.has-grid-pointer').waitFor();
+  assert.deepEqual(await gridStyle(), { base: idle.base, glow: '1' });
   await page.setViewportSize({ width: 900, height: 900 });
   await page.locator('#desktop-required .cf-desktop-message').waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -167,7 +152,7 @@ try {
   await page.mouse.move(1250, 560);
   await assertGridPointer(1250, 560);
   await page.mouse.up({ button: 'middle' });
-  await page.locator('#toggle-theme').hover();
+  await page.locator('#board-header').hover();
   await glow.waitFor({ state: 'detached' });
 
   const simulate = page.locator('#open-simulation');
