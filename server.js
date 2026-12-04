@@ -16,6 +16,7 @@ const resources = new Map([
   ['/public/app.js', ['public/app.js', 'text/javascript']],
   ['/public/board-model.js', ['public/board-model.js', 'text/javascript']],
   ['/public/flow-calendar.js', ['public/flow-calendar.js', 'text/javascript']],
+  ['/public/board-session.js', ['public/board-session.js', 'text/javascript']],
   ['/public/board-storage.js', ['public/board-storage.js', 'text/javascript']],
   ['/public/anchored-popover.js', ['public/anchored-popover.js', 'text/javascript']],
   ['/public/sim-panel.js', ['public/sim-panel.js', 'text/javascript']],
