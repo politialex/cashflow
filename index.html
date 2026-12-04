@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=mantine-shell">
-  <script src="./public/app.js?v=react-board-chrome" type="module"></script>
+  <script src="./public/app.js?v=react-simulation" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -92,42 +92,6 @@
 
   <div id="currency-view" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="currency-heading"></div>
 
-  <section id="simulation" class="sim-panel" aria-labelledby="simulation-heading" hidden>
-    <div id="sim-panel-handle" class="sim-panel-handle" role="separator" aria-orientation="horizontal" aria-label="Ridimensiona il pannello Simulazione" aria-controls="simulation" aria-valuemin="25" aria-valuemax="70" aria-valuenow="40" tabindex="0"></div>
-    <div class="sim-panel-header">
-      <button id="sim-panel-toggle" class="sim-panel-toggle" type="button" aria-expanded="true" aria-controls="sim-panel-body">
-        <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 8 5 5 5-5"/></svg>
-        <span class="sim-panel-title"><span class="eyebrow">Proiezione</span><span id="simulation-heading">Simulazione</span></span>
-      </button>
-      <p id="sim-panel-summary" class="sim-panel-summary" aria-live="polite"></p>
-      <form id="simulation-form" class="simulation-form"><div class="field"><label for="projection-start">Mese iniziale</label><input id="projection-start" name="startMonth" type="month" aria-label="Mese iniziale" required></div><div class="field"><label for="projection-length">Orizzonte in mesi</label><input id="projection-length" name="months" type="number" min="1" max="120" value="12" required></div><button class="primary-button" type="submit">Calcola</button></form>
-      <div class="field sim-panel-period"><label for="projection-month">Periodo</label><select id="projection-month" disabled></select></div>
-      <div id="sim-panel-size" role="group" aria-label="Altezza del pannello">
-        <button id="sim-panel-smaller" class="icon-button" type="button" aria-label="Riduci altezza del pannello">−</button>
-        <button id="sim-panel-larger" class="icon-button" type="button" aria-label="Aumenta altezza del pannello">+</button>
-      </div>
-      <p id="sim-panel-size-status" class="visually-hidden" role="status"></p>
-      <button id="close-simulation" class="icon-button" type="button" aria-label="Chiudi simulazione">×</button>
-    </div>
-    <div id="sim-panel-body" class="sim-panel-body">
-      <p id="simulation-status" class="field-help" role="status"></p>
-      <div class="table-scroll" role="region" aria-label="Risultati" tabindex="0"><table><thead><tr><th scope="col">Elemento</th><th scope="col">Inizio</th><th scope="col">Entrate</th><th scope="col">Uscite</th><th scope="col">Rendimento</th><th scope="col">Disponibilità</th></tr></thead><tbody id="projection-rows"></tbody></table></div>
-      <details id="scenario-comparison" class="summary" hidden>
-        <summary>Confronto con il riferimento</summary>
-        <div class="table-scroll" role="region" aria-label="Confronto dei saldi" tabindex="0">
-          <table>
-            <caption id="scenario-comparison-caption"></caption>
-            <thead><tr><th scope="col">Conto</th><th scope="col">Riferimento</th><th scope="col">Variante</th><th scope="col">Differenza</th></tr></thead>
-            <tbody id="scenario-comparison-rows"></tbody>
-          </table>
-        </div>
-      </details>
-      <details id="projection-event-details" class="summary"><summary>Movimenti del periodo</summary>
-        <div class="table-scroll" role="region" aria-label="Movimenti in ordine di applicazione" tabindex="0">
-          <table><thead><tr><th scope="col">Data</th><th scope="col">Origine</th><th scope="col">Destinazione</th><th scope="col">Cadenza</th><th scope="col">Importo</th></tr></thead><tbody id="projection-movement-rows"></tbody></table>
-        </div>
-      </details>
-    </div>
-  </section>
+  <section id="simulation" class="sim-panel" aria-labelledby="simulation-heading" hidden></section>
 </body>
 </html>
