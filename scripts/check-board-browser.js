@@ -229,7 +229,16 @@ try {
   await page.getByText('Saldo rilevato', { exact: true }).click();
   await page.locator('#quick-observed-date').fill('2026-06-15');
   await page.locator('#quick-observed-balance').fill('1234,56');
-  await page.locator('#quick-observed-balance').press('Enter');
+  const observedMovements = page.locator('#quick-observed-movements');
+  const movements = '2026-06-10; -12,50; Spesa demo\n2026-06-12; +50,00; Entrata demo';
+  const saveObservation = page.getByRole('button', { name: 'Salva saldo e movimenti' });
+  await observedMovements.fill('2026-06-99; -12,50; Spesa demo');
+  await saveObservation.click();
+  assert.equal(await observedMovements.getAttribute('aria-invalid'), 'true');
+  await observedMovements.fill(movements);
+  await observedMovements.dispatchEvent('change');
+  await page.getByText('2 movimenti pronti.', { exact: true }).waitFor();
+  await saveObservation.click();
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
@@ -238,6 +247,7 @@ try {
   await page.getByText('Saldo rilevato', { exact: true }).click();
   assert.equal(await page.locator('#quick-observed-date').inputValue(), '2026-06-15');
   assert.equal(await page.locator('#quick-observed-balance').inputValue(), '1234,56');
+  assert.equal(await observedMovements.inputValue(), movements.replace('+50,00', '50,00'));
   const forecastAtSnapshot = page.locator('#quick-reconciliation-forecast');
   await forecastAtSnapshot.waitFor();
   assert.equal(await forecastAtSnapshot.textContent(), forecast);

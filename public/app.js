@@ -1,5 +1,5 @@
-import { createSimulationView, mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=font-awesome';
-import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
+import { createSimulationView, mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=observed-movements';
+import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=observed-movements';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardSession } from './board-session.js';
 import { applyDesignTokens, loadDesignTokens } from './design-tokens.js';
@@ -852,6 +852,33 @@ function setValues(form, values) {
   for (const [key, value] of Object.entries(values)) form.elements.namedItem(key).value = value;
 }
 
+function parseObservedMovements(value) {
+  const movements = [];
+  for (const [index, line] of value.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const match = /^\s*(\d{4}-\d{2}-\d{2})\s*;([^;]+)(?:;(.*))?$/.exec(line);
+    try {
+      if (!match) throw new RangeError();
+      const [, date, amount, description = ''] = match;
+      dateParts(date);
+      movements.push({ date, amountCents: toCents(amount, 'Importo del movimento', true), description: description.trim() });
+    } catch {
+      throw new RangeError('Controlla data e importo alla riga ' + (index + 1) + '.');
+    }
+  }
+  return movements;
+}
+
+function renderObservedMovementCount() {
+  const output = get('quick-observed-movements-count');
+  try {
+    const { length } = parseObservedMovements(get('quick-observed-movements').value);
+    output.textContent = length === 1 ? '1 movimento pronto.' : length + ' movimenti pronti.';
+  } catch (error) {
+    output.textContent = error.message;
+  }
+}
+
 function renderBalanceReconciliation() {
   const region = get('quick-reconciliation');
   const values = get('quick-reconciliation-values');
@@ -1137,6 +1164,7 @@ function clearEditorError() {
     if (invalid === get('quick-flow')) invalid.setAttribute('aria-describedby', 'quick-flow-help');
     else if (invalid === get('quick-transfer-exclusions')) invalid.setAttribute('aria-describedby', 'quick-transfer-exclusions-help');
     else if (invalid === get('quick-transfer-overrides')) invalid.setAttribute('aria-describedby', 'quick-transfer-overrides-help');
+    else if (invalid === get('quick-observed-movements')) invalid.setAttribute('aria-describedby', 'quick-observed-movements-help');
     else invalid.removeAttribute('aria-describedby');
   }
   get('quick-error').textContent = '';
@@ -1162,6 +1190,8 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
       name: node.name, provider: providerName(node), type: node.type, opening: moneyInput(node.openingCents),
       observedDate: node.balanceSnapshot?.date ?? '',
       observedBalance: node.balanceSnapshot ? moneyInput(node.balanceSnapshot.balanceCents) : '',
+      observedMovements: (node.observedMovements ?? []).map(({ date, amountCents, description }) =>
+        date + '; ' + moneyInput(amountCents) + (description ? '; ' + description : '')).join('\n'),
       positionX: node.x, positionY: node.y,
       flow: (signedFlow(node) >= 0 ? '+' : '') + moneyInput(signedFlow(node)), annualRate: decimalInput(node.annualRate),
     });
@@ -1174,6 +1204,7 @@ function openQuickEditor(kind, key, clientX = null, clientY = null) {
     get('quick-schedule-start').value = schedule?.frequency === 'once' ? schedule.startDate.slice(0, 7) : schedule?.startDate ?? '';
     get('quick-schedule-interval').value = schedule?.intervalMonths ?? 2;
     updateScheduleFields();
+    renderObservedMovementCount();
     renderEditorSummary(node);
   } else {
     get('quick-title').textContent = 'Modifica collegamento';
@@ -1283,6 +1314,9 @@ function applyQuickEditor(restoreFocus = true) {
       } else {
         delete updated.balanceSnapshot;
       }
+      const movements = account ? read('quick-observed-movements', parseObservedMovements) : [];
+      if (!movements.length) delete updated.observedMovements;
+      else if (JSON.stringify(movements) !== JSON.stringify(current.observedMovements)) updated.observedMovements = movements;
       if (sharing !== current.sharedExpense) updated.sharedExpense = sharing;
       if (provider !== providerName(current)) updated.provider = provider;
       const scheduleMode = read('quick-schedule');
@@ -1389,7 +1423,7 @@ function applyQuickEditor(restoreFocus = true) {
     field.focus();
     return false;
   }
-  if (updated.balanceSnapshot !== current.balanceSnapshot || updated.schedule !== current.schedule || Object.keys(updated).some((key) => updated[key] !== current[key])) {
+  if (updated.observedMovements !== current.observedMovements || updated.balanceSnapshot !== current.balanceSnapshot || updated.schedule !== current.schedule || Object.keys(updated).some((key) => updated[key] !== current[key])) {
     const next = { ...session.board, transfers, [collection]: session.board[collection].map((item) => item.id === id ? updated : item) };
     if (!commit(next, quickTarget, kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
       get('quick-error').textContent = get('board-status').textContent;
@@ -1794,6 +1828,7 @@ get('quick-delete').addEventListener('click', () => {
   if (deleteSelection(quickTarget)) closeQuickEditor();
 });
 get('quick-form').addEventListener('input', clearEditorError);
+get('quick-observed-movements').addEventListener('change', renderObservedMovementCount);
 get('quick-balance-snapshot').addEventListener('toggle', () => {
   if (quickTarget?.kind !== 'node') return;
   if (get('quick-balance-snapshot').open) renderBalanceReconciliation();
