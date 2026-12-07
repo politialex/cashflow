@@ -1,4 +1,4 @@
-import { createSimulationView, mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=font-awesome';
+import { createSimulationView, mountBoardShell, mountBoardViewport, mountBoardCards, mountBoardEdges, mountBoardViews, openMonthPicker } from './simulation-month-picker.js?v=react-map-controls';
 import { accountTypes, compareAccountBalances, flowOrder, forecastBalanceOnDate, sharedExpenseShareCents, simulateBoard, validateTransferOverrides } from './board-model.js?v=balance-reconciliation';
 import { currentMonth, dateParts, formatMonth, monthIndex, readSchedule } from './flow-calendar.js?v=balance-snapshot';
 import { createBoardSession } from './board-session.js';

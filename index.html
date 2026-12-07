@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
   <link rel="stylesheet" href="./public/styles.css?v=font-awesome">
-  <script src="./public/app.js?v=font-awesome" type="module"></script>
+  <script src="./public/app.js?v=react-map-controls" type="module"></script>
 </head>
 <body>
   <div id="desktop-required">
@@ -38,39 +38,12 @@
           <div id="board-empty" class="board-empty"><span aria-hidden="true">＋</span><strong>Costruisci il tuo flusso</strong><p>Doppio click qui oppure usa Aggiungi.</p></div>
         </div>
         <p id="board-status" role="status" aria-live="polite"></p>
-        <div class="zoom-controls" role="group" aria-label="Navigazione della board">
-          <div class="zoom-pair">
-          <button id="zoom-in" class="icon-button" type="button" aria-label="Aumenta zoom"><span class="fa-icon fa-plus" aria-hidden="true"></span></button>
-          <button id="zoom-out" class="icon-button" type="button" aria-label="Riduci zoom"><span class="fa-icon fa-minus" aria-hidden="true"></span></button>
-          </div>
-          <button id="fit-view" class="icon-button" type="button" aria-label="Adatta la vista a tutti i nodi" title="Adatta la vista a tutti i nodi">
-            <span class="fa-icon fa-crosshairs" aria-hidden="true"></span>
-          </button>
-          <button id="toggle-fullscreen" class="icon-button" type="button" aria-label="Schermo intero" aria-pressed="false" title="Attiva schermo intero">
-            <span class="fa-icon fa-expand fullscreen-enter" aria-hidden="true"></span><span class="fa-icon fa-compress fullscreen-exit" aria-hidden="true"></span>
-          </button>
+        <div id="board-map-controls" class="zoom-controls" role="group" aria-label="Navigazione della board">
           <output id="zoom-level" aria-label="Livello di zoom">100%</output>
         </div>
         <div id="board-toolbar" class="board-tools" role="group" aria-label="Azioni della board"></div>
         <button id="open-simulation" class="simulation-control" type="button" aria-expanded="false" aria-controls="canvas-simulation"><span class="fa-icon fa-play" aria-hidden="true"></span>Simula</button>
-        <section id="canvas-simulation" aria-label="Simulazione sulla board" hidden>
-          <details id="canvas-sim-options">
-            <summary>Periodi e dettagli</summary>
-            <div class="simulation-options">
-              <button id="add-simulation-period" type="button">+ Simula periodo</button>
-              <button id="simulation-details" type="button" aria-controls="simulation" aria-expanded="false">Dettagli</button>
-              <div id="canvas-sim-extra"></div>
-            </div>
-          </details>
-          <div class="simulation-range">
-            <span class="fa-icon fa-calendar-days" aria-hidden="true"></span>
-            <div class="simulation-month"><input id="canvas-sim-start" type="month" aria-label="Mese iniziale"></div>
-            <span class="simulation-arrow" aria-hidden="true">→</span>
-            <div id="canvas-sim-targets"></div>
-            <button id="close-canvas-simulation" class="icon-button" type="button" aria-label="Chiudi simulazione sulla board"><span class="fa-icon fa-xmark" aria-hidden="true"></span></button>
-          </div>
-          <p id="canvas-sim-status" class="field-help visually-hidden" role="status"></p>
-        </section>
+        <section id="canvas-simulation" aria-label="Simulazione sulla board" hidden></section>
 
       </div>
 
