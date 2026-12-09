@@ -3,7 +3,8 @@ import { motion } from 'motion/react';
 import { prefersReducedMotion, transition } from '../motion-tokens.js';
 
 export function TapButton({ children, className = '', ...props }) {
-  if (String(className).includes('node-list-item')) return h('button', { className, ...props }, children);
+  const plain = String(className);
+  if (plain.includes('node-list-item') || plain.includes('menu-entry')) return h('button', { className, ...props }, children);
   const reduced = prefersReducedMotion();
   return h(motion.button, {
     className,

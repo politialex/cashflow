@@ -75,8 +75,63 @@ export function createCashflowStore(session) {
   const cameraListeners = new Set();
   let cameraSnapshot = state.camera;
 
-  function publishCamera() {
+  let paintedZoom = '';
+  let paintedTransform = '';
+  let paintedGrid = '';
+  let paintedReadout = '';
+  let paintedZoomedOut = null;
+  let cameraNodes = null;
+
+  function paintCamera() {
     cameraSnapshot = state.camera;
+    const camera = state.camera;
+    if (!cameraNodes || !cameraNodes.canvas?.isConnected) {
+      cameraNodes = {
+        canvas: document.getElementById('board-canvas'),
+        viewport: document.getElementById('board-viewport'),
+        readout: document.getElementById('zoom-level'),
+      };
+    }
+    const { canvas, viewport, readout } = cameraNodes;
+    const zoom = String(camera.zoom);
+    if (canvas) {
+      if (paintedZoom !== zoom) {
+        canvas.style.zoom = zoom;
+        paintedZoom = zoom;
+      }
+      const transform = 'translate(' + (Math.round(camera.x) / camera.zoom) + 'px,' + (Math.round(camera.y) / camera.zoom) + 'px)';
+      if (paintedTransform !== transform) {
+        canvas.style.transform = transform;
+        paintedTransform = transform;
+      }
+    }
+    if (viewport) {
+      const period = GRID * camera.zoom;
+      const wrap = (value) => ((value % period) + period) % period;
+      const grid = period + '|' + wrap(Math.round(camera.x)) + '|' + wrap(Math.round(camera.y));
+      if (paintedGrid !== grid) {
+        viewport.style.setProperty('--grid-screen', period + 'px');
+        viewport.style.setProperty('--grid-x', wrap(Math.round(camera.x)) + 'px');
+        viewport.style.setProperty('--grid-y', wrap(Math.round(camera.y)) + 'px');
+        paintedGrid = grid;
+      }
+      const zoomedOut = camera.zoom < 0.5;
+      if (paintedZoomedOut !== zoomedOut) {
+        viewport.classList.toggle('is-zoomed-out', zoomedOut);
+        paintedZoomedOut = zoomedOut;
+      }
+    }
+    if (readout) {
+      const label = Math.round(camera.zoom * 100) + '%';
+      if (paintedReadout !== label) {
+        readout.textContent = label;
+        paintedReadout = label;
+      }
+    }
+  }
+
+  function publishCamera() {
+    paintCamera();
     for (const listener of cameraListeners) listener();
   }
 
@@ -214,7 +269,8 @@ export function createCashflowStore(session) {
   function setCamera(next, persist = true) {
     state.camera = next;
     if (persist) saveCamera();
-    publishCamera();
+    // Paint the camera without notifying React. A per-frame subscription re-renders the board.
+    paintCamera();
   }
 
   function visibleAreas(frame, overlays) {
@@ -299,7 +355,7 @@ export function createCashflowStore(session) {
     const worldY = (y - frame.top - state.camera.y) / oldZoom;
     state.camera = { zoom, x: x - frame.left - worldX * zoom, y: y - frame.top - worldY * zoom };
     saveCamera();
-    publishCamera();
+    paintCamera();
   }
 
   function reveal(rect) {
@@ -585,7 +641,7 @@ export function createCashflowStore(session) {
   function updatePan(event) {
     if (drag?.kind !== 'canvas') return;
     state.camera = { ...state.camera, x: drag.x + event.clientX - drag.startX, y: drag.y + event.clientY - drag.startY };
-    publishCamera();
+    paintCamera();
   }
 
   function endPan() {

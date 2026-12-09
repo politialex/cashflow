@@ -1,9 +1,8 @@
 import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { motion } from 'motion/react';
 import { simulateBoard } from '../../public/board-model.js';
 import { canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID } from '../board-geometry.js';
-import { transition } from '../motion-tokens.js';
+import { prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
 
@@ -146,8 +145,40 @@ export function BoardViewport({ store, snap }) {
   const camera = useSyncExternalStore(store.subscribeCamera, store.getCamera, store.getCamera);
   const themeName = useDocumentTheme();
   const planeKey = (snap.activeId || 'board') + '/' + themeName;
-  const skipPlane = useRef(true);
-  useEffect(() => { skipPlane.current = false; }, []);
+  const planeRef = useRef(null);
+  const seenPlane = useRef(planeKey);
+  const ghostRef = useRef(null);
+  if (planeRef.current && seenPlane.current !== planeKey && !prefersReducedMotion()) {
+    const ghost = planeRef.current.cloneNode(true);
+    ghost.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.classList.add('board-plane-ghost');
+    ghost.style.pointerEvents = 'none';
+    ghostRef.current = ghost;
+  }
+  if (seenPlane.current !== planeKey) seenPlane.current = planeKey;
+  useLayoutEffect(() => {
+    const ghost = ghostRef.current;
+    const host = planeRef.current;
+    if (!ghost || !host?.parentElement) return undefined;
+    ghostRef.current = null;
+    host.parentElement.appendChild(ghost);
+    const fade = 'cubic-bezier(0.2, 0, 0, 1)';
+    host.style.opacity = '0';
+    const enter = host.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: fade, fill: 'both' });
+    const exit = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: fade, fill: 'both' });
+    const finish = () => {
+      ghost.remove();
+      host.style.opacity = '';
+    };
+    exit.onfinish = finish;
+    return () => {
+      ghost.remove();
+      enter.cancel();
+      exit.cancel();
+      host.style.opacity = '';
+    };
+  }, [planeKey]);
   const gridFrame = useRef(0);
   const gridSample = useRef(null);
   const gridMedia = useRef(null);
@@ -340,13 +371,7 @@ export function BoardViewport({ store, snap }) {
   },
   h('p', { id: 'canvas-keyboard-help', className: 'visually-hidden' },
     'Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.'),
-  h(motion.div, {
-    key: planeKey,
-    className: 'board-plane',
-    initial: skipPlane.current ? false : { opacity: 0 },
-    animate: { opacity: 1 },
-    transition: transition.crossfade,
-  },
+  h('div', { className: 'board-plane', ref: planeRef },
   h('div', {
     id: 'board-canvas', className: 'board-canvas',
     style: { zoom: String(camera.zoom), transform: 'translate(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px)' },

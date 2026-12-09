@@ -1,5 +1,5 @@
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { duration, prefersReducedMotion, transition } from '../motion-tokens.js';
 import { forecastBalanceOnDate, sharedExpenseShareCents } from '../../public/board-model.js';
 import { placePopover } from '../../public/anchored-popover.js';
@@ -579,8 +579,21 @@ export function ScenarioEditor({ store, snap }) {
       document.removeEventListener('keydown', onKey, true);
     };
   }, [store, editor, snap.scenarioBusy]);
-  if (!editor) return h('div', { id: 'scenario-editor', className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' });
-  return h(motion.div, { ...presenceMotion(), id: 'scenario-editor', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' },
+  const hideWhenClosed = useClosedHider(Boolean(editor), ref);
+  useEffect(() => {
+    if (editor || !ref.current) return undefined;
+    const pop = ref.current;
+    const timer = setTimeout(() => {
+      if (pop.isConnected && pop.matches(':popover-open')) pop.hidePopover();
+    }, prefersReducedMotion() ? 0 : duration.fast * 1000);
+    return () => clearTimeout(timer);
+  }, [editor]);
+  return h(AnimatePresence, null, editor && h(motion.div, {
+    key: 'scenario-editor',
+    ...presenceMotion(),
+    onAnimationComplete: hideWhenClosed,
+    id: 'scenario-editor', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title',
+  },
     h('form', {
       id: 'scenario-form', className: 'editor',
       onSubmit: (event) => { event.preventDefault(); void store.submitScenarioEditor(); },
@@ -596,5 +609,5 @@ export function ScenarioEditor({ store, snap }) {
       h('label', null, h('input', { id: 'scenario-keep-links', type: 'checkbox', checked: editor.keepLinks, onChange: (event) => store.patchScenarioEditor({ keepLinks: event.target.checked, error: editor.error }) }), ' Mantieni i collegamenti')),
     h('div', { className: 'editor-actions' },
       h('button', { className: 'primary-button', type: 'submit', id: 'scenario-save', disabled: editor.busy }, 'Crea'),
-      h('button', { id: 'scenario-demo-create', type: 'button', hidden: editor.action !== 'create', onClick: () => store.createDemoScenario() }, 'Crea demo'))));
+      h('button', { id: 'scenario-demo-create', type: 'button', hidden: editor.action !== 'create', onClick: () => store.createDemoScenario() }, 'Crea demo')))));
 }

@@ -252,8 +252,8 @@ export function MapControls({ store, snap }) {
   const label = centered ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
   return h('div', { id: 'board-map-controls', ref, className: 'zoom-controls', role: 'group', 'aria-label': 'Navigazione della board' },
     h('div', { className: 'zoom-pair' },
-      h(TapButton, { id: 'zoom-in', className: 'icon-button', type: 'button', 'aria-label': 'Aumenta zoom', onClick: () => store.setZoom(camera.zoom + .15) }, h(Icon, { name: 'plus' })),
-      h(TapButton, { id: 'zoom-out', className: 'icon-button', type: 'button', 'aria-label': 'Riduci zoom', onClick: () => store.setZoom(camera.zoom - .15) }, h(Icon, { name: 'minus' }))),
+      h(TapButton, { id: 'zoom-in', className: 'icon-button', type: 'button', 'aria-label': 'Aumenta zoom', onClick: () => store.setZoom(store.getCamera().zoom + .15) }, h(Icon, { name: 'plus' })),
+      h(TapButton, { id: 'zoom-out', className: 'icon-button', type: 'button', 'aria-label': 'Riduci zoom', onClick: () => store.setZoom(store.getCamera().zoom - .15) }, h(Icon, { name: 'minus' }))),
     h(TapButton, { id: 'fit-view', className: 'icon-button', type: 'button', 'aria-label': label, title: label, onClick: () => store.fitSelection() }, h(Icon, { name: 'crosshairs' })),
     h(TapButton, {
       id: 'toggle-fullscreen', className: 'icon-button', type: 'button', 'aria-label': 'Schermo intero',
