@@ -1,6 +1,5 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { transition } from '../motion-tokens.js';
+import { AnimatePresence } from 'motion/react';
 import { RollingNumber } from './rolling-number.jsx';
 import { TapButton } from './press.jsx';
 import { openMonthPicker } from '../simulation-month-picker.js';
@@ -139,22 +138,11 @@ export function SimulationDock({ store, snap }) {
       setSizeStatus('Altezza pannello: ' + next + '% dell’altezza.');
     }
   };
-  return h(AnimatePresence, { initial: false }, snap.panel.open && h(motion.section, {
+  return h(AnimatePresence, { initial: false }, snap.panel.open && h('section', {
     key: 'simulation-panel',
     id: 'simulation',
     className: 'sim-panel' + (snap.panel.collapsed ? ' is-collapsed' : ''),
     'aria-labelledby': 'simulation-heading',
-    initial: { y: '100%' },
-    animate: {
-      y: snap.panel.collapsed ? 'calc(100% - var(--sim-bar, 64px))' : 0,
-      clipPath: snap.panel.collapsed ? 'inset(0 0 calc(100% - var(--sim-bar, 64px)) 0)' : 'inset(0% 0% 0% 0%)',
-    },
-    exit: { y: '100%', clipPath: 'inset(0% 0% 0% 0%)', transition: { y: transition.panelExit, clipPath: transition.panelExit, default: { duration: 0 } } },
-    transition: {
-      y: snap.panel.collapsed ? transition.panelExit : transition.panelEnter,
-      clipPath: snap.panel.collapsed ? transition.panelExit : transition.panelEnter,
-      default: { duration: 0 },
-    },
     onKeyDown: (event) => {
       if (event.key !== 'Escape' || snap.panel.collapsed) return;
       event.preventDefault();

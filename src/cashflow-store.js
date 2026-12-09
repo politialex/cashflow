@@ -87,17 +87,18 @@ export function createCashflowStore(session) {
       cameraNodes = {
         canvas: document.getElementById('board-canvas'),
         viewport: document.getElementById('board-viewport'),
+        grid: document.getElementById('board-grid'),
         readout: document.getElementById('zoom-level'),
       };
     }
-    const { canvas, viewport, readout } = cameraNodes;
+    const { canvas, viewport, grid, readout } = cameraNodes;
     const zoom = String(camera.zoom);
     if (canvas) {
       if (paintedZoom !== zoom) {
         canvas.style.zoom = zoom;
         paintedZoom = zoom;
       }
-      const transform = 'translate(' + (Math.round(camera.x) / camera.zoom) + 'px,' + (Math.round(camera.y) / camera.zoom) + 'px)';
+      const transform = 'translate3d(' + (Math.round(camera.x) / camera.zoom) + 'px,' + (Math.round(camera.y) / camera.zoom) + 'px,0)';
       if (paintedTransform !== transform) {
         canvas.style.transform = transform;
         paintedTransform = transform;
@@ -106,12 +107,11 @@ export function createCashflowStore(session) {
     if (viewport) {
       const period = GRID * camera.zoom;
       const wrap = (value) => ((value % period) + period) % period;
-      const grid = period + '|' + wrap(Math.round(camera.x)) + '|' + wrap(Math.round(camera.y));
-      if (paintedGrid !== grid) {
+      const gridShift = wrap(Math.round(camera.x)) + '|' + wrap(Math.round(camera.y)) + '|' + period;
+      if (paintedGrid !== gridShift) {
         viewport.style.setProperty('--grid-screen', period + 'px');
-        viewport.style.setProperty('--grid-x', wrap(Math.round(camera.x)) + 'px');
-        viewport.style.setProperty('--grid-y', wrap(Math.round(camera.y)) + 'px');
-        paintedGrid = grid;
+        if (grid) grid.style.transform = 'translate3d(' + wrap(Math.round(camera.x)) + 'px,' + wrap(Math.round(camera.y)) + 'px,0)';
+        paintedGrid = gridShift;
       }
       const zoomedOut = camera.zoom < 0.5;
       if (paintedZoomedOut !== zoomedOut) {
