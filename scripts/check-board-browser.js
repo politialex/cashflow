@@ -257,6 +257,7 @@ try {
   assert.equal(await movedCard.evaluate((element) => element.style.left), changedPosition);
   await page.locator('#board-redo').click();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
+  await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
 
