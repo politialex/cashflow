@@ -987,38 +987,14 @@ input[type="checkbox"] { transition: background-color 120ms cubic-bezier(0.2, 0,
   inset: 0;
   overflow: hidden;
   z-index: 9999;
-  background: var(--canvas);
+  background: radial-gradient(ellipse at center, #101b2b, #030711 65%);
 }
-#starting-grid i {
-  --paint: var(--bank);
-  --split: 46vw;
-  --lane: -26px;
-  --apex: 15px;
-  --finish: -10px;
-  --pace: 2.45s;
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: clamp(80px, 12vw, 180px);
-  height: 22px;
-  background-color: var(--paint);
-  background-image: linear-gradient(90deg, var(--canvas) 1px, transparent 1px), linear-gradient(var(--canvas) 1px, transparent 1px);
-  background-size: 7px 7px;
-  clip-path: polygon(0 39%, 78% 39%, 69% 0, 83% 0, 100% 50%, 83% 100%, 69% 100%, 78% 60%, 0 60%);
-  animation: starting-sprint var(--pace) both, starting-tread calc(var(--pace) / 22) linear infinite;
-}
-#starting-grid i:nth-child(2) { --paint: var(--source-ink); --lane: 8px; --apex: -15px; --finish: 18px; --split: 34vw; --pace: 2.1s; }
-#starting-grid i:nth-child(3) { --paint: var(--expense-ink); --lane: 31px; --apex: 5px; --finish: -32px; --split: 52vw; --pace: 2.35s; }
-#starting-grid i:nth-child(4) { --paint: var(--investment); --lane: -5px; --apex: 32px; --finish: 3px; --split: 39vw; --pace: 2.22s; }
-@keyframes starting-sprint {
-  from { transform: translate(-100%, var(--lane)); }
-  48% { transform: translate(var(--split), var(--lane)); }
-  66% { transform: translate(calc(var(--split) + 15vw), var(--apex)); }
-  to { transform: translate(102vw, var(--finish)); }
-}
-@keyframes starting-tread { to { background-position: -7px 0; } }
+#starting-grid { display: grid; align-items: center; }
+#starting-grid svg { display: block; width: 100%; max-height: 100vh; }
+.cycle-wall { fill: none; stroke-linejoin: bevel; filter: drop-shadow(0 0 3px currentColor); }
+.cycle-bike { filter: drop-shadow(0 0 2px currentColor); }
 @media (prefers-reduced-motion: reduce) {
-  #starting-grid i { animation: none; left: 45%; transform: translateY(var(--lane)); }
+  #starting-grid svg { display: none; }
 }
 
 @media (max-width: 1023px) {
