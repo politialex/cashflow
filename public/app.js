@@ -1480,17 +1480,64 @@ viewport.addEventListener('pointerdown', (event) => {
   render();
 });
 
-viewport.addEventListener('pointerleave', () => viewport.classList.remove('has-grid-pointer'));
-viewport.addEventListener('lostpointercapture', () => viewport.classList.remove('has-grid-pointer'));
-viewport.addEventListener('pointermove', (event) => {
-  if (event.pointerType !== 'touch') {
-    const rect = viewport.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    viewport.classList.toggle('has-grid-pointer', x >= 0 && y >= 0 && x < rect.width && y < rect.height);
-    viewport.style.setProperty('--grid-pointer-x', x + 'px');
-    viewport.style.setProperty('--grid-pointer-y', y + 'px');
+const gridPointerMedia = matchMedia('(hover: hover) and (pointer: fine)');
+const gridPointerMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let gridPointerFrame = 0;
+let gridPointerSample = null;
+
+function clearGridPointer() {
+  gridPointerSample = null;
+  if (gridPointerFrame) cancelAnimationFrame(gridPointerFrame);
+  gridPointerFrame = 0;
+  viewport.classList.remove('has-grid-pointer');
+}
+
+function paintGridPointer() {
+  gridPointerFrame = 0;
+  const sample = gridPointerSample;
+  if (!sample || !gridPointerMedia.matches) {
+    viewport.classList.remove('has-grid-pointer');
+    return;
   }
+  const rect = viewport.getBoundingClientRect();
+  const x = sample.clientX - rect.left;
+  const y = sample.clientY - rect.top;
+  const inside = x >= 0 && y >= 0 && x < rect.width && y < rect.height;
+  if (inside && !gridPointerMotion.matches) {
+    viewport.style.setProperty('--mx', x + 'px');
+    viewport.style.setProperty('--my', y + 'px');
+  }
+  viewport.classList.toggle('has-grid-pointer', inside);
+}
+
+function queueGridPointer(event) {
+  if (!gridPointerMedia.matches || event.pointerType === 'touch') return;
+  gridPointerSample = { clientX: event.clientX, clientY: event.clientY };
+  if (!gridPointerFrame) gridPointerFrame = requestAnimationFrame(paintGridPointer);
+}
+
+gridPointerMedia.addEventListener('change', () => {
+  if (!gridPointerMedia.matches) clearGridPointer();
+});
+gridPointerMotion.addEventListener('change', () => {
+  if (!gridPointerSample || !gridPointerMedia.matches || gridPointerFrame) return;
+  gridPointerFrame = requestAnimationFrame(paintGridPointer);
+});
+
+viewport.addEventListener('pointerenter', queueGridPointer);
+viewport.addEventListener('pointerleave', (event) => {
+  if (viewport.hasPointerCapture(event.pointerId)) return;
+  clearGridPointer();
+});
+viewport.addEventListener('lostpointercapture', (event) => {
+  if (!gridPointerMedia.matches || event.pointerType === 'touch') {
+    clearGridPointer();
+    return;
+  }
+  queueGridPointer(event);
+});
+viewport.addEventListener('pointermove', (event) => {
+  queueGridPointer(event);
   if (drag?.kind === 'selection' && drag.pointerId === event.pointerId) {
     const bounds = selectionRect(event);
     const rect = viewport.getBoundingClientRect();
