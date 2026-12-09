@@ -143,6 +143,23 @@
   --warning: var(--design-warning, #ffd24a);
 }
 
+/* Flusso luminoso V3, dark only. These names are not wired to the live
+   surfaces yet: design-tokens.json still paints the board. Light and contrast
+   do not define them. See docs/bit-237-restyle-v3.md. */
+:root[data-theme="dark"] {
+  --v3-canvas: #040508;
+  --v3-surface: #0b0d12;
+  --v3-node: #0e1117;
+  --v3-node-border: #666c7a;
+  --v3-border: #2b313d;
+  --v3-text: #f5f7fb;
+  --v3-text-secondary: #a5acbb;
+  --v3-dot: #1f232c;
+  --v3-link: #8a92a3;
+  --v3-positive: #46e16b;
+  --v3-negative: #ff4134;
+}
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
