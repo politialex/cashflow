@@ -271,12 +271,20 @@ h3 { font-size: var(--font-sm); }
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--board-dot) 58%, transparent) 1px, transparent 1.2px);
-  background-position: var(--grid-x, 0px) var(--grid-y, 0px);
-  background-size: var(--grid-screen, 20px) var(--grid-screen, 20px);
+  isolation: isolate;
   cursor: grab;
   touch-action: none;
   background-color: var(--canvas);
+}
+.board-viewport::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--grid-screen, 20px));
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--board-dot) 58%, transparent) 1px, transparent 1.2px)
+    0 0 / var(--grid-screen, 20px) var(--grid-screen, 20px);
+  transform: translate3d(var(--grid-x, 0px), var(--grid-y, 0px), 0);
 }
 @media (hover: hover) and (pointer: fine) {
   .board-viewport::before {

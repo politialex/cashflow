@@ -35,7 +35,7 @@ try {
     const view = element.ownerDocument.defaultView;
     const glow = view.getComputedStyle(element, '::before');
     return {
-      base: view.getComputedStyle(element).backgroundImage,
+      base: view.getComputedStyle(element, '::after').backgroundImage,
       glow: glow.opacity,
       mask: glow.maskImage,
     };
