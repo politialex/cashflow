@@ -259,6 +259,7 @@ try {
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
+  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
 
   const account = page.locator('.board-node[data-type="bank"]');
@@ -281,6 +282,7 @@ try {
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
+  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
   assert.equal(await accountBalance.textContent(), forecast);
   await account.press('Enter');
   await page.getByText('Saldo rilevato', { exact: true }).click();
@@ -316,6 +318,7 @@ try {
   assert.equal(await balanceCents(), initialBalance - 5_000);
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
+  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
   assert.equal(await balanceCents(), initialBalance - 5_000);
   await income.press('Enter');
   await page.locator('#quick-flow').fill('2450');
@@ -347,6 +350,7 @@ try {
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
+  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
 
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
@@ -462,6 +466,7 @@ try {
   await page.locator('#board-undo').click();
   await variantTab.and(page.locator('[aria-selected="true"]')).waitFor();
   await page.reload();
+  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
   await page.locator('#open-table').click();
   await page.getByText('Confronto con il riferimento').click();
   assert.match(await page.locator('#scenario-comparison-caption').textContent(), /^Demo · /);
