@@ -101,6 +101,13 @@ const QuickEditor = memo(function QuickEditor() {
               <dt>Differenza rispetto alla previsione</dt><dd id="quick-reconciliation-difference"></dd>
             </dl>
           </div>
+          <div className="field">
+            <label htmlFor="quick-observed-movements">Movimenti verificati (€)</label>
+            <textarea id="quick-observed-movements" name="observedMovements" rows="3" data-private-input="" aria-describedby="quick-observed-movements-help" />
+            <p id="quick-observed-movements-help" className="field-help">Una riga per movimento: AAAA-MM-GG; importo con segno; descrizione facoltativa. Il salvataggio sostituisce l’elenco di questo conto. I dati restano nel browser e non modificano la previsione.</p>
+            <output id="quick-observed-movements-count" className="field-help" htmlFor="quick-observed-movements" />
+          </div>
+          <button type="submit">Salva saldo e movimenti</button>
         </details>
         <div id="quick-flow-field" className="field"><label htmlFor="quick-flow">Importo del flusso (€)</label><input id="quick-flow" data-private-input="" name="flow" inputMode="decimal" aria-describedby="quick-flow-help" /><p id="quick-flow-help" className="field-help">+ entrata, − uscita</p></div>
         <label id="quick-share-toggle-field" htmlFor="quick-share-enabled" hidden><input id="quick-share-enabled" type="checkbox" /> Spesa condivisa</label>
