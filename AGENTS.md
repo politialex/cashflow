@@ -65,7 +65,7 @@ Creazione nodo: fade + scale da 0,96 a 1, 180 ms, curva enter, senza salita di 6
 
 Il cronometro “JS work” intorno a `setCamera` **non** è il gate: non misura React, layout, raster o paint. Il gate è in `scripts/check-board-browser.js` e legge una traccia Chrome DevTools.
 
-1. Seminare 50 nodi **prima** di avviare la traccia (`seedPerformanceBoard(50)`). Non includere il seed nella finestra tracciata.
+1. Seminare 50 nodi **prima** di avviare la traccia (`seedPerformanceBoard(50)`). Non includere il seed nella finestra tracciata. Fai anche un pan di riscaldamento, sempre fuori dalla traccia: i primi frame dopo i 50 nodi sono un raster a freddo e non sono il pan a regime.
 2. `Tracing.start` con le categorie `devtools.timeline`, `disabled-by-default-devtools.timeline`, `disabled-by-default-devtools.timeline.frame`.
 3. Per circa 480 ms chiamare `setCamera` dentro `requestAnimationFrame` (pan di qualche pixel a frame). Poi `Tracing.end`.
 4. Per ogni coppia di eventi `BeginFrame` (`ph === 'I'`), sommare le slice `ph === 'X'` (durata in microsecondi) che cadono nell’intervallo:
