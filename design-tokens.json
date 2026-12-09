@@ -2,19 +2,19 @@
   "version": 1,
   "themes": {
     "dark": {
-      "canvas": "#000000",
-      "surface": "#050505",
-      "surface-elevated": "#171717",
+      "canvas": "#040508",
+      "surface": "#0b0d12",
+      "surface-elevated": "#0e1117",
       "surface-selected": "#333333",
-      "text": "#ffffff",
-      "text-secondary": "#b8b8b8",
+      "text": "#f5f7fb",
+      "text-secondary": "#a5acbb",
       "interactive": "#fca311",
       "interactive-hover": "#ffc264",
       "accent-ink": "#000000",
       "focus": "#ffffff",
-      "border": "#303030",
-      "border-strong": "#777777",
-      "connection": "#737373",
+      "border": "#2b313d",
+      "border-strong": "#666c7a",
+      "connection": "#8a92a3",
       "positive": "#46e16b",
       "negative": "#ff4134",
       "warning": "#ffc44d",
@@ -23,7 +23,7 @@
       "income": "#46e16b",
       "expense": "#ff4134",
       "deposit": "#5b9dff",
-      "canvas-dot": "#535353"
+      "canvas-dot": "#1f232c"
     },
     "light": {
       "canvas": "#e8eaee",
