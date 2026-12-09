@@ -5,63 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
-  <link rel="stylesheet" href="./public/styles.css?v=font-awesome">
-  <script src="./public/app.js?v=react-map-controls" type="module"></script>
+  <link rel="stylesheet" href="./public/styles.css?v=board-race">
+  <script src="./public/cashflow.js?v=board-race" type="module"></script>
 </head>
 <body>
-  <div id="desktop-required">
-    <div class="desktop-required-card">
-      <h2 id="desktop-required-title">Apri Cashflow su uno schermo più grande</h2>
-      <p id="desktop-required-help">La board richiede una finestra larga almeno 1024 pixel.</p>
-    </div>
+  <div id="desktop-required"></div>
+  <div id="starting-grid" role="status" aria-label="Caricamento board">
+    <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
   </div>
-  <a class="skip-link" href="#board-viewport">Vai alla board</a>
-  <header id="board-header" class="site-header"></header>
-
-  <main>
-    <h1 class="visually-hidden">Cashflow Studio: board dei flussi</h1>
-    <section id="scenario-panel" class="workspace" role="tabpanel" aria-label="Mappa dei flussi finanziari">
-      <aside id="nodes-panel" class="nodes-panel" aria-labelledby="nodes-heading" hidden>
-        <h2 id="nodes-heading" class="visually-hidden">Elementi</h2>
-        <p id="node-list-empty" class="empty-copy">Aggiungi conti, entrate e spese. Compariranno qui.</p>
-        <div id="node-list" class="node-list"></div>
-      </aside>
-
-      <div class="board-surface">
-        <div id="board-viewport" class="board-viewport" role="application" aria-label="Canvas finanziario" aria-describedby="canvas-keyboard-help" tabindex="0">
-          <p id="canvas-keyboard-help" class="visually-hidden">Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.</p>
-          <div id="board-canvas" class="board-canvas">
-            <svg id="board-edges" aria-label="Collegamenti" xmlns="http://www.w3.org/2000/svg"></svg>
-            <div id="board-nodes" role="group" aria-label="Nodi"></div>
-          </div>
-          <div id="board-selection-box" class="selection-box" aria-hidden="true" hidden></div>
-          <div id="board-empty" class="board-empty"><span aria-hidden="true">＋</span><strong>Costruisci il tuo flusso</strong><p>Doppio click qui oppure usa Aggiungi.</p></div>
-        </div>
-        <p id="board-status" role="status" aria-live="polite"></p>
-        <div id="board-map-controls" class="zoom-controls" role="group" aria-label="Navigazione della board">
-          <output id="zoom-level" aria-label="Livello di zoom">100%</output>
-        </div>
-        <div id="board-toolbar" class="board-tools" role="group" aria-label="Azioni della board"></div>
-        <button id="open-simulation" class="simulation-control" type="button" aria-expanded="false" aria-controls="canvas-simulation"><span class="fa-icon fa-play" aria-hidden="true"></span>Simula</button>
-        <section id="canvas-simulation" aria-label="Simulazione sulla board" hidden></section>
-
-      </div>
-
-    </section>
-  </main>
-
-  <div id="scenario-actions" popover="auto" role="group" aria-label="Azioni per lo scenario"></div>
-
-  <div id="scenario-editor" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="scenario-editor-title"></div>
-
-  <div id="quick-editor" class="context-popover" popover="manual" role="dialog" aria-labelledby="quick-title"></div>
-
-  <div id="new-node-dialog" class="context-popover" popover="manual" role="dialog" aria-labelledby="new-node-title"></div>
-
-  <div id="backup" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="backup-heading"></div>
-
-  <div id="currency-view" class="anchored-popover" popover="manual" role="dialog" aria-labelledby="currency-heading"></div>
-
-  <section id="simulation" class="sim-panel" aria-labelledby="simulation-heading" hidden></section>
+  <div id="root" inert></div>
 </body>
 </html>

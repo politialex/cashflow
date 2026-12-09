@@ -36,7 +36,7 @@ function BoardShell({ desktop, empty, targets, session, simulationView, themeNam
 export function mountBoardShell({ desktop, empty, session, simulationView }) {
   const targets = Object.fromEntries([
     'board-header', 'board-toolbar', 'scenario-actions', 'scenario-editor',
-    'quick-editor', 'new-node-dialog', 'backup', 'currency-view', 'simulation', 'board-map-controls', 'canvas-simulation',
+    'quick-editor', 'new-node-dialog', 'backup', 'currency-view', 'simulation',
   ].map((id) => [id, document.getElementById(id)]));
   const root = createRoot(document.createElement('div'));
   desktop.replaceChildren();

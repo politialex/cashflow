@@ -101,6 +101,13 @@ const QuickEditor = memo(function QuickEditor() {
               <dt>Differenza rispetto alla previsione</dt><dd id="quick-reconciliation-difference"></dd>
             </dl>
           </div>
+          <div className="field">
+            <label htmlFor="quick-observed-movements">Movimenti verificati (€)</label>
+            <textarea id="quick-observed-movements" name="observedMovements" rows="3" data-private-input="" aria-describedby="quick-observed-movements-help" />
+            <p id="quick-observed-movements-help" className="field-help">Una riga per movimento: AAAA-MM-GG; importo con segno; descrizione facoltativa. Il salvataggio sostituisce l’elenco di questo conto. I dati restano nel browser e non modificano la previsione.</p>
+            <output id="quick-observed-movements-count" className="field-help" htmlFor="quick-observed-movements" />
+          </div>
+          <button type="submit">Salva saldo e movimenti</button>
         </details>
         <div id="quick-flow-field" className="field"><label htmlFor="quick-flow">Importo del flusso (€)</label><input id="quick-flow" data-private-input="" name="flow" inputMode="decimal" aria-describedby="quick-flow-help" /><p id="quick-flow-help" className="field-help">+ entrata, − uscita</p></div>
         <label id="quick-share-toggle-field" htmlFor="quick-share-enabled" hidden><input id="quick-share-enabled" type="checkbox" /> Spesa condivisa</label>
@@ -223,47 +230,9 @@ const CurrencyPopover = memo(function CurrencyPopover() {
   </>;
 });
 
-const MapControls = memo(function MapControls() {
-  return <>
-    <div className="zoom-pair">
-      <button id="zoom-in" className="icon-button" type="button" aria-label="Aumenta zoom"><span className="fa-icon fa-plus" aria-hidden="true" /></button>
-      <button id="zoom-out" className="icon-button" type="button" aria-label="Riduci zoom"><span className="fa-icon fa-minus" aria-hidden="true" /></button>
-    </div>
-    <button id="fit-view" className="icon-button" type="button" aria-label="Adatta la vista a tutti i nodi" title="Adatta la vista a tutti i nodi">
-      <span className="fa-icon fa-crosshairs" aria-hidden="true"></span>
-    </button>
-    <button id="toggle-fullscreen" className="icon-button" type="button" aria-label="Schermo intero" aria-pressed="false" title="Attiva schermo intero">
-      <span className="fa-icon fa-expand fullscreen-enter" aria-hidden="true"></span><span className="fa-icon fa-compress fullscreen-exit" aria-hidden="true"></span>
-    </button>
-  </>;
-});
-
-const CanvasSimulationControls = memo(function CanvasSimulationControls() {
-  return <>
-    <details id="canvas-sim-options">
-      <summary>Periodi e dettagli</summary>
-      <div className="simulation-options">
-        <button id="add-simulation-period" type="button">+ Simula periodo</button>
-        <button id="simulation-details" type="button" aria-controls="simulation" aria-expanded="false">Dettagli</button>
-        <div id="canvas-sim-extra"></div>
-      </div>
-    </details>
-    <div className="simulation-range">
-      <span className="fa-icon fa-calendar-days" aria-hidden="true"></span>
-      <div className="simulation-month"><input id="canvas-sim-start" type="month" aria-label="Mese iniziale" /></div>
-      <span className="simulation-arrow" aria-hidden="true">→</span>
-      <div id="canvas-sim-targets"></div>
-      <button id="close-canvas-simulation" className="icon-button" type="button" aria-label="Chiudi simulazione sulla board"><span className="fa-icon fa-xmark" aria-hidden="true"></span></button>
-    </div>
-    <p id="canvas-sim-status" className="field-help visually-hidden" role="status"></p>
-  </>;
-});
-
 export function renderBoardChrome(targets, session) {
   return [
     createPortal(<BoardHeader session={session} />, targets['board-header'], 'board-header'),
-    createPortal(<MapControls />, targets['board-map-controls'], 'board-map-controls'),
-    createPortal(<CanvasSimulationControls />, targets['canvas-simulation'], 'canvas-simulation'),
     createPortal(<BoardToolbar session={session} />, targets['board-toolbar'], 'board-toolbar'),
     createPortal(<ScenarioActions />, targets['scenario-actions'], 'scenario-actions'),
     createPortal(<ScenarioEditor />, targets['scenario-editor'], 'scenario-editor'),

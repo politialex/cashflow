@@ -266,6 +266,14 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
         return { ...current, activeId: id };
       });
     },
+    restoreScenario(entry, index) {
+      return update((current) => {
+        if (current.scenarios.some(({ id }) => id === entry.id)) throw new Error('Scenario già presente.');
+        const scenarios = current.scenarios.slice();
+        scenarios.splice(index, 0, structuredClone(entry));
+        return { ...current, activeId: entry.id, scenarios };
+      });
+    },
     deleteScenario(id) {
       return update((current) => {
         scenario(id, current);

@@ -24,6 +24,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('cashflow-studio.theme.v1', 'light'));
   await page.goto('http://127.0.0.1:' + port);
 
+  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
   const empty = page.locator('#board-empty .cf-shell-empty');
   await empty.waitFor();
   assert.equal(await empty.locator('strong').textContent(), 'Costruisci il tuo flusso');
@@ -32,17 +33,36 @@ try {
   assert.equal(await page.locator('#toggle-theme, #theme-picker').count(), 0);
   const gridStyle = () => page.locator('.board-viewport').evaluate((element) => {
     const view = element.ownerDocument.defaultView;
-    return { base: view.getComputedStyle(element).backgroundImage,
-      glow: view.getComputedStyle(element, '::before').opacity };
+    const glow = view.getComputedStyle(element, '::before');
+    return {
+      base: view.getComputedStyle(element, '::after').backgroundImage,
+      glow: glow.opacity,
+      mask: glow.maskImage,
+    };
   });
   const plus = page.locator('#zoom-in .fa-plus');
   assert.match(await plus.evaluate((element) => element.ownerDocument.defaultView.getComputedStyle(element).maskImage), /data:image\/svg\+xml/);
+  await page.evaluate(() => {
+    const element = globalThis.document.querySelector('.board-viewport');
+    const rect = element.getBoundingClientRect();
+    element.dispatchEvent(new globalThis.PointerEvent('pointermove', {
+      bubbles: true, pointerId: 7, pointerType: 'touch', clientX: rect.left + 80, clientY: rect.top + 120,
+    }));
+  });
+  await page.evaluate(() => new Promise((resolve) => {
+    globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
+  }));
+  assert.equal(await page.locator('.board-viewport.has-grid-pointer').count(), 0);
   const idle = await gridStyle();
   assert.match(idle.base, /radial-gradient/);
   assert.equal(idle.glow, '0');
   await page.mouse.move(1100, 500);
   await page.locator('.board-viewport.has-grid-pointer').waitFor();
-  assert.deepEqual(await gridStyle(), { base: idle.base, glow: '1' });
+  await page.waitForFunction(() => globalThis.getComputedStyle(globalThis.document.querySelector('.board-viewport'), '::before').opacity === '1');
+  const hover = await gridStyle();
+  assert.match(hover.base, /radial-gradient/);
+  assert.equal(hover.glow, '1');
+  assert.match(hover.mask, /radial-gradient/);
   await page.setViewportSize({ width: 900, height: 900 });
   await page.locator('#desktop-required .cf-desktop-message').waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -113,6 +133,16 @@ try {
   await page.keyboard.press('Control+z');
   await depositEdge.waitFor();
 
+  await depositEdge.press('Enter');
+  await page.locator('#quick-delete').click();
+  await depositEdge.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
+  await depositEdge.waitFor();
+  await page.locator('#board-redo').click();
+  await depositEdge.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
+  await depositEdge.waitFor();
+
   const edge = page.locator('.edge-group').first();
   await edge.press('Enter');
   const editor = page.locator('#quick-editor:popover-open');
@@ -143,8 +173,16 @@ try {
       const rect = element.getBoundingClientRect();
       return [point.x - rect.left + 'px', point.y - rect.top + 'px'];
     }, { x, y });
+    await viewport.evaluate(async (element, point) => {
+      const read = () => ['--mx', '--my'].map((name) => element.style.getPropertyValue(name));
+      const deadline = performance.now() + 1000;
+      while (read().join('|') !== point.join('|')) {
+        if (performance.now() > deadline) throw new Error('grid pointer ' + read().join('|') + ' !== ' + point.join('|'));
+        await new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+      }
+    }, expected);
     const actual = await viewport.evaluate((element) =>
-      ['--grid-pointer-x', '--grid-pointer-y'].map((name) => element.style.getPropertyValue(name)));
+      ['--mx', '--my'].map((name) => element.style.getPropertyValue(name)));
     assert.deepEqual(actual, expected);
   };
   await page.locator('#zoom-in').click();
@@ -213,11 +251,11 @@ try {
   await backupFile.setInputFiles(snapshotPath);
   await page.getByText('Backup valido.', { exact: true }).waitFor();
   await restore.press('Enter');
-  await page.locator('#cancel-restore').press('Enter');
-  assert.equal(await movedCard.evaluate((element) => element.style.left), changedPosition);
-  await restore.press('Enter');
-  await page.locator('#confirm-restore').press('Enter');
   await backup.waitFor({ state: 'hidden' });
+  assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
+  await page.locator('#board-undo').click();
+  assert.equal(await movedCard.evaluate((element) => element.style.left), changedPosition);
+  await page.locator('#board-redo').click();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
   await page.reload();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
@@ -229,7 +267,16 @@ try {
   await page.getByText('Saldo rilevato', { exact: true }).click();
   await page.locator('#quick-observed-date').fill('2026-06-15');
   await page.locator('#quick-observed-balance').fill('1234,56');
-  await page.locator('#quick-observed-balance').press('Enter');
+  const observedMovements = page.locator('#quick-observed-movements');
+  const movements = '2026-06-10; -12,50; Spesa demo\n2026-06-12; +50,00; Entrata demo';
+  const saveObservation = page.getByRole('button', { name: 'Salva saldo e movimenti' });
+  await observedMovements.fill('2026-06-99; -12,50; Spesa demo');
+  await saveObservation.click();
+  assert.equal(await observedMovements.getAttribute('aria-invalid'), 'true');
+  await observedMovements.fill(movements);
+  await observedMovements.dispatchEvent('change');
+  await page.getByText('2 movimenti pronti.', { exact: true }).waitFor();
+  await saveObservation.click();
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
@@ -238,6 +285,7 @@ try {
   await page.getByText('Saldo rilevato', { exact: true }).click();
   assert.equal(await page.locator('#quick-observed-date').inputValue(), '2026-06-15');
   assert.equal(await page.locator('#quick-observed-balance').inputValue(), '1234,56');
+  assert.equal(await observedMovements.inputValue(), movements.replace('+50,00', '50,00'));
   const forecastAtSnapshot = page.locator('#quick-reconciliation-forecast');
   await forecastAtSnapshot.waitFor();
   assert.equal(await forecastAtSnapshot.textContent(), forecast);
@@ -345,7 +393,7 @@ try {
     await page.emulateMedia({ reducedMotion });
     const animated = await page.evaluate(async () => {
       const doc = globalThis.document;
-      const { mountBoardCards, mountBoardEdges } = await import(new URL('public/simulation-month-picker.js', doc.baseURI).href);
+      const { mountBoardCards, mountBoardEdges } = await import(new URL('public/cashflow.js', doc.baseURI).href);
       const fixture = doc.createElement('div');
       fixture.style.cssText = 'position:fixed;left:-1000px;top:0';
       const cards = doc.createElement('div');
@@ -362,13 +410,39 @@ try {
           strokePath: 'M 0 0 L 9 4', arrowPoints: '8,3 10,5 8,5' }],
         bindEdge: finish, writeAmount: finish,
       });
-      const result = [cards.querySelector('article'), edges.querySelector('.board-edge')]
-        .map((element) => element.getAnimations().length > 0);
+      const article = cards.querySelector('article');
+      const path = edges.querySelector('.board-edge');
+      const sample = () => ({
+        transform: globalThis.getComputedStyle(article).transform,
+        dash: path.style.strokeDasharray || path.getAttribute('stroke-dasharray'),
+        nodeAnims: article.getAnimations().length,
+        edgeAnims: path.getAnimations().length,
+      });
+      const before = sample();
+      await new Promise((resolve) => { globalThis.setTimeout(resolve, 90); });
+      const after = sample();
+      const anims = article.getAnimations().map((animation) => ({
+        play: animation.playState,
+        frames: animation.effect?.getKeyframes?.(),
+      }));
       fixture.remove();
-      return result;
+      return { before, after, anims };
     });
-    const expected = reducedMotion === 'no-preference';
-    assert.deepEqual(animated, [expected, expected], reducedMotion);
+    if (reducedMotion === 'reduce') {
+      assert.equal(animated.before.transform, 'none', reducedMotion);
+      assert.equal(animated.before.dash, null, reducedMotion);
+      assert.equal(animated.after.dash, null, reducedMotion);
+      assert.equal(animated.before.edgeAnims, 0, reducedMotion);
+      assert.ok(animated.before.nodeAnims > 0, reducedMotion);
+      assert.equal(animated.anims.some((animation) => animation.frames?.some((frame) => frame.transform)), false, reducedMotion);
+    } else {
+      const scale = animated.anims.find((animation) => animation.frames?.some((frame) => String(frame.transform || '').includes('scale')));
+      assert.ok(scale, reducedMotion);
+      assert.match(String(scale.frames[0].transform), /scale\(0\.96\)/, reducedMotion);
+      assert.match(String(scale.frames.at(-1).transform), /scale\(1\)/, reducedMotion);
+      assert.equal(animated.before.dash, '0 1', reducedMotion);
+      assert.notEqual(animated.after.dash, animated.before.dash, reducedMotion);
+    }
   }
   await page.locator('#close-simulation').click();
   await page.locator('#scenario-options').click();
@@ -376,6 +450,16 @@ try {
   await page.locator('#scenario-name').fill('Variante demo');
   await page.locator('#scenario-save').click();
   await page.getByRole('tab', { name: 'Variante demo' }).and(page.locator('[aria-selected="true"]')).waitFor();
+  const variantTab = page.getByRole('tab', { name: 'Variante demo' });
+  await page.locator('#scenario-options').click();
+  await page.locator('#scenario-delete').click();
+  await variantTab.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
+  await variantTab.waitFor();
+  await page.locator('#board-redo').click();
+  await variantTab.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
+  await variantTab.and(page.locator('[aria-selected="true"]')).waitFor();
   await page.reload();
   await page.locator('#open-table').click();
   await page.getByText('Confronto con il riferimento').click();
@@ -384,6 +468,60 @@ try {
   const [reference, variant, difference] = await totals.locator('td').allTextContents();
   assert.equal(reference, variant);
   assert.match(difference, /^0,00/);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const perf = await page.evaluate(async () => {
+    const store = globalThis.__cashflowStore;
+    const stats = (samples) => {
+      const sorted = [...samples].sort((a, b) => a - b);
+      const pick = (quantile) => sorted[Math.min(sorted.length - 1, Math.floor(quantile * (sorted.length - 1)))];
+      return {
+        n: sorted.length,
+        median: Number(pick(0.5).toFixed(2)),
+        p95: Number(pick(0.95).toFixed(2)),
+        max: Number(sorted.at(-1).toFixed(2)),
+      };
+    };
+    const frames = (ms, step) => new Promise((resolve) => {
+      const gaps = [];
+      const work = [];
+      let last = performance.now();
+      const start = last;
+      const tick = (now) => {
+        const began = performance.now();
+        step?.(now);
+        work.push(performance.now() - began);
+        gaps.push(now - last);
+        last = now;
+        if (now - start < ms) globalThis.requestAnimationFrame(tick);
+        else resolve({ gaps: stats(gaps.slice(1)), work: stats(work.slice(1)) });
+      };
+      globalThis.requestAnimationFrame(tick);
+    });
+    await frames(120, () => {
+      const camera = store.getCamera();
+      store.setCamera({ ...camera, x: camera.x - 4, y: camera.y - 2 }, false);
+    });
+    store.closePanel();
+    store.seedPerformanceBoard(50);
+    await frames(80);
+    const pan = await frames(480, () => {
+      const camera = store.getCamera();
+      store.setCamera({ ...camera, x: camera.x - 8, y: camera.y - 4 }, false);
+    });
+    store.introduceMeasuredNode();
+    const create = await frames(320);
+    store.nudgeMeasuredBalance();
+    const roll = await frames(320);
+    return { pan, create, roll, nodes: store.getSnapshot().board.nodes.length };
+  });
+  console.log('Frame times (ms) with ' + perf.nodes + ' nodes. Work gate 16.7; gap is the refresh interval:', JSON.stringify(perf));
+  for (const [name, sample] of [['pan', perf.pan], ['create', perf.create], ['roll', perf.roll]]) {
+    // Idle Chrome in this environment already spaces animation frames 16.6–16.8ms apart,
+    // so a gap p95 of 17ms is that clock (a dropped frame is about 33ms). The 16.7ms gate
+    // is the JavaScript that runs inside the frame.
+    assert.ok(sample.work.p95 <= 16.7, name + ' work p95 ' + sample.work.p95 + 'ms vs 16.7');
+    assert.ok(sample.gaps.p95 < 33, name + ' gap p95 ' + sample.gaps.p95 + 'ms dropped a frame');
+  }
   assert.deepEqual(errors, []);
   console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, backup, projection table and motion.');
 } finally {

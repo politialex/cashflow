@@ -89,6 +89,18 @@ function validateBoard(board, months) {
       dateParts(node.balanceSnapshot.date);
       validateCents(node.balanceSnapshot.balanceCents, -MAX_CENTS, 'Saldo rilevato');
     }
+    if (node.observedMovements !== undefined) {
+      if (!accountTypes.has(node.type) || !Array.isArray(node.observedMovements)) {
+        throw new RangeError('I movimenti verificati si applicano solo ai conti.');
+      }
+      for (const movement of node.observedMovements) {
+        dateParts(movement?.date);
+        validateCents(movement.amountCents, -MAX_CENTS, 'Importo del movimento');
+        if (typeof movement.description !== 'string' || /[\r\n]/.test(movement.description)) {
+          throw new RangeError('Descrizione del movimento non valida.');
+        }
+      }
+    }
     validateCents(node.monthlyInCents, 0, 'Entrata mensile');
     validateCents(node.monthlyOutCents, 0, 'Uscita mensile');
     validatePercentage(node.annualRate, -100, 'Tasso annuo');
