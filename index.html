@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d0d">
   <title>Cashflow Studio</title>
-  <link rel="stylesheet" href="./public/styles.css?v=react-app">
-  <script src="./public/cashflow.js?v=react-app" type="module"></script>
+  <link rel="stylesheet" href="./public/styles.css?v=board-race">
+  <script src="./public/cashflow.js?v=board-race" type="module"></script>
 </head>
 <body>
   <div id="desktop-required"></div>
-  <div id="root"></div>
+  <div id="starting-grid" role="status" aria-label="Caricamento board">
+    <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+  </div>
+  <div id="root" inert></div>
 </body>
 </html>

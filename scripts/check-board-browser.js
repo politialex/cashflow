@@ -24,6 +24,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('cashflow-studio.theme.v1', 'light'));
   await page.goto('http://127.0.0.1:' + port);
 
+  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
   const empty = page.locator('#board-empty .cf-shell-empty');
   await empty.waitFor();
   assert.equal(await empty.locator('strong').textContent(), 'Costruisci il tuo flusso');
@@ -53,13 +54,13 @@ try {
   }));
   assert.equal(await page.locator('.board-viewport.has-grid-pointer').count(), 0);
   const idle = await gridStyle();
-  assert.equal(idle.base, 'none');
+  assert.match(idle.base, /radial-gradient/);
   assert.equal(idle.glow, '0');
   await page.mouse.move(1100, 500);
   await page.locator('.board-viewport.has-grid-pointer').waitFor();
   await page.waitForFunction(() => globalThis.getComputedStyle(globalThis.document.querySelector('.board-viewport'), '::before').opacity === '1');
   const hover = await gridStyle();
-  assert.equal(hover.base, 'none');
+  assert.match(hover.base, /radial-gradient/);
   assert.equal(hover.glow, '1');
   assert.match(hover.mask, /radial-gradient/);
   await page.setViewportSize({ width: 900, height: 900 });
@@ -130,6 +131,16 @@ try {
   assert.equal(await reconnected.locator('.edge-label').textContent(), depositAmount);
   assert.equal(await reconnected.evaluate((element) => element.ownerDocument.activeElement === element), true);
   await page.keyboard.press('Control+z');
+  await depositEdge.waitFor();
+
+  await depositEdge.press('Enter');
+  await page.locator('#quick-delete').click();
+  await depositEdge.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
+  await depositEdge.waitFor();
+  await page.locator('#board-redo').click();
+  await depositEdge.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
   await depositEdge.waitFor();
 
   const edge = page.locator('.edge-group').first();
@@ -240,11 +251,11 @@ try {
   await backupFile.setInputFiles(snapshotPath);
   await page.getByText('Backup valido.', { exact: true }).waitFor();
   await restore.press('Enter');
-  await page.locator('#cancel-restore').press('Enter');
-  assert.equal(await movedCard.evaluate((element) => element.style.left), changedPosition);
-  await restore.press('Enter');
-  await page.locator('#confirm-restore').press('Enter');
   await backup.waitFor({ state: 'hidden' });
+  assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
+  await page.locator('#board-undo').click();
+  assert.equal(await movedCard.evaluate((element) => element.style.left), changedPosition);
+  await page.locator('#board-redo').click();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
   await page.reload();
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
@@ -439,6 +450,16 @@ try {
   await page.locator('#scenario-name').fill('Variante demo');
   await page.locator('#scenario-save').click();
   await page.getByRole('tab', { name: 'Variante demo' }).and(page.locator('[aria-selected="true"]')).waitFor();
+  const variantTab = page.getByRole('tab', { name: 'Variante demo' });
+  await page.locator('#scenario-options').click();
+  await page.locator('#scenario-delete').click();
+  await variantTab.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
+  await variantTab.waitFor();
+  await page.locator('#board-redo').click();
+  await variantTab.waitFor({ state: 'detached' });
+  await page.locator('#board-undo').click();
+  await variantTab.and(page.locator('[aria-selected="true"]')).waitFor();
   await page.reload();
   await page.locator('#open-table').click();
   await page.getByText('Confronto con il riferimento').click();

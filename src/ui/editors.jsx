@@ -474,15 +474,7 @@ export function BackupPopover({ store, snap }) {
         h('input', { id: 'backup-file', ref: fileRef, type: 'file', accept: '.json,application/json', 'aria-describedby': 'backup-help', disabled, onChange: (event) => store.readBackupFile(event.target.files?.[0]) }),
         h('p', { id: 'backup-help', className: 'field-help' }, 'Il ripristino sostituisce la board corrente.')),
       h('div', { className: 'editor-actions' },
-        h('button', { id: 'restore-backup', type: 'button', disabled: disabled || !snap.backupPending, hidden: snap.backupConfirm, onClick: () => store.askRestore() }, 'Ripristina board')),
-      h('div', { id: 'backup-confirm', className: 'backup-confirm', role: 'group', 'aria-labelledby': 'backup-confirm-text', hidden: !snap.backupConfirm },
-        h('p', { id: 'backup-confirm-text' }, snap.backupPending ? store.describeRestore(snap.backupFileName, snap.backupPending.nodes.length) : ''),
-        h('p', { className: 'field-help' }, 'Prima di continuare, scarica un backup della board corrente.'),
-        h('div', { className: 'editor-actions' },
-          h('button', { id: 'export-backup-before', type: 'button', disabled, onClick: () => { store.downloadBackup(); store.setBackupStatus('Backup della board corrente scaricato.'); } }, 'Scarica backup attuale')),
-        h('div', { className: 'editor-actions' },
-          h('button', { id: 'confirm-restore', className: 'danger-solid-button', type: 'button', disabled, onClick: () => store.confirmRestore() }, 'Sostituisci board'),
-          h('button', { id: 'cancel-restore', type: 'button', disabled, onClick: () => { store.cancelRestore(); document.getElementById('restore-backup')?.focus(); } }, 'Annulla'))),
+        h('button', { id: 'restore-backup', type: 'button', disabled: disabled || !snap.backupPending, onClick: () => store.confirmRestore() }, 'Ripristina board')),
       h('p', { id: 'backup-status', className: 'field-help', role: 'status' }, snap.backupStatus)));
 }
 
