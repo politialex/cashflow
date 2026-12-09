@@ -68,7 +68,17 @@ export function createCashflowStore(session) {
     ready: false,
     enterNodes: new Set(),
     enterEdges: new Set(),
+    settle: null,
+    settleToken: 0,
   };
+
+  const cameraListeners = new Set();
+  let cameraSnapshot = state.camera;
+
+  function publishCamera() {
+    cameraSnapshot = state.camera;
+    for (const listener of cameraListeners) listener();
+  }
 
   function publish() {
     snapshot = {
@@ -83,6 +93,7 @@ export function createCashflowStore(session) {
       enterEdges: state.enterEdges,
     };
     for (const listener of listeners) listener();
+    publishCamera();
   }
 
   session.subscribe(() => {
@@ -203,7 +214,7 @@ export function createCashflowStore(session) {
   function setCamera(next, persist = true) {
     state.camera = next;
     if (persist) saveCamera();
-    publish();
+    publishCamera();
   }
 
   function visibleAreas(frame, overlays) {
@@ -259,7 +270,7 @@ export function createCashflowStore(session) {
       };
     }
     saveCamera();
-    publish();
+    publishCamera();
   }
 
   function fitSelection() {
@@ -288,7 +299,7 @@ export function createCashflowStore(session) {
     const worldY = (y - frame.top - state.camera.y) / oldZoom;
     state.camera = { zoom, x: x - frame.left - worldX * zoom, y: y - frame.top - worldY * zoom };
     saveCamera();
-    publish();
+    publishCamera();
   }
 
   function reveal(rect) {
@@ -310,7 +321,7 @@ export function createCashflowStore(session) {
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     state.camera = { ...state.camera, x: state.camera.x + dx, y: state.camera.y + dy };
     saveCamera();
-    publish();
+    publishCamera();
   }
 
   function worldFrom(clientX, clientY) {
@@ -473,14 +484,16 @@ export function createCashflowStore(session) {
     }
     if (!drag.firstMonth && Math.hypot(dx, dy) < 3) return;
     drag.firstMonth ??= simulateBoard(session.board, 1, state.projectionStart)[0];
-    drag.nodes = moveNodes(session.board.nodes, drag.selection, dx, dy);
+    drag.dx = dx;
+    drag.dy = dy;
+    drag.nodes = moveNodes(session.board.nodes, drag.selection, dx, dy, false);
     state.previewNodes = drag.nodes;
     publish();
   }
 
   function endNodeDrag(node, event) {
     if (drag?.kind !== 'node' || drag.id !== node.id || drag.pointerId !== event.pointerId) return;
-    const { nodes, selection, toggle, firstMonth } = drag;
+    const { nodes, selection, toggle, firstMonth, dx = 0, dy = 0 } = drag;
     drag = null;
     state.previewNodes = null;
     if (toggle) {
@@ -490,7 +503,21 @@ export function createCashflowStore(session) {
       session.selected = nodeSelection([...ids], node.id);
       setStatus(ids.size ? 'Nodi selezionati: ' + ids.size + '.' : 'Selezione rimossa.');
     } else if (nodes !== session.board.nodes) {
-      commit({ ...session.board, nodes }, selection, 'Posizione aggiornata.');
+      const snapped = moveNodes(session.board.nodes, selection, dx, dy, true);
+      const live = new Map(nodes.map((item) => [item.id, item]));
+      const placed = snapped === session.board.nodes ? session.board.nodes : snapped;
+      const settle = {};
+      for (const item of placed) {
+        const shown = live.get(item.id);
+        if (!shown) continue;
+        const ox = shown.x - item.x;
+        const oy = shown.y - item.y;
+        if (Math.abs(ox) >= 0.5 || Math.abs(oy) >= 0.5) settle[item.id] = { x: ox, y: oy };
+      }
+      state.settle = Object.keys(settle).length ? settle : null;
+      state.settleToken += 1;
+      if (snapped !== session.board.nodes) commit({ ...session.board, nodes: snapped }, selection, 'Posizione aggiornata.');
+      else publish();
     } else {
       session.selected = firstMonth ? selection : nodeSelection([node.id]);
       publish();
@@ -558,7 +585,7 @@ export function createCashflowStore(session) {
   function updatePan(event) {
     if (drag?.kind !== 'canvas') return;
     state.camera = { ...state.camera, x: drag.x + event.clientX - drag.startX, y: drag.y + event.clientY - drag.startY };
-    publish();
+    publishCamera();
   }
 
   function endPan() {
@@ -618,7 +645,7 @@ export function createCashflowStore(session) {
       y: centerY - measure.frame.top - (node.y + size.height / 2) * state.camera.zoom,
     };
     saveCamera();
-    publish();
+    publishCamera();
   }
 
   function displayCurrencyKey() {
@@ -776,6 +803,44 @@ export function createCashflowStore(session) {
       if (!snapshot) publish();
       return snapshot;
     },
+    subscribeCamera(listener) {
+      cameraListeners.add(listener);
+      return () => cameraListeners.delete(listener);
+    },
+    getCamera() {
+      return cameraSnapshot;
+    },
+    seedPerformanceBoard(count) {
+      const nodes = [];
+      for (let index = 0; index < count; index += 1) {
+        const node = makeNode(index % 5 === 0 ? 'source' : 'bank', 80 + (index % 10) * 180, 80 + Math.floor(index / 10) * 120);
+        node.name = 'Nodo ' + (index + 1);
+        if (node.type === 'bank') node.openingCents = 100000 + index * 1000;
+        nodes.push(node);
+      }
+      state.settle = null;
+      state.enterNodes = new Set();
+      state.enterEdges = new Set();
+      return commit({ nodes, transfers: [] }, null, 'Misura', false);
+    },
+    introduceMeasuredNode() {
+      const node = makeNode('expense', 220, 220);
+      node.name = 'Misura';
+      const marked = { nodes: [node.id] };
+      markEntering(marked);
+      const ok = commit({ nodes: [...session.board.nodes, node], transfers: session.board.transfers }, { kind: 'node', id: node.id }, 'Misura');
+      if (!ok) clearEntering(marked);
+      return ok;
+    },
+    nudgeMeasuredBalance() {
+      let nudged = false;
+      const nodes = session.board.nodes.map((node) => {
+        if (nudged || node.type !== 'bank') return node;
+        nudged = true;
+        return { ...node, openingCents: node.openingCents + 250000 };
+      });
+      return commit({ ...session.board, nodes }, session.selected, 'Misura');
+    },
     registerViewport(next) {
       viewportApi = next;
       if (!cameraRestored && next) {
@@ -783,7 +848,7 @@ export function createCashflowStore(session) {
         state.camera = { x: frame.width / 2 - WORLD.width / 2, y: frame.height / 2 - WORLD.height / 2, zoom: 1 };
         saveCamera();
         cameraRestored = true;
-        publish();
+        publishCamera();
       }
       return () => { if (viewportApi === next) viewportApi = null; };
     },

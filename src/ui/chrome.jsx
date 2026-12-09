@@ -1,6 +1,7 @@
-import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScenarioTabs } from '../scenario-tabs.js';
 import { TapButton } from './press.jsx';
+import { RollingNumber } from './rolling-number.jsx';
 
 function Icon({ name }) {
   return h('span', { className: 'fa-icon fa-' + name, 'aria-hidden': true });
@@ -151,7 +152,7 @@ export function BoardHeader({ store, snap, session }) {
       id: 'scenario-actions', ref: actionsRef, popover: 'auto', role: 'group', 'aria-label': 'Azioni per lo scenario',
     },
     h(TapButton, {
-      id: 'scenario-delete', className: 'danger-button', type: 'button', disabled: snap.scenarios.scenarios.length <= 1,
+      id: 'scenario-delete', className: 'danger-button menu-entry', type: 'button', disabled: snap.scenarios.scenarios.length <= 1,
       onClick: () => {
         actionsRef.current.hidePopover();
         optionsRef.current.focus({ preventScroll: true });
@@ -159,13 +160,13 @@ export function BoardHeader({ store, snap, session }) {
       },
     }, 'Elimina'),
     h(TapButton, {
-      id: 'scenario-copy', type: 'button', 'aria-haspopup': 'dialog', 'aria-controls': 'scenario-editor', 'aria-expanded': snap.scenarioEditor?.action === 'copy',
+      id: 'scenario-copy', className: 'menu-entry', type: 'button', 'aria-haspopup': 'dialog', 'aria-controls': 'scenario-editor', 'aria-expanded': snap.scenarioEditor?.action === 'copy',
       onClick: () => {
         actionsRef.current.hidePopover();
         store.openScenarioEditor('copy');
       },
     }, 'Duplica'),
-    h(TapButton, { id: 'scenario-rename', type: 'button', onClick: () => { actionsRef.current.hidePopover(); store.startRename(); } }, 'Rinomina')));
+    h(TapButton, { id: 'scenario-rename', className: 'menu-entry', type: 'button', onClick: () => { actionsRef.current.hidePopover(); store.startRename(); } }, 'Rinomina')));
 }
 
 export function BoardToolbar({ store, snap }) {
@@ -229,6 +230,7 @@ export function BoardToolbar({ store, snap }) {
 
 export function MapControls({ store, snap }) {
   const ref = useRef(null);
+  const camera = useSyncExternalStore(store.subscribeCamera, store.getCamera, store.getCamera);
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === document.documentElement);
@@ -250,8 +252,8 @@ export function MapControls({ store, snap }) {
   const label = centered ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
   return h('div', { id: 'board-map-controls', ref, className: 'zoom-controls', role: 'group', 'aria-label': 'Navigazione della board' },
     h('div', { className: 'zoom-pair' },
-      h(TapButton, { id: 'zoom-in', className: 'icon-button', type: 'button', 'aria-label': 'Aumenta zoom', onClick: () => store.setZoom(snap.camera.zoom + .15) }, h(Icon, { name: 'plus' })),
-      h(TapButton, { id: 'zoom-out', className: 'icon-button', type: 'button', 'aria-label': 'Riduci zoom', onClick: () => store.setZoom(snap.camera.zoom - .15) }, h(Icon, { name: 'minus' }))),
+      h(TapButton, { id: 'zoom-in', className: 'icon-button', type: 'button', 'aria-label': 'Aumenta zoom', onClick: () => store.setZoom(camera.zoom + .15) }, h(Icon, { name: 'plus' })),
+      h(TapButton, { id: 'zoom-out', className: 'icon-button', type: 'button', 'aria-label': 'Riduci zoom', onClick: () => store.setZoom(camera.zoom - .15) }, h(Icon, { name: 'minus' }))),
     h(TapButton, { id: 'fit-view', className: 'icon-button', type: 'button', 'aria-label': label, title: label, onClick: () => store.fitSelection() }, h(Icon, { name: 'crosshairs' })),
     h(TapButton, {
       id: 'toggle-fullscreen', className: 'icon-button', type: 'button', 'aria-label': 'Schermo intero',
@@ -270,7 +272,7 @@ export function MapControls({ store, snap }) {
         }
       },
     }, h('span', { className: 'fa-icon fa-expand fullscreen-enter', 'aria-hidden': true }), h('span', { className: 'fa-icon fa-compress fullscreen-exit', 'aria-hidden': true })),
-    h('output', { id: 'zoom-level', 'aria-label': 'Livello di zoom' }, Math.round(snap.camera.zoom * 100) + '%'));
+    h('output', { id: 'zoom-level', 'aria-label': 'Livello di zoom' }, Math.round(camera.zoom * 100) + '%'));
 }
 
 export function NodePanel({ store, snap, groups, money }) {
@@ -281,12 +283,16 @@ export function NodePanel({ store, snap, groups, money }) {
     h('div', { id: 'node-list', className: 'node-list' }, groups.map((group) => h('details', {
       key: group.key, 'data-group': group.key, className: 'node-list-group',
       open: open[group.key] ?? group.defaultOpen,
-      onToggle: (event) => setOpen((current) => ({ ...current, [group.key]: event.currentTarget.open })),
+      onToggle: (event) => {
+        const open = event.currentTarget?.open;
+        if (typeof open !== 'boolean') return;
+        setOpen((current) => ({ ...current, [group.key]: open }));
+      },
     },
     h('summary', null, group.title),
     h('div', { className: 'node-list-group-items' }, group.items.map((item) => {
       const amount = item.signed === null ? money(item.cents) : (item.signed < 0 ? '− ' : '+ ') + money(item.cents);
-      return h(TapButton, {
+      return h('button', {
         key: item.id + item.label, type: 'button', className: 'node-list-item', 'data-id': item.id, 'data-type': item.type,
         'aria-pressed': item.selected,
         onClick: () => {
@@ -298,6 +304,6 @@ export function NodePanel({ store, snap, groups, money }) {
       },
       h('span', { className: 'list-name' }, item.label),
       item.label !== item.name && h('span', { className: 'visually-hidden' }, item.name),
-      h('span', { className: item.amountClass, 'data-private-amount': '' }, snap.privacy ? '••••' : amount));
+      h('span', { className: item.amountClass, 'data-private-amount': '' }, h(RollingNumber, { value: snap.privacy ? '••••' : amount, resetKey: snap.activeId + (snap.privacy ? ':private' : '') })));
     }))))));
 }

@@ -26,21 +26,33 @@ function setMotionOrigin(popover, anchor) {
 
 const surfaceStyle = { transformOrigin: 'var(--cf-motion-origin, left top)' };
 
-export const presenceMotion = {
-  initial: { opacity: 0, scale: 0.96 },
-  animate: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.98 },
-  transition: transition.base,
-  style: surfaceStyle,
-};
-
-export function anchoredMotion(open) {
+function popoverFrame(open) {
+  const reduced = prefersReducedMotion();
+  const leaving = open === false;
+  if (reduced) {
+    return {
+      initial: { opacity: 0 },
+      animate: leaving ? { opacity: 0 } : { opacity: 1 },
+      exit: { opacity: 0, transition: transition.exit },
+      transition: leaving ? transition.exit : transition.enter,
+      style: surfaceStyle,
+    };
+  }
   return {
-    initial: false,
-    animate: open ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 },
-    transition: transition.base,
+    initial: { opacity: 0, scale: 0.98 },
+    animate: leaving ? { opacity: 0, scale: 0.98 } : { opacity: 1, scale: 1 },
+    exit: { opacity: 0, scale: 0.98, transition: transition.exit },
+    transition: leaving ? transition.exit : transition.enter,
     style: surfaceStyle,
   };
+}
+
+export function presenceMotion() {
+  return popoverFrame(true);
+}
+
+export function anchoredMotion(open) {
+  return { ...popoverFrame(open), initial: false };
 }
 
 function useClosedHider(open, ref) {
@@ -69,7 +81,7 @@ export function QuickEditor({ store, snap }) {
     const pop = ref.current;
     const timer = setTimeout(() => {
       if (pop.matches(':popover-open')) pop.hidePopover();
-    }, prefersReducedMotion() ? 0 : duration.base * 1000);
+    }, prefersReducedMotion() ? 0 : duration.fast * 1000);
     return () => clearTimeout(timer);
   }, [open]);
   const [positionOpen, setPositionOpen] = useState(false);
@@ -169,10 +181,7 @@ export function QuickEditor({ store, snap }) {
     privacy && props.priv && h('span', { className: 'private-amount-placeholder' }, 'Valore nascosto'),
     help && h('p', { id: help, className: 'field-help' }, props.help));
   return h(motion.div, {
-    initial: { opacity: 0, scale: 0.96 },
-    animate: open ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 },
-    transition: transition.base,
-    style: surfaceStyle,
+    ...anchoredMotion(open),
     onAnimationComplete: hideWhenClosed,
     id: 'quick-editor', ref, className: 'context-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'quick-title',
     onKeyDown: (event) => {
@@ -201,7 +210,7 @@ export function QuickEditor({ store, snap }) {
       h('select', { id: 'quick-type', name: 'type', value: type ?? 'bank', onChange: (event) => setField('quick-type', event.target.value) },
         Object.entries({ bank: 'Conto bancario', deposit: 'Conto deposito', investment: 'Investimento', savings: 'Risparmio', cash: 'Liquidità', source: 'Entrata', expense: 'Spesa', other: 'Altro' }).map(([value, label]) => h('option', { key: value, value }, label)))),
     h('div', { className: 'quick-account-field field', hidden: !account }, field('quick-opening', 'Saldo iniziale (€)', { name: 'opening', inputMode: 'decimal', priv: true })),
-    h('details', { id: 'quick-balance-snapshot', className: 'quick-account-field summary', hidden: !account, open: snapshotOpen, onToggle: (event) => setSnapshotOpen(event.currentTarget.open) },
+    h('details', { id: 'quick-balance-snapshot', className: 'quick-account-field summary', hidden: !account, open: snapshotOpen, onToggle: (event) => { if (typeof event.currentTarget?.open === 'boolean') setSnapshotOpen(event.currentTarget.open); } },
       h('summary', null, 'Saldo rilevato'),
       field('quick-observed-date', 'Data del saldo rilevato', { name: 'observedDate', type: 'date' }),
       field('quick-observed-balance', 'Saldo rilevato (€)', { name: 'observedBalance', inputMode: 'decimal', priv: true }),
@@ -247,7 +256,7 @@ export function QuickEditor({ store, snap }) {
         h('label', { htmlFor: 'quick-schedule-interval' }, 'Ogni quanti mesi'),
         h('input', { id: 'quick-schedule-interval', name: 'scheduleInterval', type: 'number', min: 1, step: 1, value: fields['quick-schedule-interval'] ?? '', onChange: (event) => setField('quick-schedule-interval', event.target.value) }))),
     h('div', { className: 'quick-account-field field', hidden: !account }, field('quick-rate', 'Rendimento annuo (%)', { name: 'annualRate', inputMode: 'decimal', priv: true })),
-    h('details', { id: 'quick-position', className: 'summary', open: positionOpen, onToggle: (event) => setPositionOpen(event.currentTarget.open) },
+    h('details', { id: 'quick-position', className: 'summary', open: positionOpen, onToggle: (event) => { if (typeof event.currentTarget?.open === 'boolean') setPositionOpen(event.currentTarget.open); } },
       h('summary', null, 'Posizione sulla board'),
       field('quick-position-x', 'Posizione orizzontale (px)', { name: 'positionX', type: 'number', min: 0, step: 1 }),
       field('quick-position-y', 'Posizione verticale (px)', { name: 'positionY', type: 'number', min: 0, step: 1 }),
@@ -327,7 +336,7 @@ export function NewNodeDialog({ store, snap }) {
     const pop = ref.current;
     const timer = setTimeout(() => {
       if (pop.matches(':popover-open')) pop.hidePopover();
-    }, prefersReducedMotion() ? 0 : duration.base * 1000);
+    }, prefersReducedMotion() ? 0 : duration.fast * 1000);
     return () => clearTimeout(timer);
   }, [open]);
   useLayoutEffect(() => {
@@ -362,10 +371,7 @@ export function NewNodeDialog({ store, snap }) {
     ['savings', '◇', 'Risparmio', 'Disponibilità accantonata'],
   ];
   return h(motion.div, {
-    initial: { opacity: 0, scale: 0.96 },
-    animate: open ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 },
-    transition: transition.base,
-    style: surfaceStyle,
+    ...anchoredMotion(open),
     onAnimationComplete: hideWhenClosed,
     id: 'new-node-dialog', ref, className: 'context-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'new-node-title',
     onKeyDown: (event) => {
@@ -574,7 +580,7 @@ export function ScenarioEditor({ store, snap }) {
     };
   }, [store, editor, snap.scenarioBusy]);
   if (!editor) return h('div', { id: 'scenario-editor', className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' });
-  return h(motion.div, { ...presenceMotion, id: 'scenario-editor', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' },
+  return h(motion.div, { ...presenceMotion(), id: 'scenario-editor', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' },
     h('form', {
       id: 'scenario-form', className: 'editor',
       onSubmit: (event) => { event.preventDefault(); void store.submitScenarioEditor(); },

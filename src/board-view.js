@@ -12,7 +12,7 @@ export function transferAmount(transfer, firstMonth) {
   return Math.round(origin.inflow * transfer.percent / 100);
 }
 
-export function describeCards({ board, month, selection, money, percent, projected, positions, enteringNodes }) {
+export function describeCards({ board, month, selection, money, percent, projected, positions, enteringNodes, settle, settleToken = 0 }) {
   const results = new Map(month.nodes.map((result) => [result.id, result]));
   const selected = selectedIdSet(selection);
   return board.nodes.map((node) => {
@@ -31,6 +31,8 @@ export function describeCards({ board, month, selection, money, percent, project
       provider,
       projected: account && projected,
       entering: Boolean(enteringNodes?.has(node.id)),
+      settle: settle?.get(node.id) ?? null,
+      settleToken: settle?.has(node.id) ? settleToken : 0,
       selected: selected.has(node.id),
       metadata: provider ? NODE_TYPES[node.type] + ' · ' + provider : NODE_TYPES[node.type],
       balance: account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow)),
@@ -62,6 +64,8 @@ export function describeEdges({ board, month, selection, money, positions, previ
     }
     return {
       id: transfer.id,
+      from: transfer.from,
+      to: transfer.to,
       name: from.name + ' verso ' + to.name,
       selected: selection?.kind === 'transfer' && selection.id === transfer.id,
       entering: Boolean(enteringEdges?.has(transfer.id)),

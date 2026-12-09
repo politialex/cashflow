@@ -15,6 +15,7 @@ if (rootElement && !rootElement.hasAttribute('data-cashflow-root')) {
   const session = createBoardSession();
   session.loadPrivacy();
   const store = createCashflowStore(session);
+  globalThis.__cashflowStore = store;
   try {
     applyDesignTokens(await loadDesignTokens(), 'board');
   } catch (error) {

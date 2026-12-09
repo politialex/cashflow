@@ -1,9 +1,134 @@
-import { createElement as h, useEffect, useLayoutEffect, useRef } from 'react';
+import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { motion } from 'motion/react';
 import { simulateBoard } from '../../public/board-model.js';
 import { canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID } from '../board-geometry.js';
+import { transition } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
+
+function useDocumentTheme() {
+  return useSyncExternalStore(
+    (notify) => {
+      const observer = new MutationObserver(notify);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      return () => observer.disconnect();
+    },
+    () => document.documentElement.getAttribute('data-theme') || 'dark',
+    () => 'dark',
+  );
+}
+
+const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
+  const [hoveredId, setHoveredId] = useState(null);
+  const board = snap.board;
+  const gesturing = Boolean(snap.previewNodes || snap.panning || snap.connection);
+  const projection = canvasProjectionState(board, snap.canvas);
+  const month = projection.projection ?? simulateBoard(board, 1, snap.projectionStart)[0];
+  const positions = snap.previewNodes ? new Map(snap.previewNodes.map((node) => [node.id, node])) : null;
+  const previewNodes = snap.previewNodes ?? board.nodes;
+  const money = (cents) => store.money(cents);
+  const settle = snap.settle ? new Map(Object.entries(snap.settle)) : null;
+  const cards = board.nodes.length ? describeCards({
+    board: { ...board, nodes: previewNodes },
+    month, selection: snap.selection, money, percent: snap.percent,
+    projected: Boolean(projection.projection), positions, enteringNodes: snap.enterNodes,
+    settle, settleToken: snap.settleToken,
+  }) : [];
+  const edgeModel = describeEdges({
+    board, month, selection: snap.selection, money, positions,
+    preview: snap.connection?.point ? snap.connection : null,
+    enteringEdges: snap.enterEdges,
+  });
+  useEffect(() => { if (gesturing) setHoveredId(null); }, [gesturing]);
+  function onPort(event, id, side) {
+    const node = board.nodes.find((item) => item.id === id);
+    viewportRef.current.setPointerCapture(event.pointerId);
+    store.beginConnection(node, side, event);
+  }
+  return h('div', { className: 'board-scene' },
+    h(BoardEdges, {
+      edges: edgeModel.edges,
+      previewPath: edgeModel.previewPath,
+      hoveredId: gesturing ? null : hoveredId,
+      privacy: snap.privacy,
+      onEdgePointerDown: (event) => event.stopPropagation(),
+      onEdgeClick: (event, edge) => {
+        event.stopPropagation();
+        if (event.pointerType === 'touch') store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
+        else store.selectTransfer(edge.id);
+      },
+      onEdgeKeyDown: (event, edge) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (!event.repeat) store.openEditor('transfer', edge.id);
+      },
+      onEdgeDoubleClick: (event, edge) => {
+        event.stopPropagation();
+        store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
+      },
+    }),
+    h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
+      h(BoardNodes, {
+        cards,
+        privacy: snap.privacy,
+        connectTargetId: snap.connection?.targetId,
+        gesturing,
+        resetKey: (snap.activeId || '') + (snap.privacy ? ':private' : ''),
+        onHover: setHoveredId,
+        onPort,
+        onPointerDown: (event, card) => {
+          const node = board.nodes.find((item) => item.id === card.id);
+          if (!node || event.button !== 0 || event.target.closest('.node-port')) return;
+          event.stopPropagation();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          store.beginNodeDrag(node, event);
+        },
+        onPointerMove: (event, card) => {
+          const node = board.nodes.find((item) => item.id === card.id);
+          if (!node) return;
+          const switched = store.updateNodeDrag(node, event);
+          if (switched === 'connect') {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+            viewportRef.current.setPointerCapture(event.pointerId);
+          }
+        },
+        onPointerUp: (event, card) => {
+          const node = board.nodes.find((item) => item.id === card.id);
+          if (node) store.endNodeDrag(node, event);
+        },
+        onLostPointerCapture: (event) => {
+          if (store.dragging?.kind === 'node' && store.dragging.pointerId === event.pointerId) store.cancelGesture();
+        },
+        onDoubleClick: (event, card) => {
+          event.stopPropagation();
+          store.openEditor('node', card.id, { x: event.clientX, y: event.clientY });
+        },
+        onClick: (event, card) => {
+          if (!store.getSnapshot().connectMode) return;
+          const node = board.nodes.find((item) => item.id === card.id);
+          if (node) store.chooseConnectionNode(node);
+        },
+        onKeyDown: (event, card) => {
+          if (event.target !== event.currentTarget) return;
+          const node = board.nodes.find((item) => item.id === card.id);
+          if (!node) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            if (event.repeat) return;
+            if (store.getSnapshot().connectMode) store.chooseConnectionNode(node);
+            else if (event.shiftKey) store.toggleNode(node);
+            else store.openEditor('node', node.id);
+            return;
+          }
+          const direction = { ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID] }[event.key];
+          if (!direction) return;
+          event.preventDefault();
+          const scale = event.shiftKey ? 3 : 1;
+          store.moveSelection(node, direction[0] * scale, direction[1] * scale);
+        },
+      })));
+});
 
 const OVERLAYS = ['nodes-panel', 'board-map-controls', 'board-toolbar', 'board-header', 'open-simulation', 'canvas-simulation', 'simulation'];
 
@@ -18,6 +143,11 @@ export function measureViewport(element) {
 
 export function BoardViewport({ store, snap }) {
   const ref = useRef(null);
+  const camera = useSyncExternalStore(store.subscribeCamera, store.getCamera, store.getCamera);
+  const themeName = useDocumentTheme();
+  const planeKey = (snap.activeId || 'board') + '/' + themeName;
+  const skipPlane = useRef(true);
+  useEffect(() => { skipPlane.current = false; }, []);
   const gridFrame = useRef(0);
   const gridSample = useRef(null);
   const gridMedia = useRef(null);
@@ -94,7 +224,7 @@ export function BoardViewport({ store, snap }) {
     });
     const onWheel = (event) => {
       event.preventDefault();
-      store.setZoom(store.getSnapshot().camera.zoom * Math.exp(-event.deltaY * .0012), event.clientX, event.clientY);
+      store.setZoom(store.getCamera().zoom * Math.exp(-event.deltaY * .0012), event.clientX, event.clientY);
     };
     viewport.addEventListener('wheel', onWheel, { passive: false });
     return () => {
@@ -107,23 +237,6 @@ export function BoardViewport({ store, snap }) {
     };
   }, [store]);
 
-  const board = snap.board;
-  const projection = canvasProjectionState(board, snap.canvas);
-  const month = projection.projection ?? simulateBoard(board, 1, snap.projectionStart)[0];
-  const positions = snap.previewNodes ? new Map(snap.previewNodes.map((node) => [node.id, node])) : null;
-  const previewNodes = snap.previewNodes ?? board.nodes;
-  const money = (cents) => store.money(cents);
-  const cards = board.nodes.length ? describeCards({
-    board: { ...board, nodes: previewNodes },
-    month, selection: snap.selection, money, percent: snap.percent,
-    projected: Boolean(projection.projection), positions, enteringNodes: snap.enterNodes,
-  }) : [];
-  const edgeModel = describeEdges({
-    board, month, selection: snap.selection, money, positions,
-    preview: snap.connection?.point ? snap.connection : null,
-    enteringEdges: snap.enterEdges,
-  });
-  const { camera } = snap;
   const period = GRID * camera.zoom;
   const wrap = (value) => ((value % period) + period) % period;
 
@@ -188,16 +301,10 @@ export function BoardViewport({ store, snap }) {
     store.endPan();
   }
 
-  function onPort(event, id, side) {
-    const node = board.nodes.find((item) => item.id === id);
-    ref.current.setPointerCapture(event.pointerId);
-    store.beginConnection(node, side, event);
-  }
-
   return h('div', {
     id: 'board-viewport',
     ref,
-    className: 'board-viewport' + (camera.zoom < .5 ? ' is-zoomed-out' : '') + (snap.connectMode ? ' connect-mode' : '') + (snap.panning ? ' is-panning' : ''),
+    className: 'board-viewport' + (camera.zoom < .5 ? ' is-zoomed-out' : '') + (snap.connectMode ? ' connect-mode' : '') + (snap.panning ? ' is-panning' : '') + (snap.previewNodes ? ' is-dragging' : ''),
     role: 'application',
     'aria-label': 'Canvas finanziario',
     'aria-describedby': 'canvas-keyboard-help',
@@ -217,7 +324,7 @@ export function BoardViewport({ store, snap }) {
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
       if (!direction) return;
       event.preventDefault();
-      const cameraNow = store.getSnapshot().camera;
+      const cameraNow = store.getCamera();
       store.setCamera({ ...cameraNow, x: cameraNow.x - direction[0] * 40, y: cameraNow.y - direction[1] * 40 });
     },
     onDoubleClick: (event) => {
@@ -233,91 +340,22 @@ export function BoardViewport({ store, snap }) {
   },
   h('p', { id: 'canvas-keyboard-help', className: 'visually-hidden' },
     'Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.'),
+  h(motion.div, {
+    key: planeKey,
+    className: 'board-plane',
+    initial: skipPlane.current ? false : { opacity: 0 },
+    animate: { opacity: 1 },
+    transition: transition.crossfade,
+  },
   h('div', {
     id: 'board-canvas', className: 'board-canvas',
     style: { zoom: String(camera.zoom), transform: 'translate(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px)' },
   },
-  h(BoardEdges, {
-    edges: edgeModel.edges,
-    previewPath: edgeModel.previewPath,
-    privacy: snap.privacy,
-    onEdgePointerDown: (event) => event.stopPropagation(),
-    onEdgeClick: (event, edge) => {
-      event.stopPropagation();
-      if (event.pointerType === 'touch') store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
-      else store.selectTransfer(edge.id);
-    },
-    onEdgeKeyDown: (event, edge) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      if (!event.repeat) store.openEditor('transfer', edge.id);
-    },
-    onEdgeDoubleClick: (event, edge) => {
-      event.stopPropagation();
-      store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
-    },
-  }),
-  h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
-    h(BoardNodes, {
-      cards,
-      privacy: snap.privacy,
-      connectTargetId: snap.connection?.targetId,
-      onPort,
-      onPointerDown: (event, card) => {
-        const node = board.nodes.find((item) => item.id === card.id);
-        if (!node || event.button !== 0 || event.target.closest('.node-port')) return;
-        event.stopPropagation();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        store.beginNodeDrag(node, event);
-      },
-      onPointerMove: (event, card) => {
-        const node = board.nodes.find((item) => item.id === card.id);
-        if (!node) return;
-        const switched = store.updateNodeDrag(node, event);
-        if (switched === 'connect') {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-          ref.current.setPointerCapture(event.pointerId);
-        }
-      },
-      onPointerUp: (event, card) => {
-        const node = board.nodes.find((item) => item.id === card.id);
-        if (node) store.endNodeDrag(node, event);
-      },
-      onLostPointerCapture: (event) => {
-        if (store.dragging?.kind === 'node' && store.dragging.pointerId === event.pointerId) store.cancelGesture();
-      },
-      onDoubleClick: (event, card) => {
-        event.stopPropagation();
-        store.openEditor('node', card.id, { x: event.clientX, y: event.clientY });
-      },
-      onClick: (event, card) => {
-        if (!store.getSnapshot().connectMode) return;
-        const node = board.nodes.find((item) => item.id === card.id);
-        if (node) store.chooseConnectionNode(node);
-      },
-      onKeyDown: (event, card) => {
-        if (event.target !== event.currentTarget) return;
-        const node = board.nodes.find((item) => item.id === card.id);
-        if (!node) return;
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          if (event.repeat) return;
-          if (store.getSnapshot().connectMode) store.chooseConnectionNode(node);
-          else if (event.shiftKey) store.toggleNode(node);
-          else store.openEditor('node', node.id);
-          return;
-        }
-        const direction = { ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID] }[event.key];
-        if (!direction) return;
-        event.preventDefault();
-        const scale = event.shiftKey ? 3 : 1;
-        store.moveSelection(node, direction[0] * scale, direction[1] * scale);
-      },
-    }))),
+  h(BoardScene, { store, snap, viewportRef: ref }))),
   h('div', {
     id: 'board-selection-box', className: 'selection-box', 'aria-hidden': true, hidden: !snap.marquee,
     style: snap.marquee ?? undefined,
   }),
-  h('div', { id: 'board-empty', className: 'board-empty', hidden: board.nodes.length > 0 },
+  h('div', { id: 'board-empty', className: 'board-empty', hidden: snap.board.nodes.length > 0 },
     h(EmptyState, { title: 'Costruisci il tuo flusso', description: 'Doppio click qui oppure usa Aggiungi.' })));
 }

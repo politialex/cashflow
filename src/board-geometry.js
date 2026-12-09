@@ -135,10 +135,10 @@ export function selectionForMove(selection, node) {
   return selectedIdSet(selection).has(node.id) ? { ...selection, id: node.id } : { kind: 'node', id: node.id };
 }
 
-export function moveNodes(nodes, selection, dx, dy) {
+export function moveNodes(nodes, selection, dx, dy, snapToGrid = true) {
   if (!selection.ids) {
     const node = nodes.find(({ id }) => id === selection.id);
-    const position = boundPosition(node.type, node.x + dx, node.y + dy, true);
+    const position = boundPosition(node.type, node.x + dx, node.y + dy, snapToGrid);
     if (position.x === node.x && position.y === node.y) return nodes;
     return nodes.map((item) => item === node ? { ...item, ...position } : item);
   }
@@ -154,8 +154,12 @@ export function moveNodes(nodes, selection, dx, dy) {
     top = Math.max(top, -node.y);
     bottom = Math.min(bottom, WORLD.height - node.y - size.height);
   }
-  const offsetX = Math.max(Math.ceil(left / GRID) * GRID, Math.min(snap(dx), Math.floor(right / GRID) * GRID));
-  const offsetY = Math.max(Math.ceil(top / GRID) * GRID, Math.min(snap(dy), Math.floor(bottom / GRID) * GRID));
+  const offsetX = snapToGrid
+    ? Math.max(Math.ceil(left / GRID) * GRID, Math.min(snap(dx), Math.floor(right / GRID) * GRID))
+    : Math.max(left, Math.min(dx, right));
+  const offsetY = snapToGrid
+    ? Math.max(Math.ceil(top / GRID) * GRID, Math.min(snap(dy), Math.floor(bottom / GRID) * GRID))
+    : Math.max(top, Math.min(dy, bottom));
   if (offsetX === 0 && offsetY === 0) return nodes;
   return nodes.map((node) => selection.ids.has(node.id) ? { ...node, x: node.x + offsetX, y: node.y + offsetY } : node);
 }

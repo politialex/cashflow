@@ -1,6 +1,7 @@
 import { createElement as h, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { transition } from '../motion-tokens.js';
+import { RollingNumber } from './rolling-number.jsx';
 import { TapButton } from './press.jsx';
 import { openMonthPicker } from '../simulation-month-picker.js';
 import { clampPanelHeight, panelSummary, resizeByKey } from '../../public/sim-panel.js';
@@ -135,8 +136,8 @@ export function SimulationDock({ store, snap }) {
     'aria-labelledby': 'simulation-heading',
     initial: { y: '100%' },
     animate: { y: 0 },
-    exit: { y: '100%' },
-    transition: { y: transition.slow, default: { duration: 0 } },
+    exit: { y: '100%', transition: { y: transition.panelExit, default: { duration: 0 } } },
+    transition: { y: transition.panelEnter, default: { duration: 0 } },
     onKeyDown: (event) => {
       if (event.key !== 'Escape' || snap.panel.collapsed) return;
       event.preventDefault();
@@ -168,7 +169,7 @@ export function SimulationDock({ store, snap }) {
     h('button', { id: 'sim-panel-toggle', className: 'sim-panel-toggle', type: 'button', 'aria-expanded': !snap.panel.collapsed, 'aria-controls': 'sim-panel-body', onClick: () => store.togglePanel() },
       h(Icon, { name: 'angle-down' }),
       h('span', { className: 'sim-panel-title' }, h('span', { className: 'eyebrow' }, 'Proiezione'), h('span', { id: 'simulation-heading' }, 'Simulazione'))),
-    h('p', { id: 'sim-panel-summary', className: 'sim-panel-summary', 'aria-live': 'polite' }, summary.months ? [summary.months + ' mesi · Disponibilità finale ', h('strong', { key: 'amount', 'data-simulation-amount': '' }, money(summary.finalBalance))] : null),
+    h('p', { id: 'sim-panel-summary', className: 'sim-panel-summary', 'aria-live': 'polite' }, summary.months ? [summary.months + ' mesi · Disponibilità finale ', h('strong', { key: 'amount', 'data-simulation-amount': '' }, h(RollingNumber, { value: money(summary.finalBalance), resetKey: snap.activeId + (snap.privacy ? ':private' : '') }))] : null),
     h('form', {
       id: 'simulation-form', className: 'simulation-form',
       onSubmit: (event) => {
@@ -202,7 +203,13 @@ export function SimulationDock({ store, snap }) {
       h('button', { id: 'sim-panel-larger', 'aria-disabled': !canGrow, className: 'icon-button', type: 'button', 'aria-label': 'Aumenta altezza del pannello', onClick: () => { if (canGrow) resize('ArrowUp'); } }, h(Icon, { name: 'plus' }))),
     h('p', { id: 'sim-panel-size-status', className: 'visually-hidden', role: 'status' }, sizeStatus),
     h('button', { id: 'close-simulation', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi simulazione', onClick: () => { store.closePanel(); (document.getElementById('open-table') ?? document.getElementById('simulation-details'))?.focus({ preventScroll: true }); } }, h(Icon, { name: 'xmark' }))),
-  h('div', { id: 'sim-panel-body', className: 'sim-panel-body' },
+  h(motion.div, {
+    id: 'sim-panel-body', className: 'sim-panel-body',
+    initial: false,
+    animate: { opacity: snap.panel.collapsed ? 0 : 1, height: snap.panel.collapsed ? 0 : 'auto' },
+    transition: snap.panel.collapsed ? transition.panelExit : transition.panelEnter,
+    style: { overflow: 'hidden', display: 'grid' },
+  },
     h('p', { id: 'simulation-status', className: 'field-help', role: 'status' }, snap.simulationStatus || tables?.status || ''),
     h('div', { className: 'table-scroll', role: 'region', 'aria-label': 'Risultati', tabIndex: 0 },
       h('table', null,
@@ -223,7 +230,7 @@ export function SimulationDock({ store, snap }) {
           h('tbody', { id: 'scenario-comparison-rows' }, (comparison?.rows ?? []).map((row) => h('tr', { key: row.name },
             h('th', { scope: 'row' }, row.name),
             [row.reference, row.variant, row.variant - row.reference].map((amount, index) => h('td', { key: index, 'data-private-amount': '' }, money(amount))))))))),
-    h('details', { id: 'projection-event-details', className: 'summary', hidden: !(tables?.movements.length), open: movementsOpen, onToggle: (event) => setMovementsOpen(event.currentTarget.open) },
+    h('details', { id: 'projection-event-details', className: 'summary', hidden: !(tables?.movements.length), open: movementsOpen, onToggle: (event) => { if (typeof event.currentTarget?.open === 'boolean') setMovementsOpen(event.currentTarget.open); } },
       h('summary', null, 'Movimenti del periodo'),
       h('div', { className: 'table-scroll', role: 'region', 'aria-label': 'Movimenti in ordine di applicazione', tabIndex: 0 },
         h('table', null,

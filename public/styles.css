@@ -903,3 +903,75 @@ body { --panel-width: 200px; }
 .fa-compress { --fa-image: url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 448 512%22%3E%3Cpath fill%3D%22currentColor%22 d%3D%22M160 64c0-17.7-14.3-32-32-32S96 46.3 96 64l0 64-64 0c-17.7 0-32 14.3-32 32s14.3 32 32 32l96 0c17.7 0 32-14.3 32-32l0-96zM32 320c-17.7 0-32 14.3-32 32s14.3 32 32 32l64 0 0 64c0 17.7 14.3 32 32 32s32-14.3 32-32l0-96c0-17.7-14.3-32-32-32l-96 0zM352 64c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 96c0 17.7 14.3 32 32 32l96 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-64 0 0-64zM320 320c-17.7 0-32 14.3-32 32l0 96c0 17.7 14.3 32 32 32s32-14.3 32-32l0-64 64 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-96 0z%22%2F%3E%3C%2Fsvg%3E"); }
 .fa-play { --fa-image: url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 448 512%22%3E%3Cpath fill%3D%22currentColor%22 d%3D%22M91.2 36.9c-12.4-6.8-27.4-6.5-39.6 .7S32 57.9 32 72l0 368c0 14.1 7.5 27.2 19.6 34.4s27.2 7.5 39.6 .7l336-184c12.8-7 20.8-20.5 20.8-35.1s-8-28.1-20.8-35.1l-336-184z%22%2F%3E%3C%2Fsvg%3E"); }
 .fa-calendar-days { --fa-image: url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 448 512%22%3E%3Cpath fill%3D%22currentColor%22 d%3D%22M128 0c17.7 0 32 14.3 32 32l0 32 128 0 0-32c0-17.7 14.3-32 32-32s32 14.3 32 32l0 32 32 0c35.3 0 64 28.7 64 64l0 288c0 35.3-28.7 64-64 64L64 480c-35.3 0-64-28.7-64-64L0 128C0 92.7 28.7 64 64 64l32 0 0-32c0-17.7 14.3-32 32-32zM64 240l0 32c0 8.8 7.2 16 16 16l32 0c8.8 0 16-7.2 16-16l0-32c0-8.8-7.2-16-16-16l-32 0c-8.8 0-16 7.2-16 16zm128 0l0 32c0 8.8 7.2 16 16 16l32 0c8.8 0 16-7.2 16-16l0-32c0-8.8-7.2-16-16-16l-32 0c-8.8 0-16 7.2-16 16zm144-16c-8.8 0-16 7.2-16 16l0 32c0 8.8 7.2 16 16 16l32 0c8.8 0 16-7.2 16-16l0-32c0-8.8-7.2-16-16-16l-32 0zM64 368l0 32c0 8.8 7.2 16 16 16l32 0c8.8 0 16-7.2 16-16l0-32c0-8.8-7.2-16-16-16l-32 0c-8.8 0-16 7.2-16 16zm144-16c-8.8 0-16 7.2-16 16l0 32c0 8.8 7.2 16 16 16l32 0c8.8 0 16-7.2 16-16l0-32c0-8.8-7.2-16-16-16l-32 0zm112 16l0 32c0 8.8 7.2 16 16 16l32 0c8.8 0 16-7.2 16-16l0-32c0-8.8-7.2-16-16-16l-32 0c-8.8 0-16 7.2-16 16z%22%2F%3E%3C%2Fsvg%3E"); }
+
+.board-plane { position: absolute; inset: 0; }
+.rolling-number { display: inline-flex; font-variant-numeric: tabular-nums; }
+.rolling-fixed, .rolling-window { display: inline-block; height: 1em; line-height: 1em; }
+.rolling-window { overflow: hidden; vertical-align: bottom; }
+.rolling-strip { display: flex; flex-direction: column; }
+.rolling-strip > span { display: block; height: 1em; line-height: 1em; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .board-viewport:not(.is-panning):not(.is-dragging) .board-node {
+    transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1), box-shadow 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .board-viewport:not(.is-panning):not(.is-dragging) .board-node:hover {
+    border-color: var(--border-strong);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--text) 14%, transparent);
+  }
+  .edge-group.is-linked { color: var(--text); }
+  .icon-button .fa-icon,
+  .primary-button.icon-button .fa-icon,
+  .simulation-control .fa-icon {
+    transition: transform 120ms cubic-bezier(0, 0, 0.2, 1);
+  }
+  .icon-button:hover .fa-icon,
+  .primary-button.icon-button:hover .fa-icon,
+  .simulation-control:hover .fa-icon { transform: translateX(1.5px); }
+  #scenario-options:hover .fa-icon { transform: rotate(8deg); }
+  #fit-view:hover .fa-icon { transform: rotate(12deg); }
+  #scenario-tabs [role="tab"] { transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1); }
+  #scenario-tabs [role="tab"]:not([aria-selected="true"]):hover { background: var(--control-hover); }
+  .node-list-item {
+    transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), transform 120ms cubic-bezier(0, 0, 0.2, 1), box-shadow 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .node-list-item:hover { background: var(--control-hover); transform: translateX(2px); }
+  #scenario-actions button,
+  .node-type-grid button,
+  .menu-entry {
+    position: relative;
+    z-index: 0;
+    overflow: hidden;
+    transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  #scenario-actions button::before,
+  .node-type-grid button::before,
+  .menu-entry::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--control-hover);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 150ms cubic-bezier(0, 0, 0.2, 1);
+    pointer-events: none;
+  }
+  #scenario-actions button:hover::before,
+  .node-type-grid button:hover::before,
+  .menu-entry:hover::before { transform: scaleX(1); }
+  input[type="checkbox"]:checked { animation: cf-check 120ms cubic-bezier(0, 0, 0.2, 1); }
+  :focus-visible { animation: cf-focus-ring 180ms cubic-bezier(0, 0, 0.2, 1); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .board-viewport:not(.is-panning):not(.is-dragging) .board-node:hover { border-color: var(--border-strong); }
+  .edge-group.is-linked { color: var(--text); }
+  .node-list-item:hover,
+  #scenario-tabs [role="tab"]:not([aria-selected="true"]):hover,
+  .icon-button:hover,
+  #scenario-actions button:hover,
+  .node-type-grid button:hover { background: var(--control-hover); }
+}
+input[type="checkbox"] { transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes cf-check { from { transform: scale(0.86); } to { transform: scale(1); } }
+@keyframes cf-focus-ring { from { outline-color: transparent; } to { outline-color: var(--focus); } }
