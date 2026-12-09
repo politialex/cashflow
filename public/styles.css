@@ -989,74 +989,12 @@ input[type="checkbox"] { transition: background-color 120ms cubic-bezier(0.2, 0,
   z-index: 9999;
   background: radial-gradient(ellipse at center, #101b2b, #030711 65%);
 }
-/* The camera follows the pack. Positions are relative to its centre. */
-#starting-grid i {
-  --paint: var(--bank);
-  --start: -150px;
-  --draft: -65px;
-  --pass: 74px;
-  --lead: 100px;
-  --lane: -32px;
-  --inside: -8px;
-  --exit: -38px;
-  --tilt: 6deg;
-  --tread: 130ms;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 70px;
-  height: 24px;
-  color: var(--paint);
-  filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 6px color-mix(in srgb, currentColor 50%, transparent));
-  animation: starting-sprint 2.5s cubic-bezier(.36, 0, .35, 1) both;
-}
-#starting-grid i::before {
-  content: "";
-  position: absolute;
-  inset: 9px 95% 9px -225%;
-  background: linear-gradient(0deg, currentColor, #e8fbff 48%, currentColor 65%);
-  mask-image: linear-gradient(90deg, transparent, #000 83%);
-  transform-origin: right center;
-}
-#starting-grid i::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: #091320;
-  background-image:
-    linear-gradient(90deg, transparent 75%, currentColor 76%),
-    linear-gradient(currentColor 2px, transparent 2px calc(100% - 2px), currentColor calc(100% - 2px)),
-    repeating-linear-gradient(90deg, transparent 0 7px, color-mix(in srgb, currentColor 68%, transparent) 7px 8px),
-    repeating-linear-gradient(0deg, transparent 0 7px, color-mix(in srgb, currentColor 48%, transparent) 7px 8px);
-  clip-path: polygon(0 0, 40% 0, 52% 23%, 65% 23%, 60% 0, 100% 50%, 60% 100%, 65% 77%, 52% 77%, 40% 100%, 0 100%, 12% 50%);
-  animation: starting-tread var(--tread) linear infinite;
-}
-#starting-grid i:nth-child(2) {
-  --paint: var(--source-ink); --start: -36px; --draft: 26px; --pass: 3px; --lead: -68px;
-  --lane: 0px; --inside: 23px; --exit: 8px; --tread: 160ms;
-}
-#starting-grid i:nth-child(3) {
-  --paint: var(--expense-ink); --start: -212px; --draft: -122px; --pass: -48px; --lead: 63px;
-  --lane: 44px; --inside: 57px; --exit: 37px; --tread: 110ms;
-}
-#starting-grid i:nth-child(4) {
-  --paint: var(--investment); --start: 52px; --draft: 81px; --pass: 34px; --lead: -38px;
-  --lane: -62px; --inside: -68px; --exit: -60px; --tilt: -4deg; --tread: 175ms;
-}
-@keyframes starting-sprint {
-  from { transform: translate(calc(-50vw - 120px + var(--start)), var(--lane)); }
-  21% { transform: translate(var(--start), var(--lane)); }
-  40% { transform: translate(var(--draft), var(--lane)); }
-  54% { transform: translate(calc((var(--draft) + var(--pass)) / 2), var(--inside)) rotate(var(--tilt)); }
-  68% { transform: translate(var(--pass), var(--inside)); }
-  84% { transform: translate(var(--lead), var(--exit)); }
-  to { transform: translate(calc(50vw + 160px + var(--lead)), var(--exit)); }
-}
-@keyframes starting-tread { to { background-position: 0 0, 0 0, -8px 0, 0 0; } }
+#starting-grid { display: grid; align-items: center; }
+#starting-grid svg { display: block; width: 100%; max-height: 100vh; }
+.cycle-wall { fill: none; stroke-linejoin: bevel; filter: drop-shadow(0 0 3px currentColor); }
+.cycle-bike { filter: drop-shadow(0 0 2px currentColor); }
 @media (prefers-reduced-motion: reduce) {
-  #starting-grid i { animation: none; transform: translate(var(--draft), var(--lane)); }
-  #starting-grid i::after { animation: none; }
-  #starting-grid i::before { display: none; }
+  #starting-grid svg { display: none; }
 }
 
 @media (max-width: 1023px) {
