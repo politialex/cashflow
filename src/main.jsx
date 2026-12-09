@@ -25,5 +25,13 @@ if (rootElement && !rootElement.hasAttribute('data-cashflow-root')) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta && themeColor) meta.content = themeColor;
   createRoot(rootElement).render(h(CashflowApp, { store, session }));
-  void store.initialize();
+  try {
+    await Promise.all([
+      store.initialize(),
+      new Promise((resolve) => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, 2500 - performance.now()))),
+    ]);
+  } finally {
+    document.getElementById('starting-grid')?.remove();
+    rootElement.inert = false;
+  }
 }

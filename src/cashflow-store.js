@@ -1,7 +1,7 @@
 import { simulateBoard } from '../public/board-model.js';
 import { currentMonth, monthIndex } from '../public/flow-calendar.js';
 import { createBoardMotionMarkers } from '../public/board-motion.js';
-import { describeRestore, isCurrencyDirty, validateScenarioName } from '../public/anchored-popover.js';
+import { isCurrencyDirty, validateScenarioName } from '../public/anchored-popover.js';
 import { clampPanelHeight, initialPanel, panelReducer, resizeByKey } from '../public/sim-panel.js';
 import { EditError, applyQuickEdit, editorDraft } from './quick-edit.js';
 import {
@@ -49,8 +49,6 @@ export function createCashflowStore(session) {
     backupOpen: false,
     backupStatus: '',
     backupPending: null,
-    backupFileName: '',
-    backupConfirm: false,
     backupRestoring: false,
     currencyOpen: false,
     scenarioEditor: null,
@@ -139,6 +137,8 @@ export function createCashflowStore(session) {
     snapshot = {
       ...state,
       board: session.board,
+      canUndo: history.length > 0 && !session.scenarioChanging,
+      canRedo: future.length > 0 && !session.scenarioChanging,
       selection: session.selected,
       reference: state.ready ? session.reference : null,
       activeId: state.scenarios.activeId,
@@ -230,6 +230,7 @@ export function createCashflowStore(session) {
 
   function undo() {
     if (session.scenarioChanging || !history.length) return;
+    if (history.at(-1).deletedScenario) return replayScenario(history, future, true);
     future.push(structuredClone(session.board));
     state.status = 'Modifica annullata.';
     session.board = history.pop();
@@ -239,6 +240,7 @@ export function createCashflowStore(session) {
 
   function redo() {
     if (session.scenarioChanging || !future.length) return;
+    if (future.at(-1).deletedScenario) return replayScenario(future, history, false);
     history.push(structuredClone(session.board));
     state.status = 'Modifica ripristinata.';
     session.board = future.pop();
@@ -504,13 +506,13 @@ export function createCashflowStore(session) {
     if (!target) return false;
     if (target.kind === 'node') {
       const node = session.board.nodes.find(({ id }) => id === target.id);
-      if (!node || !globalThis.confirm('Eliminare «' + node.name + '» e i suoi collegamenti?')) return false;
+      if (!node) return false;
       return commit({
         nodes: session.board.nodes.filter(({ id }) => id !== node.id),
         transfers: session.board.transfers.filter(({ from, to }) => from !== node.id && to !== node.id),
       }, null, 'Elemento eliminato.');
     }
-    if (!globalThis.confirm('Eliminare il collegamento?')) return false;
+    if (!session.board.transfers.some(({ id }) => id === target.id)) return false;
     return commit({ ...session.board, transfers: session.board.transfers.filter(({ id }) => id !== target.id) }, null, 'Collegamento eliminato.');
   }
 
@@ -741,7 +743,18 @@ export function createCashflowStore(session) {
     publish();
   }
 
-  async function changeScenario(operation, replaceBoard = true) {
+  async function replayScenario(source, destination, restore) {
+    const action = source.at(-1);
+    const ok = await changeScenario((storage) => restore
+      ? storage.restoreScenario(action.deletedScenario, action.index)
+      : storage.deleteScenario(action.deletedScenario.id), true, true);
+    if (ok) {
+      destination.push(source.pop());
+      publish();
+    }
+  }
+
+  async function changeScenario(operation, replaceBoard = true, keepHistory = false) {
     if (session.scenarioChanging) return false;
     session.scenarioChanging = true;
     state.scenarioBusy = true;
@@ -752,8 +765,10 @@ export function createCashflowStore(session) {
       if (replaceBoard) {
         state.canvas = { ...state.canvas, open: false };
         loadDisplayCurrency();
-        history = [];
-        future = [];
+        if (!keepHistory) {
+          history = [];
+          future = [];
+        }
         drag = null;
         state.previewNodes = null;
         state.connection = null;
@@ -805,15 +820,17 @@ export function createCashflowStore(session) {
     state.backupRestoring = true;
     state.backupStatus = 'Ripristino…';
     publish();
+    const previous = structuredClone(session.board);
     const saved = await session.restoreBackup(state.backupPending);
     state.backupRestoring = false;
     if (!saved) {
       state.backupStatus = 'Ripristino non riuscito. La board corrente è ancora disponibile.';
-      requestFocus('confirm-restore');
+      requestFocus('restore-backup');
       publish();
       return;
     }
-    history = [];
+    history.push(previous);
+    if (history.length > 60) history.shift();
     future = [];
     session.selected = null;
     state.connectMode = false;
@@ -822,7 +839,6 @@ export function createCashflowStore(session) {
     state.newNode = null;
     state.backupPending = null;
     state.backupOpen = false;
-    state.backupConfirm = false;
     state.needsFit += 1;
     state.status = 'Board ripristinata.';
     publish();
@@ -846,7 +862,6 @@ export function createCashflowStore(session) {
       state.enterEdges = new Set();
       publish();
     },
-    describeRestore,
     validateScenarioName,
     isCurrencyDirty,
     currencyDirty,
@@ -995,7 +1010,6 @@ export function createCashflowStore(session) {
       backupRead += 1;
       state.backupPending = null;
       state.backupStatus = '';
-      state.backupConfirm = false;
       state.backupOpen = true;
       state.currencyOpen = false;
       state.scenarioEditor = null;
@@ -1005,18 +1019,15 @@ export function createCashflowStore(session) {
       backupRead += 1;
       state.backupOpen = false;
       state.backupPending = null;
-      state.backupConfirm = false;
       publish();
     },
     downloadBackup,
     async readBackupFile(file) {
       const read = ++backupRead;
       state.backupPending = null;
-      state.backupConfirm = false;
       state.backupStatus = file ? 'Verifica del file…' : '';
       publish();
       if (!file) return;
-      state.backupFileName = file.name;
       try {
         const restored = session.readBackup(JSON.parse(await file.text()));
         if (read !== backupRead) return;
@@ -1026,16 +1037,6 @@ export function createCashflowStore(session) {
         if (read !== backupRead) return;
         state.backupStatus = 'File non valido o versione non supportata.';
       }
-      publish();
-    },
-    askRestore() {
-      if (!state.backupPending || state.backupRestoring) return;
-      state.backupConfirm = true;
-      state.backupStatus = '';
-      publish();
-    },
-    cancelRestore() {
-      state.backupConfirm = false;
       publish();
     },
     confirmRestore,
@@ -1103,12 +1104,16 @@ export function createCashflowStore(session) {
     createDemoScenario() {
       return changeScenario((storage) => storage.createScenario('Demo', makeDemoBoard()));
     },
-    deleteScenario() {
+    async deleteScenario() {
       const { activeId, scenarios } = session.archive;
-      const active = scenarios.find(({ id }) => id === activeId);
       if (scenarios.length <= 1) return;
-      if (globalThis.confirm('Eliminare lo scenario «' + active.name + '»?')) {
-        return changeScenario((storage) => storage.deleteScenario(activeId));
+      const index = scenarios.findIndex(({ id }) => id === activeId);
+      const deletedScenario = { ...scenarios[index], board: structuredClone(session.board) };
+      if (await changeScenario((storage) => storage.deleteScenario(activeId), true, true)) {
+        history.push({ deletedScenario, index });
+        if (history.length > 60) history.shift();
+        future = [];
+        publish();
       }
     },
     activateScenario,
@@ -1226,10 +1231,6 @@ export function createCashflowStore(session) {
       state.periodChoice = String(months);
       state.panel = panelReducer(state.panel, 'open');
       requestFocus('projection-start-picker');
-      publish();
-    },
-    setBackupStatus(message) {
-      state.backupStatus = message;
       publish();
     },
     closePanel() {

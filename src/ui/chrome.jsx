@@ -217,6 +217,9 @@ export function BoardToolbar({ store, snap }) {
         'aria-pressed': snap.privacy, onClick: () => store.togglePrivacy(),
       }, h(Icon, { name: snap.privacy ? 'eye-slash' : 'eye' }))),
     h('div', { className: 'board-action-pair' },
+      h(TapButton, { id: 'board-undo', className: 'icon-button', type: 'button', 'aria-label': 'Annulla modifica', title: 'Annulla modifica', disabled: !snap.canUndo, onClick: store.undo }, '↶'),
+      h(TapButton, { id: 'board-redo', className: 'icon-button', type: 'button', 'aria-label': 'Ripeti modifica', title: 'Ripeti modifica', disabled: !snap.canRedo, onClick: store.redo }, '↷')),
+    h('div', { className: 'board-action-pair' },
       h(TapButton, {
         id: 'open-table', className: 'icon-button', type: 'button', 'aria-label': 'Vista tabella', 'aria-controls': 'simulation',
         'aria-expanded': snap.panel.open, onClick: () => store.openTable(),

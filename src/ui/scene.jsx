@@ -82,7 +82,10 @@ export function BoardNode({ card, privacy = false, connectTarget = false, amount
   }, body);
 }
 
-function EdgeShape({ edge, privacy, amountRef, bindEdge, titleId, amountId, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
+function EdgeShape({ edge, privacy, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
+  const labelId = useId();
+  const titleId = labelId + '-title';
+  const amountId = labelId + '-amount';
   const enter = useRef(Boolean(edge.entering)).current;
   const reduced = prefersReducedMotion();
   const groupProps = {
@@ -135,14 +138,11 @@ function EdgeShape({ edge, privacy, amountRef, bindEdge, titleId, amountId, onEd
 }
 
 export function BoardEdges({ edges, previewPath, hoveredId, privacy = false, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
-  const labelId = useId();
   return h('svg', { id: 'board-edges', 'aria-label': 'Collegamenti', xmlns: 'http://www.w3.org/2000/svg' },
-    h(AnimatePresence, null, edges.map((edge, index) => h(EdgeShape, {
+    h(AnimatePresence, null, edges.map((edge) => h(EdgeShape, {
       key: edge.id,
       edge: { ...edge, linked: Boolean(hoveredId && (edge.from === hoveredId || edge.to === hoveredId)) },
       privacy, amountRef, bindEdge,
-      titleId: labelId + '-edge-' + index,
-      amountId: labelId + '-amount-' + index,
       onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown,
     }))),
     previewPath && h('path', { className: 'board-edge is-drawing', d: previewPath }));
