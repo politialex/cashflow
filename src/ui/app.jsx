@@ -1,0 +1,109 @@
+import { createElement as h, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { MantineProvider, createTheme } from '@mantine/core';
+import { simulateBoard } from '../../public/board-model.js';
+import { Surface } from '../ui-lab-primitives.js';
+import { canvasProjectionState, describeNodeList } from '../board-view.js';
+import { BoardHeader, BoardToolbar, MapControls, NodePanel } from './chrome.jsx';
+import { BackupPopover, CurrencyPopover, NewNodeDialog, QuickEditor, ScenarioEditor } from './editors.jsx';
+import { CanvasSimulation, SimulationButton, SimulationDock } from './simulation.jsx';
+import { BoardViewport } from './viewport.jsx';
+
+const theme = createTheme({
+  fontFamily: 'var(--cf-font)',
+  fontSizes: { sm: 'var(--cf-font-sm)', md: 'var(--cf-font-md)' },
+  radius: { sm: 'var(--cf-radius-sm)', md: 'var(--cf-radius-md)' },
+  spacing: { xs: 'var(--cf-space-2)', sm: 'var(--cf-space-4)' },
+  defaultRadius: 'sm',
+  respectReducedMotion: true,
+  focusRing: 'auto',
+});
+
+function useDesktop() {
+  return useSyncExternalStore(
+    (listener) => {
+      const media = matchMedia('(min-width: 1024px)');
+      media.addEventListener('change', listener);
+      return () => media.removeEventListener('change', listener);
+    },
+    () => matchMedia('(min-width: 1024px)').matches,
+  );
+}
+
+export function CashflowApp({ store, session }) {
+  const snap = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const desktop = useDesktop();
+  useEffect(() => {
+    document.documentElement.classList.toggle('privacy-active', snap.privacy);
+  }, [snap.privacy]);
+  useLayoutEffect(() => {
+    if (!snap.focus) return;
+    const element = document.getElementById(snap.focus.id);
+    const target = element ?? (snap.focus.id.startsWith('node-') || snap.focus.id.startsWith('edge-') ? document.getElementById('board-viewport') : null);
+    target?.focus({ preventScroll: true });
+    if (element && snap.focus.select && element.select) element.select();
+  }, [snap.focus]);
+  useEffect(() => {
+    const onKey = (event) => {
+      const current = store.getSnapshot();
+      if (!matchMedia('(min-width: 1024px)').matches) return;
+      if (current.editor || current.newNode || current.backupOpen || current.currencyOpen || current.scenarioEditor || current.canvas.open) return;
+      if (event.target.matches('input, select, textarea')) return;
+      if (store.dragging?.kind === 'node' && event.key !== 'Escape') return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        event.shiftKey ? store.redo() : store.undo();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        store.redo();
+      } else if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        store.deleteSelection();
+      } else if (event.key === 'Escape') {
+        if (document.fullscreenElement) return;
+        store.escapeBoard();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [store]);
+  const projection = canvasProjectionState(snap.board, snap.canvas);
+  let month = projection.projection;
+  if (!month) {
+    try {
+      month = simulateBoard(snap.board, 1, snap.projectionStart)[0];
+    } catch {
+      month = { nodes: [] };
+    }
+  }
+  const groups = month.nodes ? describeNodeList(snap.board, month, snap.selection) : [];
+  const activeId = snap.scenarios.activeId;
+  return h(MantineProvider, { theme, forceColorScheme: 'dark', withCssVariables: false },
+    createPortal(h(Surface, { className: 'desktop-required-card cf-desktop-message' },
+      h('h2', { id: 'desktop-required-title' }, 'Apri Cashflow su uno schermo più grande'),
+      h('p', { id: 'desktop-required-help' }, 'La board richiede una finestra larga almeno 1024 pixel.')), document.getElementById('desktop-required')),
+    h('div', { id: 'cashflow-app', inert: desktop ? undefined : true },
+      h('a', { className: 'skip-link', href: '#board-viewport' }, 'Vai alla board'),
+      h(BoardHeader, { store, snap, session }),
+      h('main', null,
+        h('h1', { className: 'visually-hidden' }, 'Cashflow Studio: board dei flussi'),
+        h('section', {
+          id: 'scenario-panel', className: 'workspace', role: 'tabpanel',
+          'aria-label': 'Mappa dei flussi finanziari',
+          'aria-labelledby': activeId ? 'scenario-tab-' + activeId : undefined,
+        },
+        h(NodePanel, { store, snap, groups, money: (cents) => store.money(cents) }),
+        h('div', { className: 'board-surface' },
+          h(BoardViewport, { store, snap }),
+          h('p', { id: 'board-status', role: 'status', 'aria-live': 'polite' }, snap.status),
+          h(MapControls, { store, snap }),
+          h(BoardToolbar, { store, snap }),
+          h(SimulationButton, { store, snap }),
+          h(CanvasSimulation, { store, snap })))),
+      h(QuickEditor, { store, snap }),
+      h(NewNodeDialog, { store, snap }),
+      h(BackupPopover, { store, snap }),
+      h(CurrencyPopover, { store, snap }),
+      h(ScenarioEditor, { store, snap }),
+      h(SimulationDock, { store, snap })));
+}

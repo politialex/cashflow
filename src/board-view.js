@@ -1,0 +1,209 @@
+import { compareAccountBalances, flowOrder, simulateBoard } from '../public/board-model.js';
+import { formatMonth, monthIndex } from '../public/flow-calendar.js';
+import {
+  bestSides, connectionAnchor, edgePath, flowArrowGeometry, linkedFlowNode, nodeIsAccount,
+  selectedIdSet, signedFlow,
+} from './board-geometry.js';
+import { NODE_TYPES } from './board-geometry.js';
+
+export function transferAmount(transfer, firstMonth) {
+  if (transfer.mode === 'fixed') return transfer.amountCents;
+  const origin = firstMonth.nodes.find(({ id }) => id === transfer.from);
+  return Math.round(origin.inflow * transfer.percent / 100);
+}
+
+export function describeCards({ board, month, selection, money, percent, projected, positions, enteringNodes }) {
+  const results = new Map(month.nodes.map((result) => [result.id, result]));
+  const selected = selectedIdSet(selection);
+  return board.nodes.map((node) => {
+    const position = positions?.get(node.id) ?? node;
+    const { balance } = results.get(node.id);
+    const account = nodeIsAccount(node);
+    const flow = signedFlow(node);
+    const provider = typeof node.provider === 'string' ? node.provider.trim() : '';
+    return {
+      id: node.id,
+      name: node.name,
+      type: node.type,
+      x: position.x,
+      y: position.y,
+      account,
+      provider,
+      projected: account && projected,
+      entering: Boolean(enteringNodes?.has(node.id)),
+      selected: selected.has(node.id),
+      metadata: provider ? NODE_TYPES[node.type] + ' · ' + provider : NODE_TYPES[node.type],
+      balance: account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow)),
+      balanceClass: 'node-balance' + (account && balance ? (balance > 0 ? ' balance-credit' : ' balance-debit') : ''),
+      caption: account ? (projected ? 'Proiezione · ' + month.date : 'Disponibilità') : (flow >= 0 ? 'Entrata mensile' : 'Uscita mensile'),
+      rate: account && node.annualRate ? percent.format(node.annualRate) + '% annuo' : '',
+    };
+  });
+}
+
+export function describeEdges({ board, month, selection, money, positions, preview, enteringEdges }) {
+  const nodes = board.nodes.map((node) => positions?.has(node.id) ? { ...node, ...positions.get(node.id) } : node);
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const edges = board.transfers.map((transfer) => {
+    const from = nodeById.get(transfer.from);
+    const to = nodeById.get(transfer.to);
+    const [fromSide, toSide] = bestSides(from, to);
+    const start = connectionAnchor(from, fromSide);
+    const end = connectionAnchor(to, toSide);
+    const flow = linkedFlowNode(from, to);
+    const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
+      && ((transfer.mode === 'fixed' && transfer.amountCents === Math.abs(signedFlow(flow)))
+        || (flow.type === 'source' && transfer.mode === 'percent' && transfer.percent === 100))));
+    let label;
+    if (!followsFlow) {
+      const amount = transferAmount(transfer, month);
+      const cadence = { monthly: '/m', annual: '/y', once: ' una tantum' }[transfer.frequency];
+      label = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - 10, amount: money(Math.abs(amount)) + (cadence ?? '') };
+    }
+    return {
+      id: transfer.id,
+      name: from.name + ' verso ' + to.name,
+      selected: selection?.kind === 'transfer' && selection.id === transfer.id,
+      entering: Boolean(enteringEdges?.has(transfer.id)),
+      hitPath: edgePath(start, end, fromSide),
+      ...flowArrowGeometry(start, end, fromSide),
+      label,
+    };
+  });
+  const previewPath = preview
+    ? edgePath(connectionAnchor(nodeById.get(preview.from), preview.side), preview.point, preview.side)
+    : null;
+  return { edges, previewPath };
+}
+
+export function describeNodeList(board, month, selection) {
+  const results = new Map(month.nodes.map((result) => [result.id, result]));
+  const accounts = new Map(board.nodes.filter(nodeIsAccount).map((node) => [node.id, { node, incoming: [], outgoing: [] }]));
+  const linkedAccounts = new Map();
+  for (const { from, to } of board.transfers) {
+    const accountId = accounts.has(from) ? from : to;
+    const nodeId = accountId === from ? to : from;
+    if (!accounts.has(accountId) || accounts.has(nodeId)) continue;
+    if (!linkedAccounts.has(nodeId)) linkedAccounts.set(nodeId, new Set());
+    linkedAccounts.get(nodeId).add(accountId);
+  }
+  const shared = [];
+  const unassigned = [];
+  for (const node of board.nodes) {
+    if (nodeIsAccount(node)) continue;
+    const linked = linkedAccounts.get(node.id);
+    if (linked?.size === 1) {
+      const account = accounts.get([...linked][0]);
+      const direction = signedFlow(node) < 0 || (signedFlow(node) === 0 && node.type === 'expense') ? 'outgoing' : 'incoming';
+      account[direction].push(node);
+    } else {
+      (linked?.size > 1 ? shared : unassigned).push(node);
+    }
+  }
+  const selected = selectedIdSet(selection);
+  function makeItem(node, label = node.name) {
+    const result = results.get(node.id);
+    const flow = signedFlow(node);
+    const cashFlow = !nodeIsAccount(node);
+    return {
+      id: node.id,
+      type: node.type,
+      name: node.name,
+      label,
+      selected: selected.has(node.id),
+      amount: cashFlow ? (flow < 0 ? '− ' : '+ ') + 'AMOUNT' : 'AMOUNT',
+      cents: cashFlow ? Math.abs(flow) : result.balance,
+      signed: cashFlow ? flow : null,
+      amountClass: 'list-value' + (cashFlow ? (flow < 0 ? ' is-outgoing' : ' is-incoming') : ''),
+    };
+  }
+  const groups = [...accounts.values()].map(({ node, incoming, outgoing }, index) => ({
+    key: 'account-' + node.id,
+    title: node.name,
+    defaultOpen: index === 0,
+    items: [makeItem(node, 'Saldo'), ...incoming.map((flow) => makeItem(flow)), ...outgoing.map((flow) => makeItem(flow))],
+  }));
+  if (shared.length) groups.push({ key: 'shared', title: 'Collegati a più conti', defaultOpen: true, items: shared.map((node) => makeItem(node)) });
+  if (unassigned.length) groups.push({ key: 'unassigned', title: 'Senza conto', defaultOpen: true, items: unassigned.map((node) => makeItem(node)) });
+  return groups;
+}
+
+export function canvasProjectionState(board, canvas) {
+  if (!canvas.open) return { projection: null, status: '', error: false, canAdd: false, optionsHidden: !canvas.targets[0] && canvas.targets.length === 1 };
+  const target = canvas.targets[canvas.index];
+  if (!(target && canvas.start)) {
+    return { projection: null, status: 'Scegli il mese di arrivo.', error: false, canAdd: false, optionsHidden: !canvas.targets[0] && canvas.targets.length === 1 };
+  }
+  try {
+    const months = monthIndex(target) - monthIndex(canvas.start) + 1;
+    if (months < 1 || months > 120) throw new RangeError('Scegli un mese tra quello iniziale e i 119 successivi.');
+    const projection = simulateBoard(board, months, canvas.start).at(-1);
+    return {
+      projection, status: 'Sulla board: proiezione al ' + target + '.', error: false, canAdd: true,
+      optionsHidden: !canvas.targets[0] && canvas.targets.length === 1,
+    };
+  } catch (error) {
+    return { projection: null, status: error.message, error: true, canAdd: false, optionsHidden: !canvas.targets[0] && canvas.targets.length === 1 };
+  }
+}
+
+export function periodOptions(periods) {
+  const years = [...new Set(periods.map(({ date }) => date.slice(0, 4)))];
+  return [
+    ...periods.map(({ month, date }) => ({ value: String(month), label: 'Mese ' + month + ' · ' + date })),
+    ...years.map((year) => ({ value: 'y' + year, label: 'Anno ' + year })),
+  ];
+}
+
+export function resolvePeriod(periods, choice, horizon) {
+  const options = periodOptions(periods);
+  if (choice && options.some(({ value }) => value === choice)) return choice;
+  return String(Math.min(Number(choice) || horizon, horizon));
+}
+
+export function describeProjection(board, periods, selection) {
+  const year = String(selection).startsWith('y') ? selection.slice(1) : null;
+  const selectedPeriods = year ? periods.filter(({ date }) => date.startsWith(year)) : [periods[Number(selection) - 1]];
+  const first = selectedPeriods[0];
+  const totals = first.nodes.map((node, index) => selectedPeriods.slice(1).reduce((sum, { nodes }) => {
+    const current = nodes[index];
+    return { ...sum, inflow: sum.inflow + current.inflow, outflow: sum.outflow + current.outflow, interest: sum.interest + current.interest, balance: current.balance };
+  }, node));
+  const ranks = flowOrder(board);
+  totals.sort((left, right) => ranks.get(left.id) - ranks.get(right.id));
+  const nodeRules = new Map(board.nodes.map((node) => [node.id, node]));
+  const transferRules = new Map(board.transfers.map((transfer) => [transfer.id, transfer]));
+  const name = (id) => board.nodes.find((node) => node.id === id)?.name ?? 'Elemento';
+  const movements = selectedPeriods.flatMap(({ date, timeline }) => timeline.flatMap((event, eventIndex) => {
+    const isTransfer = event.kind === 'transfer';
+    const rule = (isTransfer ? transferRules : nodeRules).get(event.id);
+    const schedule = rule?.schedule;
+    const frequency = schedule?.annualDistribution === 'installments' ? '12 quote annue'
+      : schedule?.frequency === 'interval' ? 'Ogni ' + schedule.intervalMonths + ' mesi'
+      : { monthly: 'Mensile', annual: 'Annuale', once: 'Una tantum' }[schedule?.frequency ?? rule?.frequency ?? 'monthly'];
+    const day = date + '-' + String(event.day).padStart(2, '0');
+    const rows = isTransfer ? [[name(event.from), name(event.to), event.amount]]
+      : [['Esterno', name(event.id), event.inflow], [name(event.id), 'Esterno', event.outflow]].filter((item) => item[2]);
+    return rows.map(([from, to, amount], index) => ({
+      key: date + '-' + eventIndex + '-' + index,
+      day, from, to, frequency, amount,
+    }));
+  }));
+  return {
+    status: year ? 'Anno ' + year + ' · ' + selectedPeriods.length + ' mesi simulati' : 'Mese ' + first.month + ' di ' + periods.length,
+    balances: totals.map((result) => ({ ...result, name: name(result.id) })),
+    movements,
+    comparisonPeriod: selectedPeriods.at(-1),
+  };
+}
+
+export function describeComparison(board, reference, period, start) {
+  if (!reference || !period) return null;
+  const baseline = simulateBoard(reference.board, period.month, start).at(-1);
+  const { rows, total } = compareAccountBalances([reference.board, baseline], [board, period]);
+  return { caption: reference.name + ' · ' + period.date, rows: [...rows, { ...total, name: 'Totale' }] };
+}
+
+export function monthLimits(start) {
+  return { min: start, max: formatMonth(Math.min(monthIndex(start) + 119, monthIndex('9999-12'))) };
+}

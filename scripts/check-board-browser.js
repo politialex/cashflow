@@ -382,7 +382,7 @@ try {
     await page.emulateMedia({ reducedMotion });
     const animated = await page.evaluate(async () => {
       const doc = globalThis.document;
-      const { mountBoardCards, mountBoardEdges } = await import(new URL('public/simulation-month-picker.js', doc.baseURI).href);
+      const { mountBoardCards, mountBoardEdges } = await import(new URL('public/cashflow.js', doc.baseURI).href);
       const fixture = doc.createElement('div');
       fixture.style.cssText = 'position:fixed;left:-1000px;top:0';
       const cards = doc.createElement('div');

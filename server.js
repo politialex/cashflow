@@ -13,7 +13,7 @@ const resources = new Map([
   ['/public/styles.css', ['public/styles.css', 'text/css']],
   ['/public/noto-sans-latin.woff2', ['public/noto-sans-latin.woff2', 'font/woff2']],
   ['/public/noto-sans-mono-latin.woff2', ['public/noto-sans-mono-latin.woff2', 'font/woff2']],
-  ['/public/app.js', ['public/app.js', 'text/javascript']],
+  ['/public/cashflow.js', ['public/cashflow.js', 'text/javascript']],
   ['/public/board-model.js', ['public/board-model.js', 'text/javascript']],
   ['/public/flow-calendar.js', ['public/flow-calendar.js', 'text/javascript']],
   ['/public/board-session.js', ['public/board-session.js', 'text/javascript']],
