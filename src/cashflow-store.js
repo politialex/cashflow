@@ -21,6 +21,8 @@ export function createCashflowStore(session) {
   let history = [];
   let future = [];
   let drag = null;
+  let editorNonce = 0;
+  let nodeNonce = 0;
   let viewportApi = null;
   let cameraRestored = false;
   let backupRead = 0;
@@ -354,7 +356,7 @@ export function createCashflowStore(session) {
     const draft = editorDraft(session.board, { kind, id });
     if (!draft) return false;
     state.newNode = null;
-    state.editor = { ...draft, id, point, nonce: (state.editor?.nonce ?? 0) + 1, error: '', invalidField: null, section: null };
+    state.editor = { ...draft, id, point, nonce: ++editorNonce, error: '', invalidField: null, section: null };
     session.selected = kind === 'node' ? { kind: 'node', id } : { kind: 'transfer', id };
     publish();
     return true;
@@ -401,7 +403,7 @@ export function createCashflowStore(session) {
   function openNewNode({ position, originId = null, anchor }) {
     state.editor = state.editor && !applyEditor(false) ? state.editor : null;
     if (state.editor) return;
-    state.newNode = { position, originId, anchor, nonce: (state.newNode?.nonce ?? 0) + 1 };
+    state.newNode = { position, originId, anchor, nonce: ++nodeNonce };
     publish();
   }
 

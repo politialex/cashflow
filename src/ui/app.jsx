@@ -1,6 +1,7 @@
 import { createElement as h, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { MantineProvider, createTheme } from '@mantine/core';
+import { MotionConfig } from 'motion/react';
 import { simulateBoard } from '../../public/board-model.js';
 import { Surface } from '../ui-lab-primitives.js';
 import { canvasProjectionState, describeNodeList } from '../board-view.js';
@@ -19,20 +20,20 @@ const theme = createTheme({
   focusRing: 'auto',
 });
 
-function useDesktop() {
-  return useSyncExternalStore(
-    (listener) => {
-      const media = matchMedia('(min-width: 1024px)');
-      media.addEventListener('change', listener);
-      return () => media.removeEventListener('change', listener);
-    },
-    () => matchMedia('(min-width: 1024px)').matches,
-  );
-}
-
 export function CashflowApp({ store, session }) {
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const desktop = useDesktop();
+  useEffect(() => {
+    const media = matchMedia('(min-width: 1024px)');
+    const apply = () => {
+      const root = document.getElementById('cashflow-app');
+      if (!root) return;
+      if (media.matches) root.removeAttribute('inert');
+      else root.setAttribute('inert', '');
+    };
+    media.addEventListener('change', apply);
+    apply();
+    return () => media.removeEventListener('change', apply);
+  }, []);
   useEffect(() => {
     document.documentElement.classList.toggle('privacy-active', snap.privacy);
   }, [snap.privacy]);
@@ -78,11 +79,11 @@ export function CashflowApp({ store, session }) {
   }
   const groups = month.nodes ? describeNodeList(snap.board, month, snap.selection) : [];
   const activeId = snap.scenarios.activeId;
-  return h(MantineProvider, { theme, forceColorScheme: 'dark', withCssVariables: false },
+  return h(MotionConfig, { reducedMotion: 'user' }, h(MantineProvider, { theme, forceColorScheme: 'dark', withCssVariables: false },
     createPortal(h(Surface, { className: 'desktop-required-card cf-desktop-message' },
       h('h2', { id: 'desktop-required-title' }, 'Apri Cashflow su uno schermo più grande'),
       h('p', { id: 'desktop-required-help' }, 'La board richiede una finestra larga almeno 1024 pixel.')), document.getElementById('desktop-required')),
-    h('div', { id: 'cashflow-app', inert: desktop ? undefined : true },
+    h('div', { id: 'cashflow-app' },
       h('a', { className: 'skip-link', href: '#board-viewport' }, 'Vai alla board'),
       h(BoardHeader, { store, snap, session }),
       h('main', null,
@@ -105,5 +106,5 @@ export function CashflowApp({ store, session }) {
       h(BackupPopover, { store, snap }),
       h(CurrencyPopover, { store, snap }),
       h(ScenarioEditor, { store, snap }),
-      h(SimulationDock, { store, snap })));
+      h(SimulationDock, { store, snap }))));
 }

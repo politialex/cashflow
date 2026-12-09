@@ -1,4 +1,7 @@
 import { createElement as h, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { transition } from '../motion-tokens.js';
+import { TapButton } from './press.jsx';
 import { openMonthPicker } from '../simulation-month-picker.js';
 import { clampPanelHeight, panelSummary, resizeByKey } from '../../public/sim-panel.js';
 import { accountTypes } from '../board-geometry.js';
@@ -125,8 +128,15 @@ export function SimulationDock({ store, snap }) {
       setSizeStatus('Altezza pannello: ' + next + '% dell’altezza.');
     }
   };
-  return h('section', {
-    id: 'simulation', className: 'sim-panel' + (snap.panel.collapsed ? ' is-collapsed' : ''), 'aria-labelledby': 'simulation-heading', hidden: !snap.panel.open,
+  return h(AnimatePresence, { initial: false }, snap.panel.open && h(motion.section, {
+    key: 'simulation-panel',
+    id: 'simulation',
+    className: 'sim-panel' + (snap.panel.collapsed ? ' is-collapsed' : ''),
+    'aria-labelledby': 'simulation-heading',
+    initial: { y: '100%' },
+    animate: { y: 0 },
+    exit: { y: '100%' },
+    transition: { y: transition.slow, default: { duration: 0 } },
     onKeyDown: (event) => {
       if (event.key !== 'Escape' || snap.panel.collapsed) return;
       event.preventDefault();
@@ -220,11 +230,11 @@ export function SimulationDock({ store, snap }) {
           h('thead', null, h('tr', null, ['Data', 'Origine', 'Destinazione', 'Cadenza', 'Importo'].map((label) => h('th', { key: label, scope: 'col' }, label)))),
           h('tbody', { id: 'projection-movement-rows' }, (tables?.movements ?? []).map((row) => h('tr', { key: row.key },
             h('td', null, row.day), h('td', null, row.from), h('td', null, row.to), h('td', null, row.frequency),
-            h('td', { 'data-private-amount': '' }, money(row.amount))))))))));
+            h('td', { 'data-private-amount': '' }, money(row.amount)))))))))));
 }
 
 export function SimulationButton({ store, snap }) {
-  return h('button', {
+  return h(TapButton, {
     id: 'open-simulation', className: 'simulation-control', type: 'button', hidden: snap.canvas.open,
     'aria-expanded': snap.canvas.open, 'aria-controls': 'canvas-simulation',
     onClick: () => store.openCanvas(),

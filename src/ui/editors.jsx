@@ -1,4 +1,6 @@
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { duration, prefersReducedMotion, transition } from '../motion-tokens.js';
 import { forecastBalanceOnDate, sharedExpenseShareCents } from '../../public/board-model.js';
 import { placePopover } from '../../public/anchored-popover.js';
 import { accountTypes, placeContextPopover } from '../board-geometry.js';
@@ -14,44 +16,89 @@ function PrivateField({ id, privacy, children }) {
     h('div', { hidden: privacy }, children));
 }
 
+function setMotionOrigin(popover, anchor) {
+  if (!anchor) return;
+  const box = popover.getBoundingClientRect();
+  const ax = ((anchor.left + anchor.right) / 2) - box.left;
+  const ay = ((anchor.top + anchor.bottom) / 2) - box.top;
+  popover.style.setProperty('--cf-motion-origin', ax + 'px ' + ay + 'px');
+}
+
+const surfaceStyle = { transformOrigin: 'var(--cf-motion-origin, left top)' };
+
+export const presenceMotion = {
+  initial: { opacity: 0, scale: 0.96 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.98 },
+  transition: transition.base,
+  style: surfaceStyle,
+};
+
+export function anchoredMotion(open) {
+  return {
+    initial: false,
+    animate: open ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 },
+    transition: transition.base,
+    style: surfaceStyle,
+  };
+}
+
+function useClosedHider(open, ref) {
+  const openRef = useRef(open);
+  openRef.current = open;
+  return (definition) => {
+    if (definition?.opacity === 0 && !openRef.current && ref.current?.matches?.(':popover-open')) ref.current.hidePopover();
+  };
+}
+
 function describedBy(id, help, invalid) {
   if (!invalid) return help || undefined;
   return help ? help + ' quick-error' : 'quick-error';
 }
 
 export function QuickEditor({ store, snap }) {
-  const editor = snap.editor;
+  const liveEditor = snap.editor;
+  const retainedEditor = useRef(null);
+  if (liveEditor) retainedEditor.current = liveEditor;
+  const editor = liveEditor ?? retainedEditor.current;
+  const open = Boolean(liveEditor);
   const ref = useRef(null);
+  const hideWhenClosed = useClosedHider(open, ref);
+  useEffect(() => {
+    if (open || !ref.current) return undefined;
+    const pop = ref.current;
+    const timer = setTimeout(() => {
+      if (pop.matches(':popover-open')) pop.hidePopover();
+    }, prefersReducedMotion() ? 0 : duration.base * 1000);
+    return () => clearTimeout(timer);
+  }, [open]);
   const [positionOpen, setPositionOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const fields = editor?.fields ?? {};
   const invalid = editor?.invalidField;
   useLayoutEffect(() => {
     const pop = ref.current;
-    if (!pop || !editor) return undefined;
+    if (!pop || !editor || !open) return undefined;
     if (!pop.matches(':popover-open')) pop.showPopover();
-    const place = () => {
-      const rect = editor.point
-        ? { left: editor.point.x, right: editor.point.x, top: editor.point.y, bottom: editor.point.y }
-        : document.getElementById((editor.kind === 'node' ? 'node-' : 'edge-') + editor.id)?.getBoundingClientRect();
-      if (rect) placeContextPopover(pop, rect);
-    };
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(pop);
+    const rect = editor.point
+      ? { left: editor.point.x, right: editor.point.x, top: editor.point.y, bottom: editor.point.y }
+      : document.getElementById((editor.kind === 'node' ? 'node-' : 'edge-') + editor.id)?.getBoundingClientRect();
+    if (rect) {
+      placeContextPopover(pop, rect);
+      setMotionOrigin(pop, rect);
+    }
     const input = document.getElementById(editor.kind === 'node' ? 'quick-name' : 'quick-transfer-value');
     const focusTarget = !input || input.hidden || input.disabled ? document.getElementById('close-quick-editor') : input;
     focusTarget?.focus({ preventScroll: true });
     if (focusTarget === input) input.select();
-    return () => observer.disconnect();
-  }, [editor?.nonce]);
+  }, [open, editor?.nonce, positionOpen, snapshotOpen]);
   useEffect(() => {
     if (editor?.section === 'position') setPositionOpen(true);
     if (editor?.section === 'snapshot') setSnapshotOpen(true);
     if (editor?.invalidField) document.getElementById(editor.invalidField)?.focus();
   }, [editor?.section, editor?.invalidField, editor?.error]);
   useEffect(() => {
-    if (!editor) return undefined;
+    if (!open) return undefined;
     const dismiss = (event) => {
       if (ref.current?.contains(event.target)) return;
       const saved = store.applyEditor(false);
@@ -65,7 +112,7 @@ export function QuickEditor({ store, snap }) {
       document.removeEventListener('pointerdown', dismiss, true);
       document.removeEventListener('click', dismiss, true);
     };
-  }, [store, editor?.nonce]);
+  }, [store, open, editor?.nonce]);
   if (!editor) return null;
   const node = editor.kind === 'node';
   const type = fields['quick-type'];
@@ -121,7 +168,12 @@ export function QuickEditor({ store, snap }) {
     }),
     privacy && props.priv && h('span', { className: 'private-amount-placeholder' }, 'Valore nascosto'),
     help && h('p', { id: help, className: 'field-help' }, props.help));
-  return h('div', {
+  return h(motion.div, {
+    initial: { opacity: 0, scale: 0.96 },
+    animate: open ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 },
+    transition: transition.base,
+    style: surfaceStyle,
+    onAnimationComplete: hideWhenClosed,
     id: 'quick-editor', ref, className: 'context-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'quick-title',
     onKeyDown: (event) => {
       if (event.key !== 'Escape') return;
@@ -264,26 +316,42 @@ export function QuickEditor({ store, snap }) {
 
 export function NewNodeDialog({ store, snap }) {
   const ref = useRef(null);
-  const draft = snap.newNode;
+  const liveDraft = snap.newNode;
+  const retainedDraft = useRef(null);
+  if (liveDraft) retainedDraft.current = liveDraft;
+  const draft = liveDraft ?? retainedDraft.current;
+  const open = Boolean(liveDraft);
+  const hideWhenClosed = useClosedHider(open, ref);
+  useEffect(() => {
+    if (open || !ref.current) return undefined;
+    const pop = ref.current;
+    const timer = setTimeout(() => {
+      if (pop.matches(':popover-open')) pop.hidePopover();
+    }, prefersReducedMotion() ? 0 : duration.base * 1000);
+    return () => clearTimeout(timer);
+  }, [open]);
   useLayoutEffect(() => {
     const pop = ref.current;
-    if (!pop || !draft) return;
+    if (!pop || !draft || !open) return;
     if (!pop.matches(':popover-open')) pop.showPopover();
     const anchor = draft.anchor?.left != null ? draft.anchor : draft.anchor?.x != null
       ? { left: draft.anchor.x, right: draft.anchor.x, top: draft.anchor.y, bottom: draft.anchor.y }
       : null;
-    if (anchor) placeContextPopover(pop, anchor);
+    if (anchor) {
+      placeContextPopover(pop, anchor);
+      setMotionOrigin(pop, anchor);
+    }
     pop.querySelector('button[name="type"]')?.focus({ preventScroll: true });
-  }, [draft?.nonce]);
+  }, [open, draft?.nonce]);
   useEffect(() => {
-    if (!draft) return undefined;
+    if (!open) return undefined;
     const dismiss = (event) => {
       if (ref.current?.contains(event.target)) return;
       store.closeNewNode(false);
     };
     document.addEventListener('pointerdown', dismiss, true);
     return () => document.removeEventListener('pointerdown', dismiss, true);
-  }, [store, draft?.nonce]);
+  }, [store, open, draft?.nonce]);
   if (!draft) return null;
   const types = [
     ['source', '+', 'Entrata', 'Stipendio o altra fonte'],
@@ -293,7 +361,12 @@ export function NewNodeDialog({ store, snap }) {
     ['investment', '↗', 'Investimento', 'Capitale e rendimento'],
     ['savings', '◇', 'Risparmio', 'Disponibilità accantonata'],
   ];
-  return h('div', {
+  return h(motion.div, {
+    initial: { opacity: 0, scale: 0.96 },
+    animate: open ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 },
+    transition: transition.base,
+    style: surfaceStyle,
+    onAnimationComplete: hideWhenClosed,
     id: 'new-node-dialog', ref, className: 'context-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'new-node-title',
     onKeyDown: (event) => {
       if (event.key !== 'Escape') return;
@@ -324,8 +397,8 @@ function useAnchoredPopover(open, anchorId, placement, focusId) {
     const anchor = document.getElementById(anchorId);
     if (!pop) return;
     if (!open) {
-      if (pop.matches(':popover-open')) pop.hidePopover();
       anchor?.setAttribute('aria-expanded', 'false');
+      if (prefersReducedMotion() && pop.matches(':popover-open')) pop.hidePopover();
       return;
     }
     anchor?.setAttribute('aria-expanded', 'true');
@@ -343,12 +416,14 @@ function useAnchoredPopover(open, anchorId, placement, focusId) {
       pop.style.top = place.top + 'px';
     }
     document.getElementById(focusId)?.focus({ preventScroll: true });
+    setMotionOrigin(pop, rect);
   }, [open, anchorId, placement, focusId]);
   return ref;
 }
 
 export function BackupPopover({ store, snap }) {
   const ref = useAnchoredPopover(snap.backupOpen, 'open-backup', 'right-start', 'export-backup');
+  const hideWhenClosed = useClosedHider(snap.backupOpen, ref);
   const fileRef = useRef(null);
   useEffect(() => {
     if (snap.backupOpen && fileRef.current) fileRef.current.value = '';
@@ -377,7 +452,7 @@ export function BackupPopover({ store, snap }) {
     };
   }, [store, snap.backupOpen, snap.backupPending, snap.backupRestoring]);
   const disabled = snap.backupRestoring;
-  return h('div', { id: 'backup', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'backup-heading' },
+  return h(motion.div, { ...anchoredMotion(snap.backupOpen), onAnimationComplete: hideWhenClosed, id: 'backup', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'backup-heading' },
     h('div', { className: 'dialog-heading' },
       h('h2', { id: 'backup-heading' }, 'Backup della board'),
       h('button', { id: 'close-backup', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi backup', disabled, onClick: () => store.closeBackup() }, h(Icon, { name: 'xmark' }))),
@@ -407,6 +482,7 @@ export function BackupPopover({ store, snap }) {
 
 export function CurrencyPopover({ store, snap }) {
   const ref = useAnchoredPopover(snap.currencyOpen, 'open-currency', 'right-start', 'display-currency');
+  const hideWhenClosed = useClosedHider(snap.currencyOpen, ref);
   const [code, setCode] = useState(snap.currencyCode);
   const [rate, setRate] = useState('');
   const [error, setError] = useState('');
@@ -440,7 +516,7 @@ export function CurrencyPopover({ store, snap }) {
       document.removeEventListener('keydown', onKey, true);
     };
   }, [store, snap.currencyOpen, code, rate]);
-  return h('div', { id: 'currency-view', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'currency-heading' },
+  return h(motion.div, { ...anchoredMotion(snap.currencyOpen), onAnimationComplete: hideWhenClosed, id: 'currency-view', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'currency-heading' },
     h('form', {
       id: 'currency-form', className: 'editor',
       onSubmit: (event) => {
@@ -498,7 +574,7 @@ export function ScenarioEditor({ store, snap }) {
     };
   }, [store, editor, snap.scenarioBusy]);
   if (!editor) return h('div', { id: 'scenario-editor', className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' });
-  return h('div', { id: 'scenario-editor', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' },
+  return h(motion.div, { ...presenceMotion, id: 'scenario-editor', ref, className: 'anchored-popover', popover: 'manual', role: 'dialog', 'aria-labelledby': 'scenario-editor-title' },
     h('form', {
       id: 'scenario-form', className: 'editor',
       onSubmit: (event) => { event.preventDefault(); void store.submitScenarioEditor(); },

@@ -2,7 +2,7 @@ import { createElement as h, useEffect, useLayoutEffect, useRef } from 'react';
 import { simulateBoard } from '../../public/board-model.js';
 import { canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID } from '../board-geometry.js';
-import { BoardEdges, BoardNode } from './scene.jsx';
+import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
 
 const OVERLAYS = ['nodes-panel', 'board-map-controls', 'board-toolbar', 'board-header', 'open-simulation', 'canvas-simulation', 'simulation'];
@@ -257,40 +257,48 @@ export function BoardViewport({ store, snap }) {
       store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
     },
   }),
-  h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' }, cards.map((card) => {
-    const node = board.nodes.find((item) => item.id === card.id);
-    return h(BoardNode, {
-      key: card.id,
-      card,
+  h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
+    h(BoardNodes, {
+      cards,
       privacy: snap.privacy,
-      connectTarget: snap.connection?.targetId === card.id,
+      connectTargetId: snap.connection?.targetId,
       onPort,
-      onPointerDown: (event) => {
-        if (event.button !== 0 || event.target.closest('.node-port')) return;
+      onPointerDown: (event, card) => {
+        const node = board.nodes.find((item) => item.id === card.id);
+        if (!node || event.button !== 0 || event.target.closest('.node-port')) return;
         event.stopPropagation();
         event.currentTarget.setPointerCapture(event.pointerId);
         store.beginNodeDrag(node, event);
       },
-      onPointerMove: (event) => {
+      onPointerMove: (event, card) => {
+        const node = board.nodes.find((item) => item.id === card.id);
+        if (!node) return;
         const switched = store.updateNodeDrag(node, event);
         if (switched === 'connect') {
           if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
           ref.current.setPointerCapture(event.pointerId);
         }
       },
-      onPointerUp: (event) => store.endNodeDrag(node, event),
+      onPointerUp: (event, card) => {
+        const node = board.nodes.find((item) => item.id === card.id);
+        if (node) store.endNodeDrag(node, event);
+      },
       onLostPointerCapture: (event) => {
         if (store.dragging?.kind === 'node' && store.dragging.pointerId === event.pointerId) store.cancelGesture();
       },
-      onDoubleClick: (event) => {
+      onDoubleClick: (event, card) => {
         event.stopPropagation();
-        store.openEditor('node', node.id, { x: event.clientX, y: event.clientY });
+        store.openEditor('node', card.id, { x: event.clientX, y: event.clientY });
       },
-      onClick: () => {
-        if (store.getSnapshot().connectMode) store.chooseConnectionNode(node);
+      onClick: (event, card) => {
+        if (!store.getSnapshot().connectMode) return;
+        const node = board.nodes.find((item) => item.id === card.id);
+        if (node) store.chooseConnectionNode(node);
       },
-      onKeyDown: (event) => {
+      onKeyDown: (event, card) => {
         if (event.target !== event.currentTarget) return;
+        const node = board.nodes.find((item) => item.id === card.id);
+        if (!node) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           if (event.repeat) return;
@@ -305,8 +313,7 @@ export function BoardViewport({ store, snap }) {
         const scale = event.shiftKey ? 3 : 1;
         store.moveSelection(node, direction[0] * scale, direction[1] * scale);
       },
-    });
-  }))),
+    }))),
   h('div', {
     id: 'board-selection-box', className: 'selection-box', 'aria-hidden': true, hidden: !snap.marquee,
     style: snap.marquee ?? undefined,
