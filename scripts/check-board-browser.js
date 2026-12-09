@@ -32,17 +32,36 @@ try {
   assert.equal(await page.locator('#toggle-theme, #theme-picker').count(), 0);
   const gridStyle = () => page.locator('.board-viewport').evaluate((element) => {
     const view = element.ownerDocument.defaultView;
-    return { base: view.getComputedStyle(element).backgroundImage,
-      glow: view.getComputedStyle(element, '::before').opacity };
+    const glow = view.getComputedStyle(element, '::before');
+    return {
+      base: view.getComputedStyle(element).backgroundImage,
+      glow: glow.opacity,
+      mask: glow.maskImage,
+    };
   });
   const plus = page.locator('#zoom-in .fa-plus');
   assert.match(await plus.evaluate((element) => element.ownerDocument.defaultView.getComputedStyle(element).maskImage), /data:image\/svg\+xml/);
+  await page.evaluate(() => {
+    const element = globalThis.document.querySelector('.board-viewport');
+    const rect = element.getBoundingClientRect();
+    element.dispatchEvent(new globalThis.PointerEvent('pointermove', {
+      bubbles: true, pointerId: 7, pointerType: 'touch', clientX: rect.left + 80, clientY: rect.top + 120,
+    }));
+  });
+  await page.evaluate(() => new Promise((resolve) => {
+    globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
+  }));
+  assert.equal(await page.locator('.board-viewport.has-grid-pointer').count(), 0);
   const idle = await gridStyle();
-  assert.match(idle.base, /radial-gradient/);
+  assert.equal(idle.base, 'none');
   assert.equal(idle.glow, '0');
   await page.mouse.move(1100, 500);
   await page.locator('.board-viewport.has-grid-pointer').waitFor();
-  assert.deepEqual(await gridStyle(), { base: idle.base, glow: '1' });
+  await page.waitForFunction(() => globalThis.getComputedStyle(globalThis.document.querySelector('.board-viewport'), '::before').opacity === '1');
+  const hover = await gridStyle();
+  assert.equal(hover.base, 'none');
+  assert.equal(hover.glow, '1');
+  assert.match(hover.mask, /radial-gradient/);
   await page.setViewportSize({ width: 900, height: 900 });
   await page.locator('#desktop-required .cf-desktop-message').waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -143,8 +162,16 @@ try {
       const rect = element.getBoundingClientRect();
       return [point.x - rect.left + 'px', point.y - rect.top + 'px'];
     }, { x, y });
+    await viewport.evaluate(async (element, point) => {
+      const read = () => ['--mx', '--my'].map((name) => element.style.getPropertyValue(name));
+      const deadline = performance.now() + 1000;
+      while (read().join('|') !== point.join('|')) {
+        if (performance.now() > deadline) throw new Error('grid pointer ' + read().join('|') + ' !== ' + point.join('|'));
+        await new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+      }
+    }, expected);
     const actual = await viewport.evaluate((element) =>
-      ['--grid-pointer-x', '--grid-pointer-y'].map((name) => element.style.getPropertyValue(name)));
+      ['--mx', '--my'].map((name) => element.style.getPropertyValue(name)));
     assert.deepEqual(actual, expected);
   };
   await page.locator('#zoom-in').click();

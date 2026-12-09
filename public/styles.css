@@ -274,9 +274,29 @@ h3 { font-size: var(--font-sm); }
   cursor: grab;
   touch-action: none;
   background-color: var(--canvas);
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--board-dot) 32%, transparent) 1px, transparent 1.1px);
-  background-size: var(--grid-screen, 20px) var(--grid-screen, 20px);
-  background-position: var(--grid-x, 0px) var(--grid-y, 0px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .board-viewport::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle, var(--board-dot) 1px, transparent 1.2px)
+      var(--grid-x, 0px) var(--grid-y, 0px) / var(--grid-screen, 20px) var(--grid-screen, 20px);
+    opacity: 0;
+    transition: opacity 180ms ease;
+    -webkit-mask-image: radial-gradient(circle at var(--mx, -999px) var(--my, -999px), black 0%, transparent 240px);
+    mask-image: radial-gradient(circle at var(--mx, -999px) var(--my, -999px), black 0%, transparent 240px);
+  }
+  .board-viewport.has-grid-pointer::before { opacity: 1; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .board-viewport::before {
+    background: radial-gradient(circle, color-mix(in srgb, var(--board-dot) 32%, transparent) 1px, transparent 1.1px)
+      var(--grid-x, 0px) var(--grid-y, 0px) / var(--grid-screen, 20px) var(--grid-screen, 20px);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 .board-viewport:focus-visible { outline-offset: -4px; }
 .board-viewport.is-panning { cursor: grabbing; }
@@ -757,17 +777,6 @@ body { --panel-width: 200px; }
 .node-port { width: 11px; height: 11px; }
 .node-port::before { inset: -6.5px; }
 
-.board-viewport::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle, var(--board-dot) 1px, transparent 1.2px)
-    var(--grid-x, 0px) var(--grid-y, 0px) / var(--grid-screen, 20px) var(--grid-screen, 20px);
-  opacity: 0;
-  mask-image: radial-gradient(ellipse 260px 245px at var(--grid-pointer-x, 0px) var(--grid-pointer-y, 0px), black 0%, rgb(0 0 0 / 25%) 52%, transparent 100%);
-}
-.board-viewport.has-grid-pointer::before { opacity: 1; }
 :root[data-theme="dark"] .nodes-panel,
 :root[data-theme="dark"] .board-action-pair,
 :root[data-theme="dark"] .zoom-pair,
