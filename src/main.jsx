@@ -7,6 +7,23 @@ import { CashflowApp } from './ui/app.jsx';
 
 export { mountBoardCards, mountBoardEdges } from './ui/scene.jsx';
 
+function waitForTrails() {
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  if (reducedMotion.matches) return;
+  const trails = document.querySelectorAll('#starting-grid .cycle-wall animate');
+  return Promise.all(Array.from(trails, (trail) => new Promise((resolve) => {
+    // The inline SVG may already have finished while the application was loading.
+    if (trail.ownerSVGElement.getCurrentTime() >= trail.getSimpleDuration()) return resolve();
+    const finish = () => {
+      trail.removeEventListener('endEvent', finish);
+      reducedMotion.removeEventListener('change', finish);
+      resolve();
+    };
+    trail.addEventListener('endEvent', finish);
+    reducedMotion.addEventListener('change', finish);
+  })));
+}
+
 const rootElement = document.getElementById('root');
 // A second module URL (the Chromium motion fixture imports the bundle without the cache query)
 // must not boot another root over the live board.
@@ -28,7 +45,7 @@ if (rootElement && !rootElement.hasAttribute('data-cashflow-root')) {
   try {
     await Promise.all([
       store.initialize(),
-      new Promise((resolve) => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, 2500 - performance.now()))),
+      waitForTrails(),
     ]);
   } finally {
     document.getElementById('starting-grid')?.remove();
