@@ -1,5 +1,6 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { transition } from '../motion-tokens.js';
 import { RollingNumber } from './rolling-number.jsx';
 import { TapButton } from './press.jsx';
 import { openMonthPicker } from '../simulation-month-picker.js';
@@ -81,6 +82,7 @@ export function CanvasSimulation({ store, snap }) {
 }
 
 export function SimulationDock({ store, snap }) {
+  const reducedMotion = useReducedMotion();
   const [sizeStatus, setSizeStatus] = useState('');
   const [movementsOpen, setMovementsOpen] = useState(false);
   const collapsedWas = useRef(snap.panel.collapsed);
@@ -138,11 +140,19 @@ export function SimulationDock({ store, snap }) {
       setSizeStatus('Altezza pannello: ' + next + '% dell’altezza.');
     }
   };
-  return h(AnimatePresence, { initial: false }, snap.panel.open && h('section', {
+  return h(AnimatePresence, { initial: false }, snap.panel.open && h(motion.section, {
     key: 'simulation-panel',
     id: 'simulation',
     className: 'sim-panel' + (snap.panel.collapsed ? ' is-collapsed' : ''),
     'aria-labelledby': 'simulation-heading',
+    initial: false,
+    // An onUpdate handler keeps this exit on the main-thread clock. WAAPI would
+    // follow the document timeline, which the browser test freezes.
+    onUpdate: () => {},
+    exit: {
+      y: '100%',
+      transition: reducedMotion ? { duration: 0 } : transition.panelExit,
+    },
     onKeyDown: (event) => {
       if (event.key !== 'Escape' || snap.panel.collapsed) return;
       event.preventDefault();

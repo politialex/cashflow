@@ -458,11 +458,25 @@ try {
     assert.ok(Math.abs(gap) <= 2, label + ' leaves the simulation panel ' + gap + 'px above the viewport');
   };
   await panelGap('open');
+  const settleMotion = () => page.evaluate(() => new Promise((resolve) => {
+    globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
+  }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await settleMotion();
+  const openBox = await page.locator('#simulation').boundingBox();
   await page.locator('#close-simulation').click();
+  await page.waitForTimeout(90);
+  const early = await page.locator('#simulation').boundingBox();
+  assert.ok(early, 'simulation panel unmounted before its 180ms exit');
+  assert.ok(early.y > openBox.y + 24, 'simulation panel moved ' + (early.y - openBox.y) + 'px in the first 90ms');
+  await page.waitForTimeout(160);
   await page.locator('#simulation').waitFor({ state: 'detached' });
   await page.locator('#open-table').click();
   await panelGap('reopen');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await settleMotion();
   await page.locator('#close-simulation').click();
+  await page.waitForTimeout(40);
   await page.locator('#simulation').waitFor({ state: 'detached' });
   await page.locator('#open-table').click();
   await panelGap('reopen again');

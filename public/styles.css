@@ -621,6 +621,7 @@ input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition-property: opacity, color, background-color, border-color, outline-color !important; transition-duration: 120ms !important; }
+  .edge-group { transition-property: opacity, background-color, border-color, outline-color !important; }
   button:active:not(:disabled), .simulation-control:active:not(:disabled) { transform: none; }
   .simulation-control:active:not(:disabled) { transform: translateX(-50%); }
   .node-port:hover { transform: translate(-50%, -50%); }
