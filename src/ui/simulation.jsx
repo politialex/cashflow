@@ -1,4 +1,8 @@
-import { createElement as h, useEffect, useState } from 'react';
+import { createElement as h, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { transition } from '../motion-tokens.js';
+import { RollingNumber } from './rolling-number.jsx';
+import { TapButton } from './press.jsx';
 import { openMonthPicker } from '../simulation-month-picker.js';
 import { clampPanelHeight, panelSummary, resizeByKey } from '../../public/sim-panel.js';
 import { accountTypes } from '../board-geometry.js';
@@ -80,6 +84,14 @@ export function CanvasSimulation({ store, snap }) {
 export function SimulationDock({ store, snap }) {
   const [sizeStatus, setSizeStatus] = useState('');
   const [movementsOpen, setMovementsOpen] = useState(false);
+  const collapsedWas = useRef(snap.panel.collapsed);
+  useEffect(() => {
+    if (collapsedWas.current === snap.panel.collapsed) return undefined;
+    collapsedWas.current = snap.panel.collapsed;
+    document.documentElement.classList.add('is-sim-collapsing');
+    const timer = setTimeout(() => document.documentElement.classList.remove('is-sim-collapsing'), 200);
+    return () => clearTimeout(timer);
+  }, [snap.panel.collapsed]);
   useEffect(() => { if (snap.movementsOpen) setMovementsOpen(true); }, [snap.movementsOpen]);
   useEffect(() => {
     const sync = () => {
@@ -87,7 +99,9 @@ export function SimulationDock({ store, snap }) {
       const header = document.getElementById('board-header');
       if (header) document.documentElement.style.setProperty('--sim-top', Math.round(header.getBoundingClientRect().bottom + 8) + 'px');
       const panel = document.getElementById('simulation');
-      const offset = !snap.panel.open || !panel ? 0 : panel.getBoundingClientRect().height;
+      const bar = panel?.querySelector('.sim-panel-header')?.offsetHeight ?? 0;
+      if (bar) document.documentElement.style.setProperty('--sim-bar', bar + 'px');
+      const offset = !snap.panel.open || !panel ? 0 : snap.panel.collapsed ? bar : panel.offsetHeight;
       document.documentElement.style.setProperty('--sim-offset', offset + 'px');
     };
     sync();
@@ -125,8 +139,22 @@ export function SimulationDock({ store, snap }) {
       setSizeStatus('Altezza pannello: ' + next + '% dell’altezza.');
     }
   };
-  return h('section', {
-    id: 'simulation', className: 'sim-panel' + (snap.panel.collapsed ? ' is-collapsed' : ''), 'aria-labelledby': 'simulation-heading', hidden: !snap.panel.open,
+  return h(AnimatePresence, { initial: false }, snap.panel.open && h(motion.section, {
+    key: 'simulation-panel',
+    id: 'simulation',
+    className: 'sim-panel' + (snap.panel.collapsed ? ' is-collapsed' : ''),
+    'aria-labelledby': 'simulation-heading',
+    initial: { y: '100%' },
+    animate: {
+      y: snap.panel.collapsed ? 'calc(100% - var(--sim-bar, 64px))' : 0,
+      clipPath: snap.panel.collapsed ? 'inset(0 0 calc(100% - var(--sim-bar, 64px)) 0)' : 'inset(0% 0% 0% 0%)',
+    },
+    exit: { y: '100%', clipPath: 'inset(0% 0% 0% 0%)', transition: { y: transition.panelExit, clipPath: transition.panelExit, default: { duration: 0 } } },
+    transition: {
+      y: snap.panel.collapsed ? transition.panelExit : transition.panelEnter,
+      clipPath: snap.panel.collapsed ? transition.panelExit : transition.panelEnter,
+      default: { duration: 0 },
+    },
     onKeyDown: (event) => {
       if (event.key !== 'Escape' || snap.panel.collapsed) return;
       event.preventDefault();
@@ -158,7 +186,9 @@ export function SimulationDock({ store, snap }) {
     h('button', { id: 'sim-panel-toggle', className: 'sim-panel-toggle', type: 'button', 'aria-expanded': !snap.panel.collapsed, 'aria-controls': 'sim-panel-body', onClick: () => store.togglePanel() },
       h(Icon, { name: 'angle-down' }),
       h('span', { className: 'sim-panel-title' }, h('span', { className: 'eyebrow' }, 'Proiezione'), h('span', { id: 'simulation-heading' }, 'Simulazione'))),
-    h('p', { id: 'sim-panel-summary', className: 'sim-panel-summary', 'aria-live': 'polite' }, summary.months ? [summary.months + ' mesi · Disponibilità finale ', h('strong', { key: 'amount', 'data-simulation-amount': '' }, money(summary.finalBalance))] : null),
+    h('p', { id: 'sim-panel-summary', className: 'sim-panel-summary', 'aria-live': 'polite' }, summary.months ? [summary.months + ' mesi · Disponibilità finale ', h('strong', { key: 'amount', 'data-simulation-amount': '' }, h(RollingNumber, { value: money(summary.finalBalance), resetKey: snap.activeId + (snap.privacy ? ':private' : '') }))] : null),
+    h('button', { id: 'close-simulation', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi simulazione', onClick: () => { store.closePanel(); (document.getElementById('open-table') ?? document.getElementById('simulation-details'))?.focus({ preventScroll: true }); } }, h(Icon, { name: 'xmark' }))),
+  h('div', { className: 'sim-panel-fold', inert: snap.panel.collapsed || undefined },
     h('form', {
       id: 'simulation-form', className: 'simulation-form',
       onSubmit: (event) => {
@@ -191,7 +221,6 @@ export function SimulationDock({ store, snap }) {
       h('button', { id: 'sim-panel-smaller', 'aria-disabled': !canShrink, className: 'icon-button', type: 'button', 'aria-label': 'Riduci altezza del pannello', onClick: () => { if (canShrink) resize('ArrowDown'); } }, h(Icon, { name: 'minus' })),
       h('button', { id: 'sim-panel-larger', 'aria-disabled': !canGrow, className: 'icon-button', type: 'button', 'aria-label': 'Aumenta altezza del pannello', onClick: () => { if (canGrow) resize('ArrowUp'); } }, h(Icon, { name: 'plus' }))),
     h('p', { id: 'sim-panel-size-status', className: 'visually-hidden', role: 'status' }, sizeStatus),
-    h('button', { id: 'close-simulation', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi simulazione', onClick: () => { store.closePanel(); (document.getElementById('open-table') ?? document.getElementById('simulation-details'))?.focus({ preventScroll: true }); } }, h(Icon, { name: 'xmark' }))),
   h('div', { id: 'sim-panel-body', className: 'sim-panel-body' },
     h('p', { id: 'simulation-status', className: 'field-help', role: 'status' }, snap.simulationStatus || tables?.status || ''),
     h('div', { className: 'table-scroll', role: 'region', 'aria-label': 'Risultati', tabIndex: 0 },
@@ -213,18 +242,18 @@ export function SimulationDock({ store, snap }) {
           h('tbody', { id: 'scenario-comparison-rows' }, (comparison?.rows ?? []).map((row) => h('tr', { key: row.name },
             h('th', { scope: 'row' }, row.name),
             [row.reference, row.variant, row.variant - row.reference].map((amount, index) => h('td', { key: index, 'data-private-amount': '' }, money(amount))))))))),
-    h('details', { id: 'projection-event-details', className: 'summary', hidden: !(tables?.movements.length), open: movementsOpen, onToggle: (event) => setMovementsOpen(event.currentTarget.open) },
+    h('details', { id: 'projection-event-details', className: 'summary', hidden: !(tables?.movements.length), open: movementsOpen, onToggle: (event) => { if (typeof event.currentTarget?.open === 'boolean') setMovementsOpen(event.currentTarget.open); } },
       h('summary', null, 'Movimenti del periodo'),
       h('div', { className: 'table-scroll', role: 'region', 'aria-label': 'Movimenti in ordine di applicazione', tabIndex: 0 },
         h('table', null,
           h('thead', null, h('tr', null, ['Data', 'Origine', 'Destinazione', 'Cadenza', 'Importo'].map((label) => h('th', { key: label, scope: 'col' }, label)))),
           h('tbody', { id: 'projection-movement-rows' }, (tables?.movements ?? []).map((row) => h('tr', { key: row.key },
             h('td', null, row.day), h('td', null, row.from), h('td', null, row.to), h('td', null, row.frequency),
-            h('td', { 'data-private-amount': '' }, money(row.amount))))))))));
+            h('td', { 'data-private-amount': '' }, money(row.amount))))))))))));
 }
 
 export function SimulationButton({ store, snap }) {
-  return h('button', {
+  return h(TapButton, {
     id: 'open-simulation', className: 'simulation-control', type: 'button', hidden: snap.canvas.open,
     'aria-expanded': snap.canvas.open, 'aria-controls': 'canvas-simulation',
     onClick: () => store.openCanvas(),

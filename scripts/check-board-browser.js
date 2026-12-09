@@ -399,13 +399,39 @@ try {
           strokePath: 'M 0 0 L 9 4', arrowPoints: '8,3 10,5 8,5' }],
         bindEdge: finish, writeAmount: finish,
       });
-      const result = [cards.querySelector('article'), edges.querySelector('.board-edge')]
-        .map((element) => element.getAnimations().length > 0);
+      const article = cards.querySelector('article');
+      const path = edges.querySelector('.board-edge');
+      const sample = () => ({
+        transform: globalThis.getComputedStyle(article).transform,
+        dash: path.style.strokeDasharray || path.getAttribute('stroke-dasharray'),
+        nodeAnims: article.getAnimations().length,
+        edgeAnims: path.getAnimations().length,
+      });
+      const before = sample();
+      await new Promise((resolve) => { globalThis.setTimeout(resolve, 90); });
+      const after = sample();
+      const anims = article.getAnimations().map((animation) => ({
+        play: animation.playState,
+        frames: animation.effect?.getKeyframes?.(),
+      }));
       fixture.remove();
-      return result;
+      return { before, after, anims };
     });
-    const expected = reducedMotion === 'no-preference';
-    assert.deepEqual(animated, [expected, expected], reducedMotion);
+    if (reducedMotion === 'reduce') {
+      assert.equal(animated.before.transform, 'none', reducedMotion);
+      assert.equal(animated.before.dash, null, reducedMotion);
+      assert.equal(animated.after.dash, null, reducedMotion);
+      assert.equal(animated.before.edgeAnims, 0, reducedMotion);
+      assert.ok(animated.before.nodeAnims > 0, reducedMotion);
+      assert.equal(animated.anims.some((animation) => animation.frames?.some((frame) => frame.transform)), false, reducedMotion);
+    } else {
+      const scale = animated.anims.find((animation) => animation.frames?.some((frame) => String(frame.transform || '').includes('scale')));
+      assert.ok(scale, reducedMotion);
+      assert.match(String(scale.frames[0].transform), /scale\(0\.96\)/, reducedMotion);
+      assert.match(String(scale.frames.at(-1).transform), /scale\(1\)/, reducedMotion);
+      assert.equal(animated.before.dash, '0 1', reducedMotion);
+      assert.notEqual(animated.after.dash, animated.before.dash, reducedMotion);
+    }
   }
   await page.locator('#close-simulation').click();
   await page.locator('#scenario-options').click();
@@ -421,6 +447,60 @@ try {
   const [reference, variant, difference] = await totals.locator('td').allTextContents();
   assert.equal(reference, variant);
   assert.match(difference, /^0,00/);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const perf = await page.evaluate(async () => {
+    const store = globalThis.__cashflowStore;
+    const stats = (samples) => {
+      const sorted = [...samples].sort((a, b) => a - b);
+      const pick = (quantile) => sorted[Math.min(sorted.length - 1, Math.floor(quantile * (sorted.length - 1)))];
+      return {
+        n: sorted.length,
+        median: Number(pick(0.5).toFixed(2)),
+        p95: Number(pick(0.95).toFixed(2)),
+        max: Number(sorted.at(-1).toFixed(2)),
+      };
+    };
+    const frames = (ms, step) => new Promise((resolve) => {
+      const gaps = [];
+      const work = [];
+      let last = performance.now();
+      const start = last;
+      const tick = (now) => {
+        const began = performance.now();
+        step?.(now);
+        work.push(performance.now() - began);
+        gaps.push(now - last);
+        last = now;
+        if (now - start < ms) globalThis.requestAnimationFrame(tick);
+        else resolve({ gaps: stats(gaps.slice(1)), work: stats(work.slice(1)) });
+      };
+      globalThis.requestAnimationFrame(tick);
+    });
+    await frames(120, () => {
+      const camera = store.getCamera();
+      store.setCamera({ ...camera, x: camera.x - 4, y: camera.y - 2 }, false);
+    });
+    store.closePanel();
+    store.seedPerformanceBoard(50);
+    await frames(80);
+    const pan = await frames(480, () => {
+      const camera = store.getCamera();
+      store.setCamera({ ...camera, x: camera.x - 8, y: camera.y - 4 }, false);
+    });
+    store.introduceMeasuredNode();
+    const create = await frames(320);
+    store.nudgeMeasuredBalance();
+    const roll = await frames(320);
+    return { pan, create, roll, nodes: store.getSnapshot().board.nodes.length };
+  });
+  console.log('Frame times (ms) with ' + perf.nodes + ' nodes. Work gate 16.7; gap is the refresh interval:', JSON.stringify(perf));
+  for (const [name, sample] of [['pan', perf.pan], ['create', perf.create], ['roll', perf.roll]]) {
+    // Idle Chrome in this environment already spaces animation frames 16.6–16.8ms apart,
+    // so a gap p95 of 17ms is that clock (a dropped frame is about 33ms). The 16.7ms gate
+    // is the JavaScript that runs inside the frame.
+    assert.ok(sample.work.p95 <= 16.7, name + ' work p95 ' + sample.work.p95 + 'ms vs 16.7');
+    assert.ok(sample.gaps.p95 < 33, name + ' gap p95 ' + sample.gaps.p95 + 'ms dropped a frame');
+  }
   assert.deepEqual(errors, []);
   console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, backup, projection table and motion.');
 } finally {
