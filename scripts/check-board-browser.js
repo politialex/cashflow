@@ -31,11 +31,11 @@ try {
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   assert.equal(await page.locator('html').getAttribute('data-mantine-color-scheme'), 'dark');
   assert.equal(await page.locator('#toggle-theme, #theme-picker').count(), 0);
-  const gridStyle = () => page.locator('.board-viewport').evaluate((element) => {
+  const gridStyle = () => page.locator('#board-grid').evaluate((element) => {
     const view = element.ownerDocument.defaultView;
     const glow = view.getComputedStyle(element, '::before');
     return {
-      base: view.getComputedStyle(element, '::after').backgroundImage,
+      base: view.getComputedStyle(element).backgroundImage,
       glow: glow.opacity,
       mask: glow.maskImage,
     };
@@ -58,7 +58,7 @@ try {
   assert.equal(idle.glow, '0');
   await page.mouse.move(1100, 500);
   await page.locator('.board-viewport.has-grid-pointer').waitFor();
-  await page.waitForFunction(() => globalThis.getComputedStyle(globalThis.document.querySelector('.board-viewport'), '::before').opacity === '1');
+  await page.waitForFunction(() => globalThis.getComputedStyle(globalThis.document.getElementById('board-grid'), '::before').opacity === '1');
   const hover = await gridStyle();
   assert.match(hover.base, /radial-gradient/);
   assert.equal(hover.glow, '1');
@@ -449,6 +449,37 @@ try {
       assert.notEqual(animated.after.dash, animated.before.dash, reducedMotion);
     }
   }
+  const panelGap = async (label) => {
+    await page.waitForTimeout(320);
+    const gap = await page.evaluate(() => {
+      const rect = globalThis.document.getElementById('simulation').getBoundingClientRect();
+      return Math.round((globalThis.innerHeight - rect.bottom) * 10) / 10;
+    });
+    assert.ok(Math.abs(gap) <= 2, label + ' leaves the simulation panel ' + gap + 'px above the viewport');
+  };
+  await panelGap('open');
+  const settleMotion = () => page.evaluate(() => new Promise((resolve) => {
+    globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
+  }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await settleMotion();
+  const openBox = await page.locator('#simulation').boundingBox();
+  await page.locator('#close-simulation').click();
+  await page.waitForTimeout(90);
+  const early = await page.locator('#simulation').boundingBox();
+  assert.ok(early, 'simulation panel unmounted before its 180ms exit');
+  assert.ok(early.y > openBox.y + 24, 'simulation panel moved ' + (early.y - openBox.y) + 'px in the first 90ms');
+  await page.waitForTimeout(160);
+  await page.locator('#simulation').waitFor({ state: 'detached' });
+  await page.locator('#open-table').click();
+  await panelGap('reopen');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await settleMotion();
+  await page.locator('#close-simulation').click();
+  await page.waitForTimeout(40);
+  await page.locator('#simulation').waitFor({ state: 'detached' });
+  await page.locator('#open-table').click();
+  await panelGap('reopen again');
   await page.locator('#close-simulation').click();
   await page.locator('#scenario-options').click();
   await page.locator('#scenario-copy').click();
@@ -475,7 +506,7 @@ try {
   assert.equal(reference, variant);
   assert.match(difference, /^0,00/);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  const perf = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     const store = globalThis.__cashflowStore;
     const stats = (samples) => {
       const sorted = [...samples].sort((a, b) => a - b);
@@ -510,23 +541,107 @@ try {
     store.closePanel();
     store.seedPerformanceBoard(50);
     await frames(80);
-    const pan = await frames(480, () => {
-      const camera = store.getCamera();
-      store.setCamera({ ...camera, x: camera.x - 8, y: camera.y - 4 }, false);
+    return { seeded: true };
+  });
+  const traceEvents = [];
+  const tracer = await page.context().newCDPSession(page);
+  tracer.on('Tracing.dataCollected', (payload) => traceEvents.push(...payload.value));
+  let traceComplete;
+  const traceDone = new Promise((resolve) => { traceComplete = resolve; });
+  tracer.on('Tracing.tracingComplete', () => traceComplete());
+  await tracer.send('Tracing.start', {
+    traceConfig: {
+      recordMode: 'recordContinuously',
+      includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame'],
+    },
+  });
+  const pan = await page.evaluate(async () => {
+    const store = globalThis.__cashflowStore;
+    const stats = (samples) => {
+      const sorted = [...samples].sort((a, b) => a - b);
+      const pick = (quantile) => sorted[Math.min(sorted.length - 1, Math.floor(quantile * (sorted.length - 1)))];
+      return { n: sorted.length, median: Number(pick(0.5).toFixed(2)), p95: Number(pick(0.95).toFixed(2)), max: Number(sorted.at(-1).toFixed(2)) };
+    };
+    const samples = [];
+    const work = [];
+    await new Promise((resolve) => {
+      let last = performance.now();
+      const start = last;
+      const tick = (now) => {
+        const began = performance.now();
+        const camera = store.getCamera();
+        store.setCamera({ ...camera, x: camera.x - 8, y: camera.y - 4 }, false);
+        work.push(performance.now() - began);
+        samples.push(now - last);
+        last = now;
+        if (now - start < 480) globalThis.requestAnimationFrame(tick);
+        else resolve();
+      };
+      globalThis.requestAnimationFrame(tick);
+    });
+    return { gaps: stats(samples.slice(1)), work: stats(work.slice(1)) };
+  });
+  await tracer.send('Tracing.end');
+  await traceDone;
+  await tracer.detach();
+  const rest = await page.evaluate(async () => {
+    const store = globalThis.__cashflowStore;
+    const stats = (samples) => {
+      const sorted = [...samples].sort((a, b) => a - b);
+      const pick = (quantile) => sorted[Math.min(sorted.length - 1, Math.floor(quantile * (sorted.length - 1)))];
+      return { n: sorted.length, median: Number(pick(0.5).toFixed(2)), p95: Number(pick(0.95).toFixed(2)), max: Number(sorted.at(-1).toFixed(2)) };
+    };
+    const frames = (ms) => new Promise((resolve) => {
+      const gaps = [];
+      const work = [];
+      let last = performance.now();
+      const start = last;
+      const tick = (now) => {
+        work.push(0);
+        gaps.push(now - last);
+        last = now;
+        if (now - start < ms) globalThis.requestAnimationFrame(tick);
+        else resolve({ gaps: stats(gaps.slice(1)), work: stats(work.slice(1)) });
+      };
+      globalThis.requestAnimationFrame(tick);
     });
     store.introduceMeasuredNode();
     const create = await frames(320);
     store.nudgeMeasuredBalance();
     const roll = await frames(320);
-    return { pan, create, roll, nodes: store.getSnapshot().board.nodes.length };
+    return { create, roll, nodes: store.getSnapshot().board.nodes.length };
   });
-  console.log('Frame times (ms) with ' + perf.nodes + ' nodes. Work gate 16.7; gap is the refresh interval:', JSON.stringify(perf));
-  for (const [name, sample] of [['pan', perf.pan], ['create', perf.create], ['roll', perf.roll]]) {
-    // Idle Chrome in this environment already spaces animation frames 16.6–16.8ms apart,
-    // so a gap p95 of 17ms is that clock (a dropped frame is about 33ms). The 16.7ms gate
-    // is the JavaScript that runs inside the frame.
+  const scripting = new Set(['FunctionCall', 'EvaluateScript', 'EventDispatch', 'TimerFire', 'FireAnimationFrame', 'RunMicrotasks', 'V8.Execute']);
+  const rendering = new Set(['Layout', 'UpdateLayoutTree', 'RecalculateStyles', 'HitTest', 'ScheduleStyleRecalculation']);
+  const painting = new Set(['Paint', 'PaintImage', 'RasterTask', 'CompositeLayers', 'UpdateLayer', 'UpdateLayerTree', 'PrePaint']);
+  const begins = traceEvents.filter((event) => event.name === 'BeginFrame' && event.ph === 'I');
+  const slices = traceEvents.filter((event) => event.ph === 'X' && event.dur);
+  const sumDur = (names, start, end) => slices.filter((event) => names.has(event.name) && event.ts >= start && event.ts < end).reduce((total, event) => total + event.dur, 0) / 1000;
+  const frameCosts = [];
+  for (let index = 0; index < begins.length - 1; index += 1) {
+    const start = begins[index].ts;
+    const end = begins[index + 1].ts;
+    const script = sumDur(scripting, start, end);
+    const render = sumDur(rendering, start, end);
+    const paint = sumDur(painting, start, end);
+    frameCosts.push({ gap: (end - start) / 1000, total: script + render + paint });
+  }
+  const traceStats = (values) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const pick = (quantile) => sorted[Math.min(sorted.length - 1, Math.floor(quantile * (sorted.length - 1)))];
+    return { n: sorted.length, p95: Number(pick(0.95).toFixed(2)), max: Number(sorted.at(-1).toFixed(2)) };
+  };
+  const trace = {
+    frames: frameCosts.length,
+    gap: traceStats(frameCosts.map((frame) => frame.gap)),
+    cost: traceStats(frameCosts.map((frame) => frame.total)),
+  };
+  console.log('Frame times (ms) with ' + rest.nodes + ' nodes. pan rAF:', JSON.stringify(pan), 'create/roll:', JSON.stringify(rest), 'trace:', JSON.stringify(trace));
+  assert.ok(trace.frames >= 10, 'trace recorded ' + trace.frames + ' frames');
+  assert.ok(trace.gap.p95 <= 16.7, 'pan BeginFrame p95 ' + trace.gap.p95 + 'ms vs 16.7');
+  assert.ok(trace.cost.p95 <= 16.7, 'pan script+render+paint p95 ' + trace.cost.p95 + 'ms vs 16.7');
+  for (const [name, sample] of [['pan', pan], ['create', rest.create], ['roll', rest.roll]]) {
     assert.ok(sample.work.p95 <= 16.7, name + ' work p95 ' + sample.work.p95 + 'ms vs 16.7');
-    assert.ok(sample.gaps.p95 < 33, name + ' gap p95 ' + sample.gaps.p95 + 'ms dropped a frame');
   }
   assert.deepEqual(errors, []);
   console.log('Chromium: scenario navigation, node movement, edge editor, grid pointer, simulation month picker, backup, projection table and motion.');

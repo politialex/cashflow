@@ -369,12 +369,13 @@ export function BoardViewport({ store, snap }) {
       store.reveal(item.getBoundingClientRect());
     },
   },
+  h('div', { id: 'board-grid', 'aria-hidden': true }),
   h('p', { id: 'canvas-keyboard-help', className: 'visually-hidden' },
     'Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.'),
   h('div', { className: 'board-plane', ref: planeRef },
   h('div', {
     id: 'board-canvas', className: 'board-canvas',
-    style: { zoom: String(camera.zoom), transform: 'translate(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px)' },
+    style: { zoom: String(camera.zoom), transform: 'translate3d(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px,0)' },
   },
   h(BoardScene, { store, snap, viewportRef: ref }))),
   h('div', {
