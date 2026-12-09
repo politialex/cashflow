@@ -540,7 +540,12 @@ try {
     });
     store.closePanel();
     store.seedPerformanceBoard(50);
-    await frames(80);
+    // Paint and pan once before the trace. The first frames after 50 nodes
+    // land are a cold raster; the gate measures the steady pan.
+    await frames(240, () => {
+      const camera = store.getCamera();
+      store.setCamera({ ...camera, x: camera.x - 8, y: camera.y - 4 }, false);
+    });
     return { seeded: true };
   });
   const traceEvents = [];
