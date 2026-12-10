@@ -2,9 +2,8 @@ import { createElement as h, useEffect, useLayoutEffect, useSyncExternalStore } 
 import { createPortal } from 'react-dom';
 import { MantineProvider, createTheme } from '@mantine/core';
 import { MotionConfig } from 'motion/react';
-import { simulateBoard } from '../../public/board-model.js';
 import { Surface } from '../ui-lab-primitives.js';
-import { canvasProjectionState, describeNodeList } from '../board-view.js';
+import { baseBoardMonth, canvasProjectionState, describeNodeList } from '../board-view.js';
 import { BoardHeader, BoardToolbar, MapControls, NodePanel } from './chrome.jsx';
 import { BackupPopover, CurrencyPopover, NewNodeDialog, QuickEditor, ScenarioEditor } from './editors.jsx';
 import { CanvasSimulation, SimulationButton, SimulationDock } from './simulation.jsx';
@@ -72,7 +71,7 @@ export function CashflowApp({ store, session }) {
   let month = projection.projection;
   if (!month) {
     try {
-      month = simulateBoard(snap.board, 1, snap.projectionStart)[0];
+      month = baseBoardMonth(snap.board, snap.projectionStart);
     } catch {
       month = { nodes: [] };
     }

@@ -6,6 +6,28 @@ import {
 } from './board-geometry.js';
 import { NODE_TYPES } from './board-geometry.js';
 
+// The base board shows a typical month. Explicit projections still use dated cash movements.
+export function baseBoardMonth(board, startMonth) {
+  const nodes = new Map(board.nodes.map(node => [node.id, node]));
+  const annualTotals = new Map();
+  const transfers = board.transfers.map(transfer => {
+    const expense = nodes.get(transfer.to);
+    const schedule = transfer.schedule;
+    if (expense?.type !== 'expense' || expense.sharedExpense || !nodeIsAccount(nodes.get(transfer.from))
+        || expense.schedule?.frequency !== 'annual' || schedule?.frequency !== 'annual'
+        || transfer.mode !== 'fixed' || transfer.amountOverrides || schedule.endDate || schedule.occurrences
+        || schedule.excludedDates?.length || schedule.annualDistribution) return transfer;
+
+    // Round the sum once per account, even when several annual amounts have fractional cents.
+    const previous = annualTotals.get(transfer.from) ?? 0;
+    const total = previous + transfer.amountCents;
+    annualTotals.set(transfer.from, total);
+    return { ...transfer, schedule: undefined, frequency: 'monthly',
+      amountCents: Math.round(total / 12) - Math.round(previous / 12) };
+  });
+  return simulateBoard({ ...board, transfers }, 1, startMonth)[0];
+}
+
 export function transferAmount(transfer, firstMonth) {
   if (transfer.mode === 'fixed') return transfer.amountCents;
   const origin = firstMonth.nodes.find(({ id }) => id === transfer.from);
@@ -37,7 +59,7 @@ export function describeCards({ board, month, selection, money, percent, project
       metadata: provider ? NODE_TYPES[node.type] + ' · ' + provider : NODE_TYPES[node.type],
       balance: account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow)),
       balanceClass: 'node-balance' + (account && balance ? (balance > 0 ? ' balance-credit' : ' balance-debit') : ''),
-      caption: account ? (projected ? 'Proiezione · ' + month.date : 'Disponibilità') : (flow >= 0 ? 'Entrata mensile' : 'Uscita mensile'),
+      caption: account ? (projected ? 'Proiezione · ' + month.date : 'Disponibilità') : (flow >= 0 ? 'Entrata mensile' : node.schedule?.frequency === 'annual' ? 'Uscita annuale' : 'Uscita mensile'),
       rate: account && node.annualRate ? percent.format(node.annualRate) + '% annuo' : '',
     };
   });
