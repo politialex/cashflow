@@ -143,9 +143,7 @@
   --warning: var(--design-warning, #ffd24a);
 }
 
-/* Flusso luminoso V3, dark only. These names are not wired to the live
-   surfaces yet: design-tokens.json still paints the board. Light and contrast
-   do not define them. See docs/bit-237-restyle-v3.md. */
+/* Dark V3 palette, including first paint before tokens load. */
 :root[data-theme="dark"] {
   --v3-canvas: #040508;
   --v3-surface: #0b0d12;
@@ -158,6 +156,19 @@
   --v3-link: #8a92a3;
   --v3-positive: #46e16b;
   --v3-negative: #ff4134;
+  --canvas: var(--design-canvas, var(--v3-canvas));
+  --panel: var(--design-surface, var(--v3-surface));
+  --chrome: var(--design-surface, var(--v3-surface));
+  --card: var(--design-surface-elevated, var(--v3-node));
+  --raised: var(--design-surface-elevated, var(--v3-node));
+  --border: var(--design-border, var(--v3-border));
+  --border-strong: var(--design-border-strong, var(--v3-node-border));
+  --text: var(--design-text, var(--v3-text));
+  --muted: var(--design-text-secondary, var(--v3-text-secondary));
+  --board-dot: var(--design-canvas-dot, var(--v3-dot));
+  --edge: var(--design-connection, var(--v3-link));
+  --positive: var(--design-positive, var(--v3-positive));
+  --danger: var(--design-negative, var(--v3-negative));
 }
 
 * { box-sizing: border-box; }
@@ -810,16 +821,11 @@ body { --panel-width: 200px; }
 :root[data-theme="dark"] #add-node { background: transparent; color: var(--text); border-color: transparent; }
 :root[data-theme="dark"] #add-node:hover,
 :root[data-theme="dark"] .board-tools [aria-pressed="true"] { background: var(--control-hover); }
-:root[data-theme="dark"] .board-node { border-color: var(--border); }
-:root[data-theme="dark"] .board-node[data-type="source"] { border-color: color-mix(in srgb, var(--positive) 18%, var(--panel)); }
-:root[data-theme="dark"] .board-node[data-type="expense"] { border-color: color-mix(in srgb, var(--danger) 18%, var(--panel)); }
+:root[data-theme="dark"] .board-node { background: var(--card); border-color: var(--border-strong); }
 :root[data-theme="dark"] .board-node[data-selected="true"] { border-color: var(--text); }
 :root[data-theme="dark"] .edge-group { color: var(--edge); }
 :root[data-theme="dark"] .edge-group:is(:hover, :focus-visible, .is-selected) { color: var(--text); }
-:root[data-theme="dark"] .board-node { background: var(--panel); }
 :root[data-theme="dark"] .board-node[data-type] { border-left-style: solid; border-left-width: 2px; }
-:root[data-theme="dark"] .board-node[data-type="source"] { background: color-mix(in srgb, var(--positive) 8%, var(--panel)); }
-:root[data-theme="dark"] .board-node[data-type="expense"] { background: color-mix(in srgb, var(--danger) 8%, var(--panel)); }
 .board-node:not([data-projected]) .node-caption { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 :root:not(.privacy-active) .balance-credit { color: var(--positive); }
 :root:not(.privacy-active) .balance-debit { color: var(--danger); }
@@ -832,6 +838,7 @@ body { --panel-width: 200px; }
 .sim-panel.is-collapsed { transform: translateY(calc(100% - var(--sim-bar, 64px))); }
 @media (prefers-reduced-motion: no-preference) {
   .sim-panel { transition: transform 240ms cubic-bezier(0, 0, 0.2, 1); }
+  .sim-panel[data-exiting] { transition: none; }
   @starting-style { .sim-panel { transform: translateY(100%); } }
   .sim-panel.is-collapsed { transition-duration: 180ms; transition-timing-function: cubic-bezier(0.4, 0, 1, 1); }
 }

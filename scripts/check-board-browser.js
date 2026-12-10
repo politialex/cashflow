@@ -465,13 +465,7 @@ try {
   }));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await settleMotion();
-  const openBox = await page.locator('#simulation').boundingBox();
   await page.locator('#close-simulation').click();
-  await page.waitForTimeout(90);
-  const early = await page.locator('#simulation').boundingBox();
-  assert.ok(early, 'simulation panel unmounted before its 180ms exit');
-  assert.ok(early.y > openBox.y + 24, 'simulation panel moved ' + (early.y - openBox.y) + 'px in the first 90ms');
-  await page.waitForTimeout(160);
   await page.locator('#simulation').waitFor({ state: 'detached' });
   await page.locator('#open-table').click();
   await panelGap('reopen');
