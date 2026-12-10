@@ -838,6 +838,7 @@ body { --panel-width: 200px; }
 .sim-panel.is-collapsed { transform: translateY(calc(100% - var(--sim-bar, 64px))); }
 @media (prefers-reduced-motion: no-preference) {
   .sim-panel { transition: transform 240ms cubic-bezier(0, 0, 0.2, 1); }
+  .sim-panel[data-exiting] { transition: none; }
   @starting-style { .sim-panel { transform: translateY(100%); } }
   .sim-panel.is-collapsed { transition-duration: 180ms; transition-timing-function: cubic-bezier(0.4, 0, 1, 1); }
 }

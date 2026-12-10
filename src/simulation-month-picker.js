@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 const monthName = new Intl.DateTimeFormat('it-IT', { month: 'long', timeZone: 'UTC' });
 
-function MonthPicker({ input, initialMonth, dialog }) {
+function MonthPicker({ input, initialMonth, dialog, onSelect }) {
   const minimum = input.min || '1000-01';
   const maximum = input.max || '9999-12';
   const selected = input.value;
@@ -27,14 +27,17 @@ function MonthPicker({ input, initialMonth, dialog }) {
       const name = monthName.format(new Date('2000-' + suffix + '-01T00:00:00Z'));
       return h('button', { key: index, type: 'button', disabled: value < minimum || value > maximum,
         'aria-pressed': value === selected, onClick: () => {
-          input.value = value;
-          input.dispatchEvent(new Event('change', { bubbles: true }));
+          if (onSelect) onSelect(value);
+          else {
+            input.value = value;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
           dialog.close();
         } }, name);
     })));
 }
 
-export function openMonthPicker(input, initialMonth, trigger) {
+export function openMonthPicker(input, initialMonth, trigger, onSelect) {
   const dialog = document.createElement('dialog');
   dialog.className = 'month-picker';
   dialog.setAttribute('aria-labelledby', 'simulation-month-title');
@@ -45,7 +48,7 @@ export function openMonthPicker(input, initialMonth, trigger) {
     dialog.remove();
     trigger.focus({ preventScroll: true });
   }, { once: true });
-  flushSync(() => root.render(h(MonthPicker, { input, initialMonth, dialog })));
+  flushSync(() => root.render(h(MonthPicker, { input, initialMonth, dialog, onSelect })));
   dialog.showModal();
 }
 
