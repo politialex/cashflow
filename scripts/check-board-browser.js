@@ -1,3 +1,4 @@
+import { checkAnnualBoard } from './check-annual-board.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -16,6 +17,7 @@ try {
     once(server, 'exit').then(([code]) => { throw new Error('Cashflow server exited: ' + code); }),
   ]);
   browser = await chromium.launch();
+  for (const width of [1024, 1440]) await checkAnnualBoard(browser, 'http://127.0.0.1:' + port, width);
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(10_000);
   const errors = [];

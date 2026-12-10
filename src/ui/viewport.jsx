@@ -1,6 +1,5 @@
 import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { simulateBoard } from '../../public/board-model.js';
-import { canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
+import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID } from '../board-geometry.js';
 import { prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
@@ -23,7 +22,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
   const board = snap.board;
   const gesturing = Boolean(snap.previewNodes || snap.panning || snap.connection);
   const projection = canvasProjectionState(board, snap.canvas);
-  const month = projection.projection ?? simulateBoard(board, 1, snap.projectionStart)[0];
+  const month = projection.projection ?? baseBoardMonth(board, snap.projectionStart);
   const positions = snap.previewNodes ? new Map(snap.previewNodes.map((node) => [node.id, node])) : null;
   const previewNodes = snap.previewNodes ?? board.nodes;
   const money = (cents) => store.money(cents);
