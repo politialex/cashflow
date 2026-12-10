@@ -1,5 +1,5 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { transition } from '../motion-tokens.js';
 import { RollingNumber } from './rolling-number.jsx';
 import { TapButton } from './press.jsx';
@@ -33,7 +33,7 @@ function MonthControl({ id, label, value, min, max, name, onChange, initialMonth
     h('button', {
       id: id + '-picker', type: 'button', className: 'simulation-month-trigger', 'aria-haspopup': 'dialog',
       'aria-label': value ? label + ': ' + caption : label,
-      onClick: (event) => openMonthPicker(document.getElementById(id), initialMonth, event.currentTarget),
+      onClick: (event) => openMonthPicker(document.getElementById(id), initialMonth, event.currentTarget, onChange),
     }, caption));
 }
 
@@ -79,6 +79,11 @@ export function CanvasSimulation({ store, snap }) {
       }, 'Mostra primo periodo')),
     h('button', { id: 'close-canvas-simulation', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi simulazione sulla board', onClick: () => store.closeCanvas() }, h(Icon, { name: 'xmark' }))),
   h('p', { id: 'canvas-sim-status', className: 'field-help' + (projection.error ? '' : ' visually-hidden'), role: 'status' }, projection.status));
+}
+
+function PanelSurface(props) {
+  const present = useIsPresent();
+  return h(motion.section, { ...props, 'data-exiting': present ? undefined : true });
 }
 
 export function SimulationDock({ store, snap }) {
@@ -140,7 +145,7 @@ export function SimulationDock({ store, snap }) {
       setSizeStatus('Altezza pannello: ' + next + '% dell’altezza.');
     }
   };
-  return h(AnimatePresence, { initial: false }, snap.panel.open && h(motion.section, {
+  return h(AnimatePresence, { initial: false }, snap.panel.open && h(PanelSurface, {
     key: 'simulation-panel',
     id: 'simulation',
     className: 'sim-panel' + (snap.panel.collapsed ? ' is-collapsed' : ''),
