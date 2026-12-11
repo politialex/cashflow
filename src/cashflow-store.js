@@ -198,6 +198,10 @@ export function createCashflowStore(session) {
   }
 
   function commit(next, nextSelection, message, record = true) {
+    if (session.readOnly) {
+      setStatus('Archivio in sola lettura. Puoi esportare gli scenari leggibili dal menu Backup.');
+      return false;
+    }
     if (session.scenarioChanging) return false;
     try {
       simulateBoard(next, state.horizon, state.projectionStart);
@@ -956,7 +960,8 @@ export function createCashflowStore(session) {
         });
         state.ready = true;
         loadDisplayCurrency();
-        if (!healthy) state.status = 'Non tutti i dati locali sono stati letti. Puoi ripristinare da un file di backup.';
+        if (session.readOnly) state.status = 'Archivio in sola lettura. Puoi esportare gli scenari leggibili dal menu Backup.';
+        else if (!healthy) state.status = 'Non tutti i dati locali sono stati letti. Puoi ripristinare da un file di backup.';
       } finally {
         state.ready = true;
         resolveReady();

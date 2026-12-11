@@ -175,3 +175,30 @@ test('protects a newer scenario archive from a stale open tab', async (context) 
   assert.equal(reopened.archive.scenarios.length, 2);
   assert.deepEqual(reopened.archive.scenarios[0].board, initialBoard);
 });
+
+test('keeps a damaged archive intact while valid scenarios remain available for export', async (context) => {
+  const raw = setupLocalStorage(context);
+  const original = await openBoardStorage(validateBoard);
+  await original.createScenario('Valido', initialBoard);
+  await original.createScenario('Danneggiato', initialBoard);
+  const record = JSON.parse(raw.getItem(archiveKey));
+  record.scenarios.at(-1).data.nodes = [{ id: 'incompleto' }];
+  const before = JSON.stringify(record);
+  raw.setItem(archiveKey, before);
+  const reopened = await openBoardStorage(validateBoard);
+  assert.deepEqual(reopened.archive.scenarios.map(s => s.name), ['Scenario principale', 'Valido']);
+  await reopened.activateScenario(record.scenarios[1].id);
+  assert.deepEqual(reopened.board, initialBoard);
+  await assert.rejects(reopened.save(boardWithOpening(6000)), /sola lettura/);
+  await assert.rejects(reopened.createScenario('Nuovo'), /sola lettura/);
+  assert.equal(raw.getItem(archiveKey), before);
+});
+
+test('protects an unreadable primary record even when a valid legacy backup exists', async (context) => {
+  const raw = setupLocalStorage(context);
+  raw.setItem(archiveKey, 'invalid-json');
+  const reopened = await openBoardStorage(validateBoard);
+  assert.deepEqual(reopened.board, initialBoard);
+  await assert.rejects(reopened.save(boardWithOpening(6000)), /sola lettura/);
+  assert.equal(raw.getItem(archiveKey), 'invalid-json');
+});
