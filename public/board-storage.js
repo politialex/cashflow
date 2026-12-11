@@ -168,24 +168,50 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
   try {
     if (database) fallback = localRecord(fallbackKey);
     if (!snapshot && !fallback) legacy = localRecord(legacyKey);
-  } catch {
-    // The main archive can still work when localStorage is unavailable.
+  } catch (error) {
+    // A failed legacy read must not seed a new archive over the only remaining data.
+    if (snapshot == null && error instanceof SyntaxError) readError = true;
   }
 
-  const versioned = [snapshot, fallback].filter(Boolean).sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
-  let archive;
-  for (const record of [...versioned, legacy].filter(Boolean)) {
+  let readOnly = readError;
+  const candidates = [];
+  for (const record of [snapshot, fallback, legacy]) {
+    if (record == null) continue;
     try {
-      archive = readScenarioArchive(record, validateBoard);
-      if (record !== snapshot || record.format !== scenarioFormat) {
-        const savedAt = Math.max(Date.now(), (revision ?? 0) + 1, record.savedAt ?? 0);
-        await storage.write({ ...archive, savedAt }, revision);
-        revision = savedAt;
+      candidates.push({ record, archive: readScenarioArchive(record, validateBoard) });
+    } catch {
+      // A broken older fallback cannot endanger an already validated primary archive.
+      if (record === fallback && candidates.some(candidate => candidate.record === snapshot)
+          && (record.savedAt ?? 0) <= (snapshot.savedAt ?? 0)) continue;
+      readError = true;
+      readOnly = true;
+      // Decode each known-format entry independently. Keep the original record on disk.
+      if (record.format !== scenarioFormat || !Array.isArray(record.scenarios)) continue;
+      const recovered = [];
+      const ids = new Set();
+      for (const entry of record.scenarios) {
+        try {
+          const single = readScenarioArchive({ ...record, activeId: entry.id, scenarios: [entry] }, validateBoard);
+          if (!ids.has(entry.id)) recovered.push(single.scenarios[0]);
+          ids.add(entry.id);
+        } catch { /* An unreadable entry must not hide its siblings. */ }
       }
-      break;
+      if (recovered.length) candidates.push({ record, archive: {
+        ...record, schemaVersion, activeId: ids.has(record.activeId) ? record.activeId : recovered[0].id,
+        scenarios: recovered,
+      } });
+    }
+  }
+  candidates.sort((a, b) => (b.record.savedAt ?? 0) - (a.record.savedAt ?? 0));
+  const best = candidates[0];
+  let archive = best?.archive;
+  if (best && !readOnly && (best.record !== snapshot || best.record.format !== scenarioFormat)) {
+    try {
+      const savedAt = Math.max(Date.now(), (revision ?? 0) + 1, best.record.savedAt ?? 0);
+      await storage.write({ ...archive, savedAt }, revision);
+      revision = savedAt;
     } catch {
       readError = true;
-      if (archive) break;
     }
   }
 
@@ -213,6 +239,7 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
 
   function update(change) {
     const result = queue.then(async () => {
+      if (readOnly) throw new Error('Archivio in sola lettura. Esporta gli scenari leggibili dal menu Backup.');
       const next = change(archive);
       const savedAt = Math.max(Date.now(), (revision ?? 0) + 1);
       await storage.write({ ...next, savedAt }, revision);
@@ -229,6 +256,7 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
     get archive() { return structuredClone(archive); },
     get reference() { return structuredClone(scenario(archive.activeId).reference); },
     readError,
+    readOnly,
     save(next) {
       // An edit waiting behind a scenario switch still belongs to the board that produced it.
       const id = archive.activeId;
@@ -261,6 +289,11 @@ export async function openBoardStorage(validateBoard, createDemoBoard) {
       });
     },
     activateScenario(id) {
+      if (readOnly) {
+        scenario(id);
+        archive = { ...archive, activeId: id };
+        return Promise.resolve(structuredClone(archive));
+      }
       return update((current) => {
         scenario(id, current);
         return { ...current, activeId: id };

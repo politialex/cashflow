@@ -70,6 +70,7 @@ export function createBoardSession() {
     set selected(value) { selected = value; notify(); },
     get scenarioChanging() { return scenarioChanging; },
     set scenarioChanging(value) { scenarioChanging = value; },
+    get readOnly() { return storage?.readOnly ?? false; },
     get archive() { return storage.archive; },
     get reference() { return storage.reference; },
     async initialize({ validate, createDemo, onError }) {
@@ -78,7 +79,7 @@ export function createBoardSession() {
       storage = await openBoardStorage(validate, createDemo);
       board = storage.board;
       publishScenarios();
-      publishStatus(storage.readError ? 'Verifica il backup' : 'Salvato nel browser');
+      publishStatus(storage.readOnly ? 'Archivio in sola lettura' : storage.readError ? 'Verifica il backup' : 'Salvato nel browser');
       return !storage.readError;
     },
     loadPrivacy() {
