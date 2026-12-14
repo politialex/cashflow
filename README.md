@@ -14,7 +14,7 @@ Cashflow Studio is a visual planning board for your accounts, income, expenses a
 2. **Change one assumption.** Try a different bill, a shared expense or a new transfer. Use separate scenarios for alternatives you want to keep.
 3. **Run a simulation.** Choose a horizon from 1 to 120 months. Inspect monthly balances and open the table to see dated movements that a closing balance alone can hide.
 
-The app currently uses Italian interface labels. Look for **Simula** (simulate), **Vista tabella** (table view), and **Download e backup** (download and backup). The UI Lab is a separate component preview, not the live planning board.
+The app currently uses Italian interface labels. Look for **Simula** (simulate), **Vista tabella** (table view), and **Download e ripristino backup** (backup download and restore). The UI Lab is a separate component preview, not the live planning board.
 
 <details>
 <summary><strong>Watch two short examples</strong> (animated; expand to play)</summary>
@@ -43,7 +43,7 @@ In this fictional example, a €250 bill takes €100 down to **−€150** on T
 | Backups | A JSON file you choose to download. Cashflow Studio doesn’t upload it. It contains readable financial data, even when amounts are masked on screen. |
 | Hosting | GitHub Pages serves the app’s static files. Cashflow Studio has no backend that receives or stores your plans. |
 
-**Keep a backup.** Clearing site data, switching browsers or devices, or ending a private browsing session can leave you without the saved plan. Export a JSON from **Download e backup** and keep it somewhere private. A restore validates the file before replacing the current board. **Privacy mode** hides amounts on screen; it doesn’t encrypt your local data or backup.
+**Keep a backup.** Clearing site data, switching browsers or devices, or ending a private browsing session can leave you without the saved plan. Export a JSON from **Download e ripristino backup** and keep it somewhere private. A restore validates the file before replacing the current board. **Privacy mode** hides amounts on screen; it doesn’t encrypt your local data or backup.
 
 ## What the simulation models
 

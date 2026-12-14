@@ -13,7 +13,7 @@ The model starts each period from the previous balance, records external flows, 
 
 EUR is used for calculation, editing, and backups. USD and GBP display estimates use an exchange rate entered in the scenario. They are not live rates.
 
-Boards are stored in the browser. The backup dialog downloads plain JSON. A valid restore replaces the selected board and resets its undo history; a file that fails validation does not replace the board. If a partly unreadable archive opens read-only, the app leaves the original intact and lets you export what it can read. That export is not a full recovery.
+Boards are stored in the browser. The backup dialog downloads plain JSON. A valid restore replaces the current board; a file that fails validation does not replace the board. If a partly unreadable archive opens read-only, the app leaves the original intact and lets you export what it can read. That export is not a full recovery.
 
 ## Build and release
 
