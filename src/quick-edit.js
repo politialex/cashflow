@@ -216,6 +216,7 @@ export function editorDraft(board, target) {
     return {
       kind: 'node',
       title: 'Modifica ' + node.name,
+      canDuplicate: ['source', 'expense'].includes(node.type),
       fields: {
         'quick-name': node.name,
         'quick-provider': providerName(node),

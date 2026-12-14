@@ -6,7 +6,7 @@ import { clampPanelHeight, initialPanel, panelReducer, resizeByKey } from '../pu
 import { EditError, applyQuickEdit, editorDraft } from './quick-edit.js';
 import {
   GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, canConnect, duplicateBoard,
-  makeDemoBoard, makeNode, makeTransfer, moveNodes, nodeSelection, nodeSize,
+  makeDemoBoard, makeFlowCopy, makeNode, makeTransfer, moveNodes, nodeSelection, nodeSize,
   parseDecimal, screenToWorld, selectionForMove, snap,
 } from './board-geometry.js';
 
@@ -137,6 +137,7 @@ export function createCashflowStore(session) {
     snapshot = {
       ...state,
       board: session.board,
+      readOnly: session.readOnly,
       canUndo: history.length > 0 && !session.scenarioChanging,
       canRedo: future.length > 0 && !session.scenarioChanging,
       selection: session.selected,
@@ -435,8 +436,36 @@ export function createCashflowStore(session) {
     return true;
   }
 
+  function duplicateFlow() {
+    const sourceEditor = state.editor;
+    if (sourceEditor?.kind !== 'node' || sourceEditor.copy || session.readOnly || session.scenarioChanging) return;
+    const source = session.board.nodes.find(({ id }) => id === sourceEditor.id);
+    const copy = makeFlowCopy(source);
+    if (!copy) return;
+    const draft = editorDraft({ ...session.board, nodes: [copy] }, { kind: 'node', id: copy.id });
+    state.editor = { ...draft, title: copy.type === 'source' ? 'Duplica entrata' : 'Duplica spesa',
+      id: copy.id, point: sourceEditor.point, nonce: ++editorNonce, copy, sourceEditor,
+      fields: { ...sourceEditor.fields, 'quick-name': (sourceEditor.fields['quick-name'].trim() || source.name).slice(0, 52) + ' (copia)', 'quick-type': sourceEditor.fields['quick-type'],
+        'quick-position-x': draft.fields['quick-position-x'], 'quick-position-y': draft.fields['quick-position-y'] },
+      error: '', invalidField: null, section: null };
+    publish();
+  }
+
+  function cancelFlowCopy(restoreEditor = true) {
+    const editor = state.editor;
+    if (!editor?.copy) return;
+    if (restoreEditor && session.board.nodes.some(({ id }) => id === editor.sourceEditor.id)) {
+      state.editor = { ...editor.sourceEditor, nonce: ++editorNonce };
+      publish();
+      return;
+    }
+    state.editor = null;
+    publish();
+  }
+
   function closeEditor(restoreFocus = true) {
     if (!state.editor) return;
+    if (state.editor.copy) return cancelFlowCopy(restoreFocus);
     const { kind, id } = state.editor;
     state.editor = null;
     if (restoreFocus) requestFocus(kind === 'node' ? 'node-' + id : 'edge-' + id);
@@ -451,19 +480,29 @@ export function createCashflowStore(session) {
 
   function applyEditor(restoreFocus = true) {
     if (!state.editor) return true;
-    const { kind, id, fields } = state.editor;
+    const { kind, id, fields, copy } = state.editor;
+    if (copy && !restoreFocus) {
+      cancelFlowCopy(false);
+      return true;
+    }
     try {
-      const result = applyQuickEdit(session.board, { kind, id }, fields);
-      if (result.unchanged) {
+      const board = copy ? { ...session.board, nodes: [...session.board.nodes, copy] } : session.board;
+      const result = applyQuickEdit(board, { kind, id }, fields);
+      if (result.unchanged && !copy) {
         closeEditor(restoreFocus);
         return true;
       }
-      if (!commit(result.board, { kind, id }, kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
+      if (!commit(result.board ?? board, { kind, id },
+        copy ? 'Copia aggiunta senza collegamenti.' : kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
         state.editor = { ...state.editor, error: state.status, invalidField: null };
         publish();
         return false;
       }
-      closeEditor(restoreFocus);
+      if (copy) {
+        state.editor = null;
+        requestFocus('node-' + id);
+        publish();
+      } else closeEditor(restoreFocus);
       return true;
     } catch (error) {
       if (!(error instanceof EditError)) throw error;
@@ -982,6 +1021,8 @@ export function createCashflowStore(session) {
     closeEditor,
     patchEditor,
     applyEditor,
+    duplicateFlow,
+    cancelFlowCopy,
     openNewNode,
     closeNewNode,
     createNode,

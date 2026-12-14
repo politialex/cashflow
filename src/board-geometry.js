@@ -80,6 +80,15 @@ export function makeNode(type, x, y) {
   }, flow);
 }
 
+export function makeFlowCopy(node) {
+  if (!node || !['source', 'expense'].includes(node.type)) return null;
+  const { width } = nodeSize(node);
+  const step = width + GRID;
+  const x = node.x + step <= WORLD.width - width ? node.x + step : node.x - step;
+  return { ...structuredClone(node), id: newId(), name: node.name.slice(0, 52) + ' (copia)',
+    ...boundPosition(node.type, x, node.y) };
+}
+
 export function inferredTransferAmount(from, to) {
   if (from.type === 'source' && from.monthlyInCents) return from.monthlyInCents;
   if (to.type === 'expense' && to.monthlyOutCents) return to.monthlyOutCents;

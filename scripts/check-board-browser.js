@@ -1,3 +1,4 @@
+import { checkDuplicateFlows } from './check-duplicate-flows.js';
 import { checkParallelTransfers } from './check-parallel-transfers.js';
 import { checkAnnualBoard } from './check-annual-board.js';
 import assert from 'node:assert/strict';
@@ -19,6 +20,7 @@ try {
   ]);
   browser = await chromium.launch();
   await checkParallelTransfers(browser, 'http://127.0.0.1:' + port);
+  await checkDuplicateFlows(browser, 'http://127.0.0.1:' + port);
   for (const width of [1024, 1440]) await checkAnnualBoard(browser, 'http://127.0.0.1:' + port, width);
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(10_000);
