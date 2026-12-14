@@ -5,6 +5,7 @@ export async function checkDuplicateFlows(browser, url) {
   try {
     await page.goto(url);
     await page.getByRole('tab', { name: 'Demo', exact: true }).click();
+    await page.getByRole('button', { name: /^Conto principale verso Conto deposito / }).waitFor();
     const board = () => page.evaluate(() => globalThis.__cashflowStore.getSnapshot().board);
     const before = await board();
     const node = (name) => page.locator('.board-node').filter({ hasText: name });
