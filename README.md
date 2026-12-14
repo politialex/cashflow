@@ -10,7 +10,7 @@ Cashflow Studio is a visual planning board for your accounts, income, expenses a
 
 ## Try it with the demo
 
-1. **Map your money.** Start with the built-in demo. Add accounts, income and expenses as nodes; connect them to show where the money goes. A transfer can use a fixed amount or a percentage of incoming funds.
+1. **Map your money.** Start with the built-in demo. Add accounts, income and expenses as nodes; connect them to show where the money goes. A transfer can use a fixed amount or a percentage of incoming funds. Draw another arrow between the same accounts for a separate transfer, and optionally name each one.
 2. **Change one assumption.** Try a different bill, a shared expense or a new transfer. Use separate scenarios for alternatives you want to keep.
 3. **Run a simulation.** Choose a horizon from 1 to 120 months. Inspect monthly balances and open the table to see dated movements that a closing balance alone can hide.
 

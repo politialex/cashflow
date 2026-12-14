@@ -251,7 +251,8 @@ export function SimulationDock({ store, snap }) {
         h('table', null,
           h('thead', null, h('tr', null, ['Data', 'Origine', 'Destinazione', 'Cadenza', 'Importo'].map((label) => h('th', { key: label, scope: 'col' }, label)))),
           h('tbody', { id: 'projection-movement-rows' }, (tables?.movements ?? []).map((row) => h('tr', { key: row.key },
-            h('td', null, row.day), h('td', null, row.from), h('td', null, row.to), h('td', null, row.frequency),
+            h('td', null, row.day), h('td', null, row.from),
+            h('td', null, row.to, row.label && h('div', null, row.label)), h('td', null, row.frequency),
             h('td', { 'data-private-amount': '' }, money(row.amount))))))))))));
 }
 

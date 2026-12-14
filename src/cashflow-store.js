@@ -411,7 +411,7 @@ export function createCashflowStore(session) {
       return;
     }
     if (!canConnect(session.board, state.connectFrom.id, node.id)) {
-      setStatus('Scegli una destinazione diversa e non ancora collegata.');
+      setStatus('Scegli un altro nodo. Più movimenti tra gli stessi nodi sono disponibili per i conti.');
       return;
     }
     const transfer = makeTransfer(state.connectFrom, node);

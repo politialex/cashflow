@@ -264,6 +264,7 @@ export function QuickEditor({ store, snap }) {
     h('details', { className: 'summary' }, h('summary', null, 'Riepilogo del mese 1'), h('div', { id: 'quick-node-summary', className: 'form-summary' }))),
   h('div', { id: 'quick-transfer-fields', hidden: node },
     h('p', { id: 'quick-transfer-route', className: 'connection-summary' }, editor.route),
+    editor.editableDates && field('quick-transfer-label', 'Nome del movimento (facoltativo)', { name: 'transferLabel', maxLength: 60 }),
     h('fieldset', { id: 'quick-transfer-endpoints', hidden: !editor.editableDates },
       h('legend', null, 'Estremi del collegamento'),
       h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-from' }, 'Conto di origine'),
