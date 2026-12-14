@@ -117,8 +117,19 @@ export function allowsTransferDates(transfer, nodes) {
 }
 
 export function canConnect(board, from, to, exceptId) {
-  return from !== to && !board.transfers.some((transfer) =>
+  if (from === to) return false;
+  const source = board.nodes.find((node) => node.id === from);
+  const target = board.nodes.find((node) => node.id === to);
+  if (!source || !target) return false;
+  // Parallel rules are independent payments between accounts only. Income/expense
+  // connections can inherit the same node amount and must not silently duplicate it.
+  if (nodeIsAccount(source) && nodeIsAccount(target)) return true;
+  return !board.transfers.some((transfer) =>
     transfer.id !== exceptId && transfer.from === from && transfer.to === to);
+}
+
+export function transferLabel(transfer) {
+  return typeof transfer?.label === 'string' ? transfer.label.trim().slice(0, 60) : '';
 }
 
 export function selectedIdSet(selection) {
@@ -164,13 +175,13 @@ export function moveNodes(nodes, selection, dx, dy, snapToGrid = true) {
   return nodes.map((node) => selection.ids.has(node.id) ? { ...node, x: node.x + offsetX, y: node.y + offsetY } : node);
 }
 
-export function connectionAnchor(node, side) {
+export function connectionAnchor(node, side, offset = 0) {
   const size = nodeSize(node);
   return {
-    left: { x: node.x, y: node.y + size.height / 2 },
-    right: { x: node.x + size.width, y: node.y + size.height / 2 },
-    top: { x: node.x + size.width / 2, y: node.y },
-    bottom: { x: node.x + size.width / 2, y: node.y + size.height },
+    left: { x: node.x, y: node.y + size.height / 2 + offset },
+    right: { x: node.x + size.width, y: node.y + size.height / 2 + offset },
+    top: { x: node.x + size.width / 2 + offset, y: node.y },
+    bottom: { x: node.x + size.width / 2 + offset, y: node.y + size.height },
   }[side];
 }
 
@@ -184,12 +195,19 @@ export function bestSides(from, to) {
   return [fromSide, toSide];
 }
 
-function edgeCurve(start, end, startSide) {
+function edgeCurve(start, end, startSide, bend = 0) {
   const horizontal = startSide === 'left' || startSide === 'right';
   const distance = Math.max(48, Math.min(180, (horizontal ? Math.abs(end.x - start.x) : Math.abs(end.y - start.y)) * .48));
   const direction = startSide === 'left' || startSide === 'top' ? -1 : 1;
   const first = horizontal ? { x: start.x + distance * direction, y: start.y } : { x: start.x, y: start.y + distance * direction };
   const second = horizontal ? { x: end.x - distance * direction, y: end.y } : { x: end.x, y: end.y - distance * direction };
+  if (horizontal) {
+    first.y += bend;
+    second.y += bend;
+  } else {
+    first.x += bend;
+    second.x += bend;
+  }
   return { start, first, second, end };
 }
 
@@ -197,8 +215,8 @@ function cubicPath(p0, p1, p2, p3) {
   return 'M ' + p0.x + ' ' + p0.y + ' C ' + p1.x + ' ' + p1.y + ', ' + p2.x + ' ' + p2.y + ', ' + p3.x + ' ' + p3.y;
 }
 
-export function edgePath(start, end, startSide) {
-  const curve = edgeCurve(start, end, startSide);
+export function edgePath(start, end, startSide, bend = 0) {
+  const curve = edgeCurve(start, end, startSide, bend);
   return cubicPath(curve.start, curve.first, curve.second, curve.end);
 }
 
@@ -217,8 +235,8 @@ function cubicEndUnit(p0, p1, p2, p3) {
   return { x: dx / length, y: dy / length };
 }
 
-export function flowArrowGeometry(start, end, startSide) {
-  const { start: p0, first, second, end: tip } = edgeCurve(start, end, startSide);
+export function flowArrowGeometry(start, end, startSide, bend = 0) {
+  const { start: p0, first, second, end: tip } = edgeCurve(start, end, startSide, bend);
   const unit = cubicEndUnit(p0, first, second, tip);
   const length = 7;
   const width = 6;
@@ -226,6 +244,11 @@ export function flowArrowGeometry(start, end, startSide) {
   const left = { x: base.x - unit.y * (width / 2), y: base.y + unit.x * (width / 2) };
   const right = { x: base.x + unit.y * (width / 2), y: base.y - unit.x * (width / 2) };
   return {
+    hitPath: cubicPath(p0, first, second, tip),
+    labelPoint: {
+      x: (p0.x + 3 * first.x + 3 * second.x + tip.x) / 8,
+      y: (p0.y + 3 * first.y + 3 * second.y + tip.y) / 8,
+    },
     strokePath: cubicPath(p0, first, second, base),
     arrowPoints: [left, tip, right].map(({ x, y }) => x + ',' + y).join(' '),
   };

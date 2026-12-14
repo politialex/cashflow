@@ -121,6 +121,10 @@ function EdgeShape({ edge, privacy, amountRef, bindEdge, onEdgeKeyDown, onEdgeCl
     h('path', { key: 'hit', className: 'edge-hit', d: edge.hitPath }),
     h(draw ? motion.path : 'path', { key: 'stroke', ...stroke }),
     h('polygon', { key: 'arrow', className: 'edge-arrow', points: edge.arrowPoints }),
+    edge.label && edge.caption && h('text', {
+      key: 'caption', className: 'edge-label', x: edge.label.x, y: edge.label.y - 16, textAnchor: 'middle',
+      'aria-hidden': true,
+    }, edge.caption),
     edge.label && h('text', {
       key: 'label',
       id: amountId, className: 'edge-label', x: edge.label.x, y: edge.label.y, textAnchor: 'middle',

@@ -4,7 +4,7 @@ import { sharedExpenseShareCents } from '../public/board-model.js';
 import {
   WORLD, accountTypes, allowsTransferDates, applySignedFlow, canConnect, linkedFlowNode,
   nodeIsAccount, nodeSize, parseDecimal, parseObservedMovements, providerName, signedFlow,
-  syncFlowTransfer, toCents,
+  syncFlowTransfer, toCents, transferLabel,
 } from './board-geometry.js';
 
 export class EditError extends Error {
@@ -130,7 +130,7 @@ export function applyQuickEdit(board, target, fields) {
       const from = editableDates ? read('quick-transfer-from') : current.from;
       const to = editableDates ? read('quick-transfer-to', (destination) => {
         if (!canConnect(board, from, destination, target.id)) {
-          throw new RangeError('Scegli due conti diversi che non siano già collegati in questa direzione.');
+          throw new RangeError('Scegli due conti diversi.');
         }
         return destination;
       }) : current.to;
@@ -140,6 +140,12 @@ export function applyQuickEdit(board, target, fields) {
         percent: mode === 'percent' ? value : 0,
       };
       if (editableDates) {
+        const label = read('quick-transfer-label', (raw) => {
+          const value = typeof raw === 'string' ? raw.trim() : transferLabel(current);
+          if (value.length > 60 || /[\r\n]/.test(value)) throw new RangeError('Usa un nome di massimo 60 caratteri.');
+          return value;
+        });
+        if (label || current.label) updated.label = label;
         const startDate = read('quick-transfer-start', (start) => {
           if (!start && (fields['quick-transfer-end'] || String(fields['quick-transfer-exclusions'] ?? '').trim())) {
             throw new RangeError('Inserisci la data di inizio.');
@@ -244,6 +250,7 @@ export function editorDraft(board, target) {
     linked: Boolean(!allowsTransferDates(transfer, board.nodes) && (transfer.schedule || shared)),
     accounts: board.nodes.filter(nodeIsAccount).map((node) => ({ id: node.id, name: node.name })),
     fields: {
+      'quick-transfer-label': transferLabel(transfer),
       'quick-transfer-mode': shared ? 'fixed' : transfer.mode,
       'quick-transfer-frequency': shared ? 'monthly' : transfer.schedule?.frequency ?? transfer.frequency,
       'quick-transfer-start': transfer.schedule?.startDate ?? '',

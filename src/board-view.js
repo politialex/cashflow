@@ -2,7 +2,7 @@ import { compareAccountBalances, flowOrder, simulateBoard } from '../public/boar
 import { formatMonth, monthIndex } from '../public/flow-calendar.js';
 import {
   bestSides, connectionAnchor, edgePath, flowArrowGeometry, linkedFlowNode, nodeIsAccount,
-  selectedIdSet, signedFlow,
+  selectedIdSet, signedFlow, transferLabel,
 } from './board-geometry.js';
 import { NODE_TYPES } from './board-geometry.js';
 
@@ -68,12 +68,27 @@ export function describeCards({ board, month, selection, money, percent, project
 export function describeEdges({ board, month, selection, money, positions, preview, enteringEdges }) {
   const nodes = board.nodes.map((node) => positions?.has(node.id) ? { ...node, ...positions.get(node.id) } : node);
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const groups = new Map();
+  const laneKey = ({ from, to }) => JSON.stringify([from, to]);
+  for (const transfer of board.transfers) {
+    const key = laneKey(transfer);
+    if (!groups.has(key)) groups.set(key, { count: 0, index: 0 });
+    groups.get(key).count += 1;
+  }
   const edges = board.transfers.map((transfer) => {
     const from = nodeById.get(transfer.from);
     const to = nodeById.get(transfer.to);
     const [fromSide, toSide] = bestSides(from, to);
-    const start = connectionAnchor(from, fromSide);
-    const end = connectionAnchor(to, toSide);
+    const group = groups.get(laneKey(transfer));
+    const lane = group.index++ - (group.count - 1) / 2;
+    const spacing = Math.min(20, 52 / Math.max(1, group.count - 1));
+    const offset = lane * spacing;
+    const geometry = flowArrowGeometry(
+      connectionAnchor(from, fromSide, offset),
+      connectionAnchor(to, toSide, offset),
+      fromSide, lane * (44 - spacing) / .75,
+    );
+    const name = transferLabel(transfer);
     const flow = linkedFlowNode(from, to);
     const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
       && ((transfer.mode === 'fixed' && transfer.amountCents === Math.abs(signedFlow(flow)))
@@ -82,17 +97,17 @@ export function describeEdges({ board, month, selection, money, positions, previ
     if (!followsFlow) {
       const amount = transferAmount(transfer, month);
       const cadence = { monthly: '/m', annual: '/y', once: ' una tantum' }[transfer.frequency];
-      label = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - 10, amount: money(Math.abs(amount)) + (cadence ?? '') };
+      label = { x: geometry.labelPoint.x, y: geometry.labelPoint.y - 7, amount: money(Math.abs(amount)) + (cadence ?? '') };
     }
     return {
       id: transfer.id,
       from: transfer.from,
       to: transfer.to,
-      name: from.name + ' verso ' + to.name,
+      name: (name ? name + ': ' : group.count > 1 ? 'Movimento ' + group.index + ': ' : '') + from.name + ' verso ' + to.name,
+      caption: name.length > 23 ? name.slice(0, 22) + '…' : name,
       selected: selection?.kind === 'transfer' && selection.id === transfer.id,
       entering: Boolean(enteringEdges?.has(transfer.id)),
-      hitPath: edgePath(start, end, fromSide),
-      ...flowArrowGeometry(start, end, fromSide),
+      ...geometry,
       label,
     };
   });
@@ -212,7 +227,7 @@ export function describeProjection(board, periods, selection) {
       : [['Esterno', name(event.id), event.inflow], [name(event.id), 'Esterno', event.outflow]].filter((item) => item[2]);
     return rows.map(([from, to, amount], index) => ({
       key: date + '-' + eventIndex + '-' + index,
-      day, from, to, frequency, amount,
+      day, from, to, frequency, amount, label: isTransfer ? transferLabel(rule) : '',
     }));
   }));
   return {

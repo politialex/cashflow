@@ -1,6 +1,6 @@
-import { createElement as h, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
-import { transition } from '../motion-tokens.js';
+import { createElement as h, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { prefersReducedMotion, transition } from '../motion-tokens.js';
 import { RollingNumber } from './rolling-number.jsx';
 import { TapButton } from './press.jsx';
 import { openMonthPicker } from '../simulation-month-picker.js';
@@ -8,6 +8,12 @@ import { clampPanelHeight, panelSummary, resizeByKey } from '../../public/sim-pa
 import { accountTypes } from '../board-geometry.js';
 import { canvasProjectionState, describeComparison, describeProjection, monthLimits, periodOptions, resolvePeriod } from '../board-view.js';
 import { simulateBoard } from '../../public/board-model.js';
+
+function subscribeToMotionPreference(onChange) {
+  const preference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  preference?.addEventListener('change', onChange);
+  return () => preference?.removeEventListener('change', onChange);
+}
 
 function Icon({ name }) {
   return h('span', { className: 'fa-icon fa-' + name, 'aria-hidden': true });
@@ -87,7 +93,7 @@ function PanelSurface(props) {
 }
 
 export function SimulationDock({ store, snap }) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSyncExternalStore(subscribeToMotionPreference, prefersReducedMotion, () => false);
   const [sizeStatus, setSizeStatus] = useState('');
   const [movementsOpen, setMovementsOpen] = useState(false);
   const collapsedWas = useRef(snap.panel.collapsed);
@@ -154,10 +160,9 @@ export function SimulationDock({ store, snap }) {
     // An onUpdate handler keeps this exit on the main-thread clock. WAAPI would
     // follow the document timeline, which the browser test freezes.
     onUpdate: () => {},
-    exit: {
-      y: '100%',
-      transition: reducedMotion ? { duration: 0 } : transition.panelExit,
-    },
+    exit: reducedMotion
+      ? { opacity: 0, transition: { duration: 0 } }
+      : { y: '100%', transition: transition.panelExit },
     onKeyDown: (event) => {
       if (event.key !== 'Escape' || snap.panel.collapsed) return;
       event.preventDefault();
@@ -251,7 +256,8 @@ export function SimulationDock({ store, snap }) {
         h('table', null,
           h('thead', null, h('tr', null, ['Data', 'Origine', 'Destinazione', 'Cadenza', 'Importo'].map((label) => h('th', { key: label, scope: 'col' }, label)))),
           h('tbody', { id: 'projection-movement-rows' }, (tables?.movements ?? []).map((row) => h('tr', { key: row.key },
-            h('td', null, row.day), h('td', null, row.from), h('td', null, row.to), h('td', null, row.frequency),
+            h('td', null, row.day), h('td', null, row.from),
+            h('td', null, row.to, row.label && h('div', null, row.label)), h('td', null, row.frequency),
             h('td', { 'data-private-amount': '' }, money(row.amount))))))))))));
 }
 
