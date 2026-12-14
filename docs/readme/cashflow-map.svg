@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" role="img" aria-labelledby="title description">
+<title id="title">Follow the flow</title>
+<desc id="description">An illustration of income flowing into an everyday account and branching into bills and savings.</desc>
+<defs>
+<pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1c2a43" stroke-width="1"/></pattern>
+<linearGradient id="base" x2="1" y2="1"><stop stop-color="#161f37"/><stop offset="1" stop-color="#0b1122"/></linearGradient>
+<linearGradient id="rail"><stop stop-color="#82abff"/><stop offset="1" stop-color="#75ebd6"/></linearGradient>
+</defs>
+<rect width="1000" height="420" rx="26" fill="url(#base)"/>
+<rect width="1000" height="420" rx="26" fill="url(#grid)" opacity=".7"/>
+<rect x="1" y="1" width="998" height="418" rx="25" fill="none" stroke="#405478" stroke-width="2"/>
+<g font-family="system-ui, sans-serif">
+<circle cx="69" cy="67" r="8" fill="#80e9c9"/>
+<text x="88" y="75" font-size="21" font-weight="700" fill="#b9c9ea" letter-spacing="3">CASHFLOW STUDIO / THE MONEY MAP</text>
+<text x="60" y="143" font-size="56" font-weight="700" fill="#f3f6fe">Follow the flow.</text>
+<path d="M275 260H381M601 260H651Q681 260 681 229V217Q681 207 697 207H729M651 260Q681 260 681 291V303Q681 315 697 315H729" fill="none" stroke="url(#rail)" stroke-width="5" stroke-linecap="round"/>
+<g fill="#152742" stroke="#667fba" stroke-width="2">
+<rect x="60" y="213" width="215" height="94" rx="17"/>
+<rect x="381" y="213" width="220" height="94" rx="17"/>
+<rect x="729" y="168" width="212" height="78" rx="17"/>
+<rect x="729" y="276" width="212" height="78" rx="17"/>
+</g>
+<g fill="#edf4ff" font-size="26" font-weight="650">
+<text x="87" y="268">Income</text><text x="406" y="268" font-size="21">Everyday account</text>
+<text x="755" y="215">Bills</text><text x="755" y="323">Savings</text>
+</g>
+<g fill="#a8f4de"><circle cx="275" cy="260" r="6"/><circle cx="381" cy="260" r="6"/><circle cx="601" cy="260" r="6"/><path d="M713 200l16 7-16 7zm0 108 16 7-16 7z"/></g>
+<text x="61" y="382" font-size="21" fill="#b7c8e9">An illustration, not a screenshot.</text>
+</g></svg>
