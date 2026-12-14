@@ -1,4 +1,4 @@
-import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { duration, prefersReducedMotion, transition } from '../motion-tokens.js';
 import { forecastBalanceOnDate, sharedExpenseShareCents } from '../../public/board-model.js';
@@ -94,7 +94,7 @@ export function QuickEditor({ store, snap }) {
     if (!pop.matches(':popover-open')) pop.showPopover();
     const rect = editor.point
       ? { left: editor.point.x, right: editor.point.x, top: editor.point.y, bottom: editor.point.y }
-      : document.getElementById((editor.kind === 'node' ? 'node-' : 'edge-') + editor.id)?.getBoundingClientRect();
+      : document.getElementById((editor.kind === 'node' ? 'node-' : 'edge-') + (editor.sourceEditor?.id ?? editor.id))?.getBoundingClientRect();
     if (rect) {
       placeContextPopover(pop, rect);
       setMotionOrigin(pop, rect);
@@ -202,12 +202,13 @@ export function QuickEditor({ store, snap }) {
   },
   h('div', { className: 'quick-heading' },
     h('h2', { id: 'quick-title' }, editor.title),
-    h('button', { id: 'close-quick-editor', 'data-popover-close': '', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi editor', onClick: () => store.applyEditor() }, h(Icon, { name: 'xmark' }))),
+    h('button', { id: 'close-quick-editor', 'data-popover-close': '', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi editor', onClick: () => editor.copy ? store.cancelFlowCopy() : store.applyEditor() }, h(Icon, { name: 'xmark' }))),
   h('div', { id: 'quick-node-fields', hidden: !node },
+    editor.copy && h('p', { className: 'field-help' }, 'I collegamenti non vengono copiati. L’originale non cambia.'),
     field('quick-name', 'Nome', { name: 'name', maxLength: 60 }),
     field('quick-provider', 'Fornitore', { name: 'provider', maxLength: 60 }),
     h('div', { className: 'field' }, h('label', { htmlFor: 'quick-type' }, 'Tipo'),
-      h('select', { id: 'quick-type', name: 'type', value: type ?? 'bank', onChange: (event) => setField('quick-type', event.target.value) },
+      h('select', { id: 'quick-type', name: 'type', disabled: Boolean(editor.copy), value: type ?? 'bank', onChange: (event) => setField('quick-type', event.target.value) },
         Object.entries({ bank: 'Conto bancario', deposit: 'Conto deposito', investment: 'Investimento', savings: 'Risparmio', cash: 'Liquidità', source: 'Entrata', expense: 'Spesa', other: 'Altro' }).map(([value, label]) => h('option', { key: value, value }, label)))),
     h('div', { className: 'quick-account-field field', hidden: !account }, field('quick-opening', 'Saldo iniziale (€)', { name: 'opening', inputMode: 'decimal', priv: true })),
     h('details', { id: 'quick-balance-snapshot', className: 'quick-account-field summary', hidden: !account, open: snapshotOpen, onToggle: (event) => { if (typeof event.currentTarget?.open === 'boolean') setSnapshotOpen(event.currentTarget.open); } },
@@ -260,7 +261,7 @@ export function QuickEditor({ store, snap }) {
       h('summary', null, 'Posizione sulla board'),
       field('quick-position-x', 'Posizione orizzontale (px)', { name: 'positionX', type: 'number', min: 0, step: 1 }),
       field('quick-position-y', 'Posizione verticale (px)', { name: 'positionY', type: 'number', min: 0, step: 1 }),
-      h('button', { type: 'submit', formNoValidate: true }, 'Salva modifiche')),
+      !editor.copy && h('button', { type: 'submit', formNoValidate: true }, 'Salva modifiche')),
     h('details', { className: 'summary' }, h('summary', null, 'Riepilogo del mese 1'), h('div', { id: 'quick-node-summary', className: 'form-summary' }))),
   h('div', { id: 'quick-transfer-fields', hidden: node },
     h('p', { id: 'quick-transfer-route', className: 'connection-summary' }, editor.route),
@@ -318,10 +319,16 @@ export function QuickEditor({ store, snap }) {
         privacy && h('span', { className: 'private-amount-placeholder' }, 'Valore nascosto'),
         h('p', { id: 'quick-transfer-overrides-help', className: 'field-help' }, 'Una riga per occorrenza, ad esempio 2026-07-15 = 150,00.')))),
   h('p', { id: 'quick-error', role: 'alert' }, editor.error),
-  h('button', {
+  h('div', { className: 'quick-actions' },
+    editor.copy ? h(Fragment, null,
+      h('button', { type: 'submit', className: 'primary-button', formNoValidate: true }, 'Aggiungi copia'),
+      h('button', { type: 'button', onClick: () => store.cancelFlowCopy() }, 'Annulla'))
+      : editor.canDuplicate && ['source', 'expense'].includes(type) && !snap.readOnly
+        && h('button', { id: 'quick-duplicate', type: 'button', onClick: () => store.duplicateFlow() }, 'Duplica'),
+    !editor.copy && h('button', {
     id: 'quick-delete', className: 'danger-button', type: 'button',
     onClick: () => { if (store.deleteSelection({ kind: editor.kind, id: editor.id })) store.closeEditor(); },
-  }, 'Elimina')));
+    }, 'Elimina'))));
 }
 
 export function NewNodeDialog({ store, snap }) {
