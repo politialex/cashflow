@@ -48,7 +48,7 @@ try {
       mask: glow.maskImage,
     };
   });
-  const plus = page.locator('#zoom-in .fa-plus');
+  const plus = page.locator('#zoom-in .cf-icon-plus');
   assert.match(await plus.evaluate((element) => element.ownerDocument.defaultView.getComputedStyle(element).maskImage), /data:image\/svg\+xml/);
   await page.evaluate(() => {
     const element = globalThis.document.querySelector('.board-viewport');
@@ -394,7 +394,7 @@ try {
   const visibleAmount = (await labeledEdge.locator('.edge-label').textContent()).replace(/\s+/g, ' ');
   assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ' + visibleAmount, exact: true })).count(), 1);
   await page.locator('#toggle-privacy').press('Enter');
-  await page.locator('#toggle-privacy .fa-eye-slash').waitFor();
+  await page.locator('#toggle-privacy .cf-icon-eye-slash').waitFor();
   assert.equal(await labeledEdge.locator('.edge-label').textContent(), '••••');
   assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ••••', exact: true })).count(), 1);
   await page.locator('#toggle-privacy').press('Enter');

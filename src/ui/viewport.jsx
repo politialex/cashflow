@@ -107,9 +107,19 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
           store.openEditor('node', card.id, { x: event.clientX, y: event.clientY });
         },
         onClick: (event, card) => {
-          if (!store.getSnapshot().connectMode) return;
-          const node = board.nodes.find((item) => item.id === card.id);
-          if (node) store.chooseConnectionNode(node);
+          if (store.getSnapshot().connectMode) {
+            const node = board.nodes.find((item) => item.id === card.id);
+            if (node) store.chooseConnectionNode(node);
+            return;
+          }
+          const selection = store.getSnapshot().selection;
+          if (event.shiftKey || selection?.kind !== 'node' || selection.id !== card.id) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const canvas = viewportRef.current.getBoundingClientRect();
+          if (rect.left < canvas.left || rect.top < canvas.top || rect.right > canvas.right || rect.bottom > canvas.bottom) {
+            store.reveal({ left: rect.left - 10, top: rect.top - 10, right: rect.right + 10, bottom: rect.bottom + 10,
+              width: rect.width + 20, height: rect.height + 20 });
+          }
         },
         onKeyDown: (event, card) => {
           if (event.target !== event.currentTarget) return;
@@ -132,7 +142,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
       })));
 });
 
-const OVERLAYS = ['nodes-panel', 'board-map-controls', 'board-toolbar', 'board-header', 'board-dock', 'canvas-simulation', 'simulation'];
+const OVERLAYS = ['nodes-panel', 'board-map-controls', 'board-toolbar', 'board-header', 'open-simulation', 'canvas-simulation', 'simulation'];
 
 export function measureViewport(element) {
   const frame = element.getBoundingClientRect();

@@ -57,9 +57,10 @@ export function BoardNode({ card, intro, privacy = false, connectTarget = false,
   };
   const body = [
     h('span', { key: 'type', className: 'node-type', title: card.provider || undefined }, card.metadata),
-    h('span', { key: 'title', className: 'node-title' }, card.name),
+    h('span', { key: 'title', className: 'node-title', title: card.name }, card.name),
     card.balance != null && h('span', {
       key: 'balance', className: card.balanceClass, 'data-private-amount': '',
+      style: { '--balance-size': Math.min(card.account ? 18 : 14, Math.floor(128 / (String(privacy ? '••••' : card.balance).length * 0.62))) + 'px' },
       ref: amountRef ? (element) => { if (element) amountRef(element, card.balance); } : undefined,
     }, h(RollingNumber, { accent: true, value: privacy ? '••••' : card.balance, resetKey })),
     h('span', { key: 'caption', className: 'node-caption' }, card.caption),

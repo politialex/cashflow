@@ -7,7 +7,7 @@ import { accountTypes, placeContextPopover } from '../board-geometry.js';
 import { parseObservedMovements } from '../board-geometry.js';
 
 function Icon({ name }) {
-  return h('span', { className: 'fa-icon fa-' + name, 'aria-hidden': true });
+  return h('span', { className: 'cf-icon cf-icon-' + name, 'aria-hidden': true });
 }
 
 function PrivateField({ id, privacy, children }) {

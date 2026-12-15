@@ -17,7 +17,7 @@ function Digit({ next, previous, delay, roll }) {
     h(motion.span, {
       className: 'rolling-strip',
       initial: { y: 0 },
-      animate: { y: '-1em' },
+      animate: { y: '-1.15em' },
       transition: { ...transition.roll, delay },
     },
     h('span', null, previous),
