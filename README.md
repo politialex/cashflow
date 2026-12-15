@@ -68,3 +68,9 @@ npm test
 npm run check:tokens
 npm run build
 ```
+
+To run a local accessibility scan after building, install Playwright Chromium with
+`npx playwright-core install chromium`, then run `npm run check:a11y`. This uses
+only the built-in Demo and reports automated findings on the board, connection
+editor, simulation controls, and results table. Use `npm run check:a11y -- --strict`
+to fail on a finding. This scan does not replace keyboard or screen-reader testing.
