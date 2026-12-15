@@ -393,6 +393,7 @@ export function createCashflowStore(session) {
   }
 
   function setConnectMode(active) {
+    state.textMode = false;
     state.connectMode = active;
     state.connectFrom = null;
     publish();
@@ -515,6 +516,7 @@ export function createCashflowStore(session) {
   function openNewNode({ position, originId = null, anchor }) {
     state.editor = state.editor && !applyEditor(false) ? state.editor : null;
     if (state.editor) return;
+    state.textMode = false;
     state.newNode = { position, originId, anchor, nonce: ++nodeNonce };
     publish();
   }
@@ -1027,7 +1029,24 @@ export function createCashflowStore(session) {
     openNewNode,
     closeNewNode,
     createNode,
+    toggleText(keyboard) {
+      if (state.editor && !applyEditor(false)) return;
+      state.textMode = !state.textMode;
+      state.connectMode = false;
+      state.connectFrom = null;
+      session.selected = null;
+      if (keyboard && state.textMode) {
+        const { frame } = viewportApi.measure();
+        state.textDraft = { ...worldFrom(frame.left + frame.width / 2, frame.top + frame.height / 2), style: 'body', text: '' };
+        state.textMode = false;
+      }
+      publish();
+    },
     editText(note) {
+      state.textMode = false;
+      state.connectMode = false;
+      state.connectFrom = null;
+      session.selected = null;
       state.newNode = null;
       state.textDraft = note;
       publish();

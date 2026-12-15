@@ -40,6 +40,7 @@
     "registry": "https://npm.pkg.github.com"
   },
   "dependencies": {
+    "@floating-ui/dom": "1.8.0",
     "@mantine/core": "9.8.2",
     "@mantine/hooks": "9.8.2",
     "motion": "^14.14.0"

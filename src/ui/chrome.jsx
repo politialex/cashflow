@@ -1,3 +1,4 @@
+import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScenarioTabs } from '../scenario-tabs.js';
 import { TapButton } from './press.jsx';
@@ -13,6 +14,28 @@ export function BoardHeader({ store, snap, session }) {
   const optionsRef = useRef(null);
   const renameRef = useRef(null);
   const actionsRef = useRef(null);
+  useLayoutEffect(() => {
+    const menu = actionsRef.current;
+    const trigger = optionsRef.current;
+    let cleanup;
+    function toggle() {
+      cleanup?.();
+      if (!menu.matches(':popover-open')) return;
+      cleanup = autoUpdate(trigger, menu, async () => {
+        const { x, y } = await computePosition(trigger, menu, {
+          strategy: 'fixed', placement: 'bottom-start',
+          middleware: [offset(8), flip(), shift({ padding: 12 })],
+        });
+        Object.assign(menu.style, { left: x + 'px', top: y + 'px' });
+      });
+    }
+    menu.addEventListener('toggle', toggle);
+    return () => {
+      cleanup?.();
+      menu.removeEventListener('toggle', toggle);
+    };
+  }, []);
+
   useLayoutEffect(() => {
     const header = document.getElementById('board-header');
     if (!header) return undefined;
@@ -52,7 +75,6 @@ export function BoardHeader({ store, snap, session }) {
       const anchor = options.getBoundingClientRect();
       const stripBox = strip.getBoundingClientRect();
       if (anchor.right <= stripBox.left || anchor.left >= stripBox.right) actions.hidePopover();
-      else actions.style.left = Math.max(12, anchor.left) + 'px';
     }
     tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [snap.scenarios, snap.renaming, snap.activeId]);
@@ -102,12 +124,7 @@ export function BoardHeader({ store, snap, session }) {
           event.preventDefault();
           const actions = actionsRef.current;
           if (actions.matches(':popover-open')) actions.hidePopover();
-          else {
-            actions.showPopover({ source: optionsRef.current });
-            const anchor = optionsRef.current.getBoundingClientRect();
-            actions.style.left = Math.max(12, anchor.left) + 'px';
-            actions.style.top = Math.max(12, anchor.bottom + 8) + 'px';
-          }
+          else actions.showPopover({ source: optionsRef.current });
         },
       }, h(Icon, { name: 'ellipsis' })),
       h('form', {
@@ -205,7 +222,12 @@ export function BoardToolbar({ store, snap }) {
       h(TapButton, {
         id: 'add-transfer', className: 'icon-button', type: 'button', 'aria-label': 'Collega', 'aria-pressed': snap.connectMode,
         onClick: () => store.toggleConnect(),
-      }, h(Icon, { name: 'diagram-project' }))),
+      }, h(Icon, { name: 'diagram-project' })),
+      h(TapButton, {
+        id: 'add-text', className: 'icon-button', type: 'button', 'aria-label': 'Testo',
+        title: 'Testo · scegli un punto sulla board', 'aria-pressed': !!snap.textMode,
+        onClick: (event) => store.toggleText(event.detail === 0),
+      }, h(Icon, { name: 'text' }))),
     h('div', { className: 'board-action-pair' },
       h(TapButton, {
         id: 'open-currency', className: 'icon-button', type: 'button',

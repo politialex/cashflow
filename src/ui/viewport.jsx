@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID, WORLD } from '../board-geometry.js';
@@ -66,7 +68,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
         store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
       },
     }),
-    board.boardTexts?.map(note => <BoardText key={note.id} note={note} store={store} />),
+    board.boardTexts?.map(note => note.id !== snap.textDraft?.id && <BoardText key={note.id} note={note} store={store} />),
     h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
       h(BoardNodes, {
         cards,
@@ -275,6 +277,11 @@ export function BoardViewport({ store, snap }) {
     if (store.dragging || snap.connection) return;
     if (event.target.closest('.board-node') || event.target.closest('.edge-group')) return;
     if (event.button !== 0 && event.button !== 1) return;
+    if (snap.textMode && event.button === 0) {
+      const { x, y } = store.worldFrom(event.clientX, event.clientY);
+      store.editText({ ...textPosition(x, y), style: 'body', text: '' });
+      return;
+    }
     ref.current.setPointerCapture(event.pointerId);
     if (event.button === 0 && event.shiftKey && !snap.connectMode) {
       store.beginMarquee(event);
@@ -335,7 +342,7 @@ export function BoardViewport({ store, snap }) {
   return h('div', {
     id: 'board-viewport',
     ref,
-    className: 'board-viewport' + (camera.zoom < .5 ? ' is-zoomed-out' : '') + (snap.connectMode ? ' connect-mode' : '') + (snap.panning ? ' is-panning' : '') + (snap.previewNodes ? ' is-dragging' : ''),
+    className: 'board-viewport' + (snap.textMode ? ' text-mode' : '') + (camera.zoom < .5 ? ' is-zoomed-out' : '') + (snap.connectMode ? ' connect-mode' : '') + (snap.panning ? ' is-panning' : '') + (snap.previewNodes ? ' is-dragging' : ''),
     role: 'application',
     'aria-label': 'Canvas finanziario',
     'aria-describedby': 'canvas-keyboard-help',
@@ -369,7 +376,6 @@ export function BoardViewport({ store, snap }) {
       store.reveal(item.getBoundingClientRect());
     },
   },
-  snap.textDraft && <TextEditor store={store} note={snap.textDraft} />,
   h('div', { id: 'board-grid', 'aria-hidden': true }),
   h('p', { id: 'canvas-keyboard-help', className: 'visually-hidden' },
     'Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.'),
@@ -378,12 +384,13 @@ export function BoardViewport({ store, snap }) {
     id: 'board-canvas', className: 'board-canvas',
     style: { zoom: String(camera.zoom), transform: 'translate3d(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px,0)' },
   },
-  h(BoardScene, { store, snap, viewportRef: ref }))),
+  h(BoardScene, { store, snap, viewportRef: ref }),
+  snap.textDraft && <TextEditor key={snap.textDraft.id ?? 'new'} store={store} note={snap.textDraft} />)),
   h('div', {
     id: 'board-selection-box', className: 'selection-box', 'aria-hidden': true, hidden: !snap.marquee,
     style: snap.marquee ?? undefined,
   }),
-  h('div', { id: 'board-empty', className: 'board-empty', hidden: snap.board.nodes.length > 0 || !!snap.board.boardTexts?.length },
+  h('div', { id: 'board-empty', className: 'board-empty', hidden: !!snap.textDraft || snap.board.nodes.length > 0 || !!snap.board.boardTexts?.length },
     h(EmptyState, { title: 'Costruisci il tuo flusso', description: 'Doppio click qui oppure usa Aggiungi.' })));
 }
 
@@ -395,7 +402,7 @@ function BoardText({ note, store }) {
   const drag = useRef(null);
   const moved = useRef(false);
   return <button type="button" className={'board-text text-' + note.style}
-    style={{ left: note.x, top: note.y }}
+    style={noteStyle(note)}
     onKeyDown={event => event.stopPropagation()}
     onDoubleClick={event => event.stopPropagation()}
     onPointerDown={event => {
@@ -431,33 +438,107 @@ function BoardText({ note, store }) {
     }}>{note.text}</button>;
 }
 
+const textColors = {
+  text: 'Primario', muted: 'Secondario', bank: 'Conto',
+  'source-ink': 'Entrata', 'expense-ink': 'Uscita', investment: 'Investimento',
+};
+const textSizes = [12, 14, 16, 20, 24, 32, 40, 48, 64, 80];
+const presets = { title: 24, subtitle: 16, body: 14 };
+
+function noteStyle(note) {
+  return {
+    left: note.x, top: note.y,
+    fontSize: textSizes.includes(note.size) ? note.size : undefined,
+    color: Object.hasOwn(textColors, note.color) ? 'var(--' + note.color + ')' : undefined,
+    fontWeight: note.bold == null ? undefined : note.bold ? 700 : 400,
+    fontStyle: note.italic ? 'italic' : 'normal',
+    textDecoration: note.underline ? 'underline' : 'none',
+    textAlign: ['center', 'right'].includes(note.align) ? note.align : 'left',
+  };
+}
+
 function TextEditor({ note, store }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    ref.current.showModal();
-    ref.current.querySelector('textarea').focus();
-  }, []);
+  const input = useRef(null);
+  const bar = useRef(null);
+  const [draft, setDraft] = useState(note);
+  const [palette, setPalette] = useState(false);
+  const change = patch => setDraft(current => ({ ...current, ...patch }));
   const close = () => store.editText(null);
-  return <dialog ref={ref} className="text-editor" aria-label="Testo" onCancel={close}
-    onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
-    onDoubleClick={event => event.stopPropagation()}>
-    <form onSubmit={event => {
-      event.preventDefault();
-      const { content, variant } = event.currentTarget.elements;
-      if (!content.value.trim()) return;
-      store.saveText({ ...textPosition(note.x, note.y), id: note.id ?? crypto.randomUUID(),
-        text: content.value.trim(), style: variant.value });
-    }}>
-      <h2>Testo</h2>
-      <select aria-label="Stile" name="variant" defaultValue={note.style}>
+  function save() {
+    if (!draft.text.trim() || draft === note) return close();
+    store.saveText({ ...draft, id: draft.id ?? crypto.randomUUID() });
+  }
+  useLayoutEffect(() => {
+    const field = input.current;
+    const toolbar = bar.current;
+    field.focus({ preventScroll: true });
+    field.select();
+    return autoUpdate(field, toolbar, async () => {
+      const { x, y } = await computePosition(field, toolbar, {
+        strategy: 'fixed', placement: 'top-start',
+        middleware: [offset(10), flip(), shift({ padding: 8 })],
+      });
+      Object.assign(toolbar.style, { left: x + 'px', top: y + 'px' });
+    }, { animationFrame: true });
+  }, []);
+  useEffect(() => {
+    function outside(event) {
+      if (!bar.current.contains(event.target) && event.target !== input.current) save();
+    }
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  });
+  const marks = [
+    ['bold', 'Grassetto', 'B'], ['italic', 'Corsivo', 'I'], ['underline', 'Sottolineato', 'U'],
+  ];
+  const active = key => draft[key] ?? (key === 'bold' && draft.style !== 'body');
+  function keys(event) {
+    event.stopPropagation();
+    if (event.key === 'Escape') return palette ? setPalette(false) : close();
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key === 'Enter') return save();
+      const mark = marks.find(([, , letter]) => letter === event.key.toUpperCase());
+      if (mark) {
+        event.preventDefault();
+        change({ [mark[0]]: !active(mark[0]) });
+      }
+    }
+  }
+  const stop = event => event.stopPropagation();
+  return <>
+    <textarea ref={input} className={'board-text text-' + draft.style} rows={1}
+      style={noteStyle(draft)} aria-label="Testo" placeholder="Scrivi…" maxLength={1000}
+      value={draft.text} onChange={event => change({ text: event.target.value })}
+      onPointerDown={stop} onDoubleClick={stop} onKeyDown={keys} />
+    {createPortal(<div ref={bar} className="text-tools" role="group" aria-label="Formato testo"
+      onPointerDown={stop} onDoubleClick={stop} onKeyDown={keys}>
+      <select aria-label="Stile" value={draft.style} onChange={event => change({
+        style: event.target.value, size: undefined, bold: undefined,
+      })}>
         <option value="title">Title</option><option value="subtitle">Subtitle</option><option value="body">Body</option>
       </select>
-      <textarea name="content" aria-label="Testo" required maxLength={1000} rows={4} defaultValue={note.text} />
-      <div>
-        {note.id && <button type="button" onClick={() => store.saveText(note, true)}>Elimina</button>}
-        <button type="button" onClick={close}>Annulla</button>
-        <button className="primary-button">Salva</button>
-      </div>
-    </form>
-  </dialog>;
+      <select aria-label="Dimensione" value={draft.size ?? presets[draft.style]}
+        onChange={event => change({ size: Number(event.target.value) })}>
+        {textSizes.map(size => <option key={size}>{size}</option>)}
+      </select>
+      {marks.map(([key, label, letter]) => <button key={key} className={key}
+        title={label} aria-label={label} aria-pressed={active(key)}
+        onClick={() => change({ [key]: !active(key) })}>{letter}</button>)}
+      <button aria-label="Colore" title="Colore" aria-expanded={palette} onClick={() => setPalette(!palette)}>
+        <span style={{ background: noteStyle(draft).color ?? (draft.style === 'body' ? 'var(--muted)' : 'var(--text)') }} />
+      </button>
+      <select aria-label="Allineamento" value={draft.align ?? 'left'} onChange={event => change({ align: event.target.value })}>
+        <option value="left">Sinistra</option><option value="center">Centro</option><option value="right">Destra</option>
+      </select>
+      {note.id && <button aria-label="Elimina" title="Elimina" onClick={() => store.saveText(note, true)}>×</button>}
+      <button aria-label="Salva" title="Salva" onClick={save}>✓</button>
+      {palette && <div className="text-colors">
+        {Object.entries(textColors).map(([color, label]) => <button key={color} title={label} aria-label={label}
+          aria-pressed={color === (draft.color ?? (draft.style === 'body' ? 'muted' : 'text'))}
+          onClick={() => { change({ color }); setPalette(false); }}>
+          <span style={{ background: 'var(--' + color + ')' }} />
+        </button>)}
+      </div>}
+    </div>, document.body)}
+  </>;
 }

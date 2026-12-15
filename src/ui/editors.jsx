@@ -1,3 +1,4 @@
+import { autoUpdate } from '@floating-ui/dom';
 import { Fragment, createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { duration, prefersReducedMotion, transition } from '../motion-tokens.js';
@@ -103,6 +104,7 @@ export function QuickEditor({ store, snap }) {
     const focusTarget = !input || input.hidden || input.disabled ? document.getElementById('close-quick-editor') : input;
     focusTarget?.focus({ preventScroll: true });
     if (focusTarget === input) input.select();
+    if (rect) return watchContext(pop, rect);
   }, [open, editor?.nonce, positionOpen, snapshotOpen]);
   useEffect(() => {
     if (editor?.section === 'position') setPositionOpen(true);
@@ -359,6 +361,7 @@ export function NewNodeDialog({ store, snap }) {
       setMotionOrigin(pop, anchor);
     }
     pop.querySelector('button[name="type"]')?.focus({ preventScroll: true });
+    if (anchor) return watchContext(pop, anchor);
   }, [open, draft?.nonce]);
   useEffect(() => {
     if (!open) return undefined;
@@ -378,7 +381,6 @@ export function NewNodeDialog({ store, snap }) {
     ['investment', '↗', 'Investimento', 'Capitale e rendimento'],
     ['savings', '◇', 'Risparmio', 'Disponibilità accantonata'],
   ];
-  if (!draft.originId) types.push(['text', 'T', 'Testo', 'Annotazione libera']);
   return h(motion.div, {
     ...anchoredMotion(open),
     onAnimationComplete: hideWhenClosed,
@@ -394,10 +396,7 @@ export function NewNodeDialog({ store, snap }) {
     id: 'new-node-form',
     onSubmit: (event) => {
       event.preventDefault();
-      if (event.nativeEvent.submitter?.value === 'text') {
-        const { x, y } = draft.anchor?.bottom ? store.worldFrom(draft.anchor.right + 32, draft.anchor.bottom) : draft.position;
-        store.editText({ x, y, style: 'body', text: '' });
-      } else store.createNode(event.nativeEvent.submitter?.value);
+      store.createNode(event.nativeEvent.submitter?.value);
     },
   },
   h('h2', { id: 'new-node-title', className: 'visually-hidden' }, 'Cosa vuoi aggiungere?'),
@@ -406,6 +405,17 @@ export function NewNodeDialog({ store, snap }) {
     h('div', { className: 'node-type-grid' }, types.map(([value, icon, title, detail]) => h('button', { key: value, type: 'submit', name: 'type', value },
       h('span', { className: 'type-icon', 'aria-hidden': true }, icon),
       h('span', null, h('strong', null, title), h('small', null, detail))))))));
+}
+
+function watchContext(pop, rect) {
+  const update = () => placeContextPopover(pop, rect);
+  const observer = new ResizeObserver(update);
+  observer.observe(pop);
+  window.addEventListener('resize', update);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('resize', update);
+  };
 }
 
 function useAnchoredPopover(open, anchorId, placement, focusId) {
@@ -421,20 +431,17 @@ function useAnchoredPopover(open, anchorId, placement, focusId) {
     }
     anchor?.setAttribute('aria-expanded', 'true');
     if (!pop.matches(':popover-open')) pop.showPopover();
-    const rect = anchor?.getBoundingClientRect();
-    if (!rect) return;
-    const place = placePopover(rect, { width: pop.offsetWidth, height: pop.offsetHeight }, { width: innerWidth, height: innerHeight }, placement);
-    if (place.docked) {
-      pop.classList.add('is-docked');
-      pop.style.left = '';
-      pop.style.top = '';
-    } else {
-      pop.classList.remove('is-docked');
-      pop.style.left = place.left + 'px';
-      pop.style.top = place.top + 'px';
-    }
+    if (!anchor) return;
     document.getElementById(focusId)?.focus({ preventScroll: true });
-    setMotionOrigin(pop, rect);
+    return autoUpdate(anchor, pop, () => {
+      const rect = anchor.getBoundingClientRect();
+      const place = placePopover(rect, { width: pop.offsetWidth, height: pop.offsetHeight },
+        { width: innerWidth, height: innerHeight }, placement);
+      pop.classList.toggle('is-docked', Boolean(place.docked));
+      pop.style.left = place.docked ? '' : place.left + 'px';
+      pop.style.top = place.docked ? '' : place.top + 'px';
+      setMotionOrigin(pop, rect);
+    });
   }, [open, anchorId, placement, focusId]);
   return ref;
 }

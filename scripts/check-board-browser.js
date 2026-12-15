@@ -75,6 +75,32 @@ try {
   await page.locator('header.site-header:not([inert])').waitFor();
   await empty.waitFor();
 
+  await page.click('#add-node');
+  const chooser = page.locator('#new-node-dialog');
+  await chooser.waitFor();
+  const originalWidth = await chooser.evaluate(el => el.offsetWidth);
+  await chooser.locator('strong').first().evaluate(el => {
+    el.textContent = 'Finanzierungsübersicht und langfristige Ausgabenplanung';
+  });
+  assert.ok(await chooser.evaluate((el, width) =>
+    el.offsetWidth > width && el.scrollWidth <= el.clientWidth, originalWidth));
+  assert.equal(await page.locator('#new-node-dialog [value="text"]').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.click('#add-transfer + #add-text');
+  await page.mouse.click(1000, 200);
+  await page.fill('textarea.board-text', 'Proiezione');
+  await page.selectOption('.text-tools [aria-label="Dimensione"]', '32');
+  await page.click('.text-tools [aria-label="Corsivo"]');
+  await page.click('.text-tools [aria-label="Colore"]');
+  await page.click('.text-colors [aria-label="Conto"]');
+  await page.click('.text-tools [aria-label="Salva"]');
+  const annotation = page.locator('button.board-text');
+  assert.deepEqual(await annotation.evaluate(el => [el.style.fontSize, el.style.fontStyle, el.style.color]),
+    ['32px', 'italic', 'var(--bank)']);
+  await annotation.click();
+  await page.click('.text-tools [aria-label="Elimina"]');
+  await empty.waitFor();
+
   const demo = page.getByRole('tab', { name: 'Demo', exact: true });
   const primary = page.getByRole('tab', { name: 'Scenario principale', exact: true });
   await primary.press('End');

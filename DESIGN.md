@@ -148,3 +148,12 @@ Scale (change the token, never the component):
 - **Don't** add shadows to nodes or the canvas.
 - **Don't** distinguish types by radius. Income and expense may use the Figma tint; other types stay neutral.
 - **Don't** hardcode hex values in `public/styles.css`.
+
+### Dimensioni dei menu e dei popover
+
+La larghezza segue il contenuto. Usa `max-content`, una misura di lettura in `ch` e
+`--overlay-limit` per lasciare spazio ai bordi della finestra. Le etichette lunghe
+vanno a capo e le righe di azioni possono disporsi su più righe. Per padding,
+margini e distanze usa la scala condivisa `--space-2`, `--space-4`, `--space-6` e
+`--space-8`. Verifica il posizionamento dopo variazioni del contenuto e della
+finestra, anche con traduzioni più lunghe.
