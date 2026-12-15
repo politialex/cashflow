@@ -7,23 +7,6 @@ import { CashflowApp } from './ui/app.jsx';
 
 export { mountBoardCards, mountBoardEdges } from './ui/scene.jsx';
 
-function waitForTrails() {
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  if (reducedMotion.matches) return;
-  const trails = document.querySelectorAll('#starting-grid .cycle-wall animate');
-  return Promise.all(Array.from(trails, (trail) => new Promise((resolve) => {
-    // The inline SVG may already have finished while the application was loading.
-    if (trail.ownerSVGElement.getCurrentTime() >= trail.getSimpleDuration()) return resolve();
-    const finish = () => {
-      trail.removeEventListener('endEvent', finish);
-      reducedMotion.removeEventListener('change', finish);
-      resolve();
-    };
-    trail.addEventListener('endEvent', finish);
-    reducedMotion.addEventListener('change', finish);
-  })));
-}
-
 const rootElement = document.getElementById('root');
 // A second module URL (the Chromium motion fixture imports the bundle without the cache query)
 // must not boot another root over the live board.
@@ -33,6 +16,18 @@ if (rootElement && !rootElement.hasAttribute('data-cashflow-root')) {
   session.loadPrivacy();
   const store = createCashflowStore(session);
   globalThis.__cashflowStore = store;
+  let loader;
+  const timer = setTimeout(() => {
+    if (!matchMedia('(min-width: 1024px)').matches) return;
+    loader = document.createElement('div');
+    loader.id = 'flow-loading';
+    loader.setAttribute('role', 'status');
+    const rings = document.createElement('span');
+    rings.className = 'flow-loading-rings';
+    rings.setAttribute('aria-hidden', 'true');
+    loader.append(rings, 'Caricamento board…');
+    rootElement.before(loader);
+  }, 300);
   try {
     applyDesignTokens(await loadDesignTokens(), 'board');
   } catch (error) {
@@ -43,12 +38,10 @@ if (rootElement && !rootElement.hasAttribute('data-cashflow-root')) {
   if (meta && themeColor) meta.content = themeColor;
   createRoot(rootElement).render(h(CashflowApp, { store, session }));
   try {
-    await Promise.all([
-      store.initialize(),
-      waitForTrails(),
-    ]);
+    await store.initialize();
   } finally {
-    document.getElementById('starting-grid')?.remove();
+    clearTimeout(timer);
+    loader?.remove();
     rootElement.inert = false;
   }
 }

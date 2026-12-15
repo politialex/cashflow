@@ -1017,21 +1017,135 @@ input[type="checkbox"] { transition: background-color 120ms cubic-bezier(0.2, 0,
 @keyframes cf-focus-ring { from { outline-width: 2px; outline-offset: 0px; } to { outline-width: 2px; outline-offset: var(--focus-offset, 2px); } }
 #scenario-actions button:active, .menu-entry:active { transform: none; }
 
-#starting-grid {
+/* Flusso luminoso · local, CSS-based interpretations of the React Bits effects. */
+.scenario-bar { position: relative; }
+#scenario-tabs { position: relative; isolation: isolate; min-height: 34px; }
+.scenario-pill { position: absolute; z-index: -1; top: 1px; bottom: 1px; left: 0; border-radius: var(--radius-full); background: var(--text); pointer-events: none; }
+#scenario-tabs:has(.scenario-pill[data-seated]) [aria-selected="true"] { background: transparent; }
+:root[data-theme="contrast"] #scenario-tabs [aria-selected="true"] { background: var(--text); }
+.save-mark { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.save-mark i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.save-mark[data-save="ok"] i { background: var(--positive); }
+.save-mark[data-save="attention"] i { background: var(--accent); }
+.side-table { margin: 4px; padding: 6px 10px; min-height: 36px; width: calc(100% - 8px); text-align: left; }
+.node-list-group summary::marker { color: var(--muted); }
+
+.board-dock {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + var(--sim-offset));
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--panel);
+  box-shadow: var(--cf-shadow-overlay);
+}
+.board-dock button { position: relative; flex: none; min-height: 44px; min-width: 44px; border-radius: var(--radius-full); }
+.board-dock .simulation-control { position: relative; inset: auto; transform: none; color: var(--action-primary-ink); background: var(--action-primary); border-color: var(--action-primary); }
+.board-dock .simulation-control:hover { background: var(--action-primary-hover); }
+.board-dock button[aria-pressed="true"]:not(.simulation-control) { background: var(--control-hover); }
+.board-dock .icon-button:not(:disabled):is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: 2;
+  translate: -50% 0;
+  padding: 5px 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+#canvas-simulation { bottom: calc(var(--edge-bottom) + var(--sim-offset) + 60px); }
+#board-status { bottom: calc(var(--edge-bottom) + 62px); }
+.board-dock .flow-specular {
+  background-image: linear-gradient(116deg, transparent 26%, rgb(255 255 255 / 27%) 49%, transparent 70%);
+  background-size: 250% 100%;
+  background-position: 100% center;
+}
+:root[data-theme="contrast"] .board-dock .flow-specular { background-image: none; }
+
+:root[data-theme="dark"] {
+  --flow-balance-flash: rgb(107 163 255 / 20%);
+}
+:root:not([data-theme="dark"]) { --flow-balance-flash: transparent; }
+:root[data-theme="dark"] .board-node.account-node {
+  background-color: color-mix(in srgb, var(--node-color) 7%, var(--card));
+}
+:root[data-theme="dark"] .board-node[data-type]:is([data-type="source"], [data-type="expense"]) {
+  border-inline-start-color: var(--node-color);
+}
+:root[data-theme="dark"] .board-node[data-type] .node-balance { color: var(--text); }
+:root[data-theme="dark"] #board-grid::before {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--accent) 25%, var(--board-dot)) 1.3px, transparent 1.6px);
+  mask-image: radial-gradient(circle at var(--grid-light-x, -999px) var(--grid-light-y, -999px), black 0%, transparent 210px);
+}
+:root[data-theme="dark"] .board-viewport:is(.is-panning, .is-dragging, .grid-zooming, .connect-mode) #board-grid::before { opacity: 0; transition: none; }
+
+#flow-loading {
   position: fixed;
   inset: 0;
-  overflow: hidden;
   z-index: 9999;
-  background: radial-gradient(ellipse at center, #101b2b, #030711 65%);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  color: var(--text);
+  background: var(--canvas);
 }
-#starting-grid { display: grid; align-items: center; }
-#starting-grid svg { display: block; width: 100%; max-height: 100vh; }
-.cycle-wall { fill: none; stroke-linejoin: bevel; filter: drop-shadow(0 0 3px currentColor); }
-.cycle-bike { filter: drop-shadow(0 0 2px currentColor); }
-@media (prefers-reduced-motion: reduce) {
-  #starting-grid svg { display: none; }
+.flow-loading-rings, .flow-loading-rings::before, .flow-loading-rings::after {
+  display: block;
+  border: 1px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
 }
+.flow-loading-rings { position: relative; width: 56px; height: 56px; }
+.flow-loading-rings::before, .flow-loading-rings::after { content: ""; position: absolute; inset: 7px; }
+.flow-loading-rings::after { inset: 15px; border-top-color: var(--bank); }
+@media (max-width: 1023px) { #flow-loading { display: none; } }
 
-@media (max-width: 1023px) {
-  #starting-grid { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .scenario-pill[data-seated] { transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), width 180ms cubic-bezier(0.2, 0, 0, 1); }
+  .flow-loading-rings { animation: flow-spin 1.2s linear infinite; }
+  .flow-loading-rings::before { animation: flow-spin 1.8s linear infinite reverse; }
+  .flow-loading-rings::after { animation: flow-spin .96s linear infinite; }
+  .board-dock { transition: bottom 180ms cubic-bezier(0.4, 0, 1, 1); }
+  .board-dock[data-sim="open"] { transition-duration: 240ms; transition-timing-function: cubic-bezier(0, 0, 0.2, 1); }
+  :root:has(.sim-panel-handle:active) .board-dock { transition: none; }
+  .board-node[data-flow-intro] { animation: flow-node-in 180ms cubic-bezier(0, 0, 0.2, 1) var(--flow-delay, 0ms) backwards; }
+  .edge-group[data-flow-intro] { animation: flow-edge-in 180ms cubic-bezier(0, 0, 0.2, 1) calc(var(--flow-delay, 0ms) + 70ms) backwards; }
 }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root[data-theme="dark"] .board-viewport:not(:is(.is-panning, .is-dragging, .grid-zooming, .connect-mode)) .board-node.has-node-light:hover {
+    background-image: radial-gradient(120px circle at var(--node-x) var(--node-y), color-mix(in srgb, var(--node-color) 20%, transparent), transparent 76%);
+    border-color: color-mix(in srgb, var(--node-color) 65%, var(--border-strong));
+  }
+  .board-dock .icon-button .fa-icon, .board-dock .simulation-control .fa-icon { transition: transform 120ms cubic-bezier(0.2, 0, 0, 1); }
+  .board-dock button:not(:disabled):hover .fa-icon { transform: translateY(-2px) scale(1.16); }
+  .board-dock .flow-specular:hover { animation: flow-sweep 240ms cubic-bezier(0, 0, 0.2, 1); }
+  .flow-hold-cue:active { animation: flow-press-fill 180ms cubic-bezier(0, 0, 0.2, 1) both; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-theme="dark"] #board-grid::before { opacity: 0; } }
+@keyframes flow-spin { to { rotate: 1turn; } }
+@keyframes flow-sweep { to { background-position: 0 center; } }
+@keyframes flow-node-in { from { opacity: 0; scale: .96; } to { opacity: 1; scale: 1; } }
+@keyframes flow-edge-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes flow-press-fill { from { background-size: 0 100%; } to { background-size: 100% 100%; } }
+.flow-hold-cue { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--danger) 21%, transparent)); background-size: 0 100%; background-repeat: no-repeat; }
+:root[data-theme="dark"] .board-dock :is(#add-node, #open-simulation) {
+  color: var(--action-primary-ink);
+  background-color: var(--action-primary);
+  border-color: var(--action-primary);
+  background-image: linear-gradient(116deg, transparent 26%, rgb(255 255 255 / 27%) 49%, transparent 70%);
+}
+:root[data-theme="dark"] .board-dock :is(#add-node, #open-simulation):hover { background-color: var(--action-primary-hover); }
+.board-dock .simulation-control:active:not(:disabled) { transform: none; }

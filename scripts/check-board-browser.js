@@ -1,3 +1,4 @@
+import { checkFlowUI } from './check-flow-ui.js';
 import { checkDuplicateFlows } from './check-duplicate-flows.js';
 import { checkParallelTransfers } from './check-parallel-transfers.js';
 import { checkAnnualBoard } from './check-annual-board.js';
@@ -21,6 +22,7 @@ try {
   browser = await chromium.launch();
   await checkParallelTransfers(browser, 'http://127.0.0.1:' + port);
   await checkDuplicateFlows(browser, 'http://127.0.0.1:' + port);
+  await checkFlowUI(browser, 'http://127.0.0.1:' + port);
   for (const width of [1024, 1440]) await checkAnnualBoard(browser, 'http://127.0.0.1:' + port, width);
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(10_000);
@@ -30,7 +32,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('cashflow-studio.theme.v1', 'light'));
   await page.goto('http://127.0.0.1:' + port);
 
-  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
+  await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
   const empty = page.locator('#board-empty .cf-shell-empty');
   await empty.waitFor();
   assert.equal(await empty.locator('strong').textContent(), 'Costruisci il tuo flusso');
@@ -265,7 +267,7 @@ try {
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
-  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
+  await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
   assert.equal(await movedCard.evaluate((element) => element.style.left), editedPosition);
 
   const account = page.locator('.board-node[data-type="bank"]');
@@ -288,7 +290,7 @@ try {
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
-  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
+  await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
   assert.equal(await accountBalance.textContent(), forecast);
   await account.press('Enter');
   await page.getByText('Saldo rilevato', { exact: true }).click();
@@ -324,7 +326,7 @@ try {
   assert.equal(await balanceCents(), initialBalance - 5_000);
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
-  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
+  await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
   assert.equal(await balanceCents(), initialBalance - 5_000);
   await income.press('Enter');
   await page.locator('#quick-flow').fill('2450');
@@ -356,7 +358,7 @@ try {
   await page.locator('#quick-editor').waitFor({ state: 'hidden' });
   await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
   await page.reload();
-  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
+  await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
 
   await page.locator('#open-table').click();
   await page.locator('#projection-rows th').first().waitFor();
@@ -497,7 +499,7 @@ try {
   await page.locator('#board-undo').click();
   await variantTab.and(page.locator('[aria-selected="true"]')).waitFor();
   await page.reload();
-  await page.locator('#starting-grid').waitFor({ state: 'hidden' });
+  await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
   await page.locator('#open-table').click();
   await page.getByText('Confronto con il riferimento').click();
   assert.match(await page.locator('#scenario-comparison-caption').textContent(), /^Demo · /);

@@ -263,8 +263,8 @@ export function SimulationDock({ store, snap }) {
 
 export function SimulationButton({ store, snap }) {
   return h(TapButton, {
-    id: 'open-simulation', className: 'simulation-control', type: 'button', hidden: snap.canvas.open,
-    'aria-expanded': snap.canvas.open, 'aria-controls': 'canvas-simulation',
+    id: 'open-simulation', className: 'simulation-control flow-specular', type: 'button', hidden: snap.canvas.open,
+    'aria-expanded': snap.canvas.open, 'aria-pressed': snap.canvas.open || snap.panel.open, 'aria-controls': 'canvas-simulation',
     onClick: () => store.openCanvas(),
   }, h(Icon, { name: 'play' }), 'Simula');
 }

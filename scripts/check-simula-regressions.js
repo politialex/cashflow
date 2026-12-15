@@ -13,7 +13,7 @@ try {
   for (const width of [1024, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto('http://127.0.0.1:38720');
-    await page.locator('#starting-grid').waitFor({ state: 'detached' });
+    await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
     await page.getByRole('tab', { name: 'Demo', exact: true }).click();
     const balance = page.locator('.board-node[data-type="bank"] .node-balance').first();
     const original = await balance.textContent();
