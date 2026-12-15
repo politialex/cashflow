@@ -5,7 +5,7 @@ export async function checkAnnualBoard(browser, url, width) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
   try {
     await page.goto(url);
-    await page.locator('#starting-grid').waitFor({ state: 'detached' });
+    await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
     await page.evaluate(() => {
       const base = { monthlyInCents: 0, annualRate: 0, monthlyOutCents: 0, openingCents: 0, x: 3100, y: 2100 };
       globalThis.__cashflowStore.commit({ nodes: [
@@ -29,7 +29,7 @@ export async function checkAnnualBoard(browser, url, width) {
     assert.match(await amount.textContent(), /880,00/);
     await page.locator('#storage-state').getByText('Salvato nel browser', { exact: true }).waitFor();
     await page.reload();
-    await page.locator('#starting-grid').waitFor({ state: 'detached' });
+    await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
     assert.match(await amount.textContent(), /880,00/);
     assert.equal(await page.evaluate(() => globalThis.__cashflowStore.getSnapshot().board.transfers[0].schedule.startDate), '2042-03-12');
     await page.locator('.edge-group').press('Enter');

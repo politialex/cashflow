@@ -5,7 +5,7 @@ import { TapButton } from './press.jsx';
 import { RollingNumber } from './rolling-number.jsx';
 
 function Icon({ name }) {
-  return h('span', { className: 'fa-icon fa-' + name, 'aria-hidden': true });
+  return h('span', { className: 'cf-icon cf-icon-' + name, 'aria-hidden': true });
 }
 
 export function BoardHeader({ store, snap, session }) {
@@ -14,6 +14,7 @@ export function BoardHeader({ store, snap, session }) {
   const optionsRef = useRef(null);
   const renameRef = useRef(null);
   const actionsRef = useRef(null);
+  const pillRef = useRef(null);
   useLayoutEffect(() => {
     const menu = actionsRef.current;
     const trigger = optionsRef.current;
@@ -79,13 +80,33 @@ export function BoardHeader({ store, snap, session }) {
     tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [snap.scenarios, snap.renaming, snap.activeId]);
 
+  useLayoutEffect(() => {
+    const tabs = tabsRef.current;
+    const pill = pillRef.current;
+    const tab = tabs?.querySelector('[aria-selected="true"]');
+    if (!tab || !pill) return undefined;
+    const sync = () => {
+      pill.style.width = tab.offsetWidth + 'px';
+      pill.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
+      pill.dataset.seated = 'true';
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(tab);
+    observer.observe(tabs);
+    return () => observer.disconnect();
+  }, [snap.activeId, snap.scenarios, snap.renaming]);
+
   const active = snap.scenarios.scenarios.find((item) => item.id === snap.scenarios.activeId);
   const optionsLabel = 'Azioni per ' + (active?.name ?? 'scenario');
   return h('header', { id: 'board-header', className: 'site-header' },
     h('a', { className: 'brand', href: '#board-viewport', 'aria-label': 'Cashflow Studio' },
       h('span', { className: 'brand-mark', 'aria-hidden': true }, h('i'), h('i'), h('i')),
       h('span', null, 'Cashflow ', h('span', null, 'Studio'))),
-    h('span', { id: 'storage-state', className: 'visually-hidden', role: 'status' }, snap.saveStatus),
+    h('span', {
+      id: 'storage-state', className: 'save-mark', role: 'status',
+      'data-save': snap.saveStatus === 'Salvato nel browser' ? 'ok' : snap.saveStatus === 'Salvataggio…' || !snap.ready ? 'pending' : 'attention',
+    }, h('i', { 'aria-hidden': true }), h('span', null, snap.saveStatus)),
     h('div', { className: 'scenario-bar', 'aria-label': 'Gestione scenari' },
       h('div', {
         className: 'scenario-strip', ref: stripRef, onScroll: () => {
@@ -108,7 +129,7 @@ export function BoardHeader({ store, snap, session }) {
         },
         onKeyDown: (event) => {
           const tab = event.target.closest('[data-scenario-id]');
-          const tabs = [...tabsRef.current.children];
+          const tabs = [...tabsRef.current.querySelectorAll('[role=tab]')];
           if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
           const index = tabs.indexOf(tab);
@@ -116,7 +137,7 @@ export function BoardHeader({ store, snap, session }) {
             : (index + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
           void store.activateScenario(tabs[targetIndex].dataset.scenarioId);
         },
-      }, h(ScenarioTabs, { session })),
+      }, h('span', { ref: pillRef, className: 'scenario-pill', 'aria-hidden': true }), h(ScenarioTabs, { session })),
       h(TapButton, {
         id: 'scenario-options', ref: optionsRef, className: 'icon-button', type: 'button', popoverTarget: 'scenario-actions',
         'aria-label': optionsLabel, title: optionsLabel, hidden: !active || Boolean(snap.renaming),
@@ -188,7 +209,7 @@ export function BoardHeader({ store, snap, session }) {
 
 export function BoardToolbar({ store, snap }) {
   const symbols = { EUR: '€', USD: '$', GBP: '£' };
-  return h('div', { id: 'board-toolbar', className: 'board-tools', role: 'group', 'aria-label': 'Azioni della board' },
+  return h('div', { id: 'board-toolbar', className: 'board-tools', role: 'group', 'aria-label': 'Strumenti della board' },
     h(TapButton, {
       id: 'toggle-nodes', className: 'icon-button', type: 'button', 'aria-label': 'Apri pannello Elementi',
       'aria-controls': 'nodes-panel', 'aria-expanded': snap.nodesOpen,
@@ -208,12 +229,13 @@ export function BoardToolbar({ store, snap }) {
     }, h(Icon, { name: 'angle-left' })),
     h('div', { className: 'board-action-pair' },
       h(TapButton, {
-        id: 'add-node', className: 'primary-button icon-button', type: 'button', 'aria-label': 'Aggiungi',
-        'aria-haspopup': 'dialog', 'aria-controls': 'new-node-dialog',
+        id: 'add-node', className: 'primary-button icon-button flow-specular', type: 'button', 'aria-label': 'Aggiungi',
+        'aria-haspopup': 'dialog', 'aria-controls': 'new-node-dialog', 'aria-expanded': Boolean(snap.newNode),
         onClick: (event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           store.openNewNode({
-            position: store.worldFrom(rect.left + rect.width / 2, rect.bottom),
+            position: store.worldFrom(rect.right + 24, rect.top),
+            focusId: 'add-node',
             originId: store.getSnapshot().connectFrom?.id ?? null,
             anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
           });
@@ -229,6 +251,9 @@ export function BoardToolbar({ store, snap }) {
         onClick: (event) => store.toggleText(event.detail === 0),
       }, h(Icon, { name: 'text' }))),
     h('div', { className: 'board-action-pair' },
+      h(TapButton, { id: 'board-undo', className: 'icon-button', type: 'button', 'aria-label': 'Annulla modifica', title: 'Annulla modifica', disabled: !snap.canUndo, onClick: store.undo }, h(Icon, { name: 'undo-2' })),
+      h(TapButton, { id: 'board-redo', className: 'icon-button', type: 'button', 'aria-label': 'Ripeti modifica', title: 'Ripeti modifica', disabled: !snap.canRedo, onClick: store.redo }, h(Icon, { name: 'redo-2' }))),
+    h('div', { className: 'board-action-pair' },
       h(TapButton, {
         id: 'open-currency', className: 'icon-button', type: 'button',
         'aria-label': 'Valuta di visualizzazione: ' + snap.currencyCode, 'aria-haspopup': 'dialog', 'aria-controls': 'currency-view',
@@ -238,9 +263,6 @@ export function BoardToolbar({ store, snap }) {
         id: 'toggle-privacy', className: 'icon-button', type: 'button', 'aria-label': 'Nascondi importi',
         'aria-pressed': snap.privacy, onClick: () => store.togglePrivacy(),
       }, h(Icon, { name: snap.privacy ? 'eye-slash' : 'eye' }))),
-    h('div', { className: 'board-action-pair' },
-      h(TapButton, { id: 'board-undo', className: 'icon-button', type: 'button', 'aria-label': 'Annulla modifica', title: 'Annulla modifica', disabled: !snap.canUndo, onClick: store.undo }, '↶'),
-      h(TapButton, { id: 'board-redo', className: 'icon-button', type: 'button', 'aria-label': 'Ripeti modifica', title: 'Ripeti modifica', disabled: !snap.canRedo, onClick: store.redo }, '↷')),
     h('div', { className: 'board-action-pair' },
       h(TapButton, {
         id: 'open-table', className: 'icon-button', type: 'button', 'aria-label': 'Vista tabella', 'aria-controls': 'simulation',
@@ -272,14 +294,13 @@ export function MapControls({ store, snap }) {
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const centered = Boolean(snap.selection);
+  const fitLabel = snap.selection ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
   const enabled = document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === 'function';
-  const label = centered ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
   return h('div', { id: 'board-map-controls', ref, className: 'zoom-controls', role: 'group', 'aria-label': 'Navigazione della board' },
     h('div', { className: 'zoom-pair' },
       h(TapButton, { id: 'zoom-in', className: 'icon-button', type: 'button', 'aria-label': 'Aumenta zoom', onClick: () => store.setZoom(store.getCamera().zoom + .15) }, h(Icon, { name: 'plus' })),
       h(TapButton, { id: 'zoom-out', className: 'icon-button', type: 'button', 'aria-label': 'Riduci zoom', onClick: () => store.setZoom(store.getCamera().zoom - .15) }, h(Icon, { name: 'minus' }))),
-    h(TapButton, { id: 'fit-view', className: 'icon-button', type: 'button', 'aria-label': label, title: label, onClick: () => store.fitSelection() }, h(Icon, { name: 'crosshairs' })),
+    h(TapButton, { id: 'fit-view', className: 'icon-button', type: 'button', 'aria-label': fitLabel, onClick: () => store.fitSelection() }, h(Icon, { name: 'crosshairs' })),
     h(TapButton, {
       id: 'toggle-fullscreen', className: 'icon-button', type: 'button', 'aria-label': 'Schermo intero',
       'aria-pressed': fullscreen, 'aria-disabled': String(!enabled),
@@ -296,7 +317,7 @@ export function MapControls({ store, snap }) {
           store.note('Impossibile cambiare modalità schermo intero.');
         }
       },
-    }, h('span', { className: 'fa-icon fa-expand fullscreen-enter', 'aria-hidden': true }), h('span', { className: 'fa-icon fa-compress fullscreen-exit', 'aria-hidden': true })),
+    }, h('span', { className: 'cf-icon cf-icon-expand fullscreen-enter', 'aria-hidden': true }), h('span', { className: 'cf-icon cf-icon-compress fullscreen-exit', 'aria-hidden': true })),
     h('output', { id: 'zoom-level', 'aria-label': 'Livello di zoom' }, Math.round(camera.zoom * 100) + '%'));
 }
 
@@ -305,6 +326,7 @@ export function NodePanel({ store, snap, groups, money }) {
   return h('aside', { id: 'nodes-panel', className: 'nodes-panel', 'aria-labelledby': 'nodes-heading', hidden: !snap.nodesOpen },
     h('h2', { id: 'nodes-heading', className: 'visually-hidden' }, 'Elementi'),
     h('p', { id: 'node-list-empty', className: 'empty-copy', hidden: snap.board.nodes.length > 0 }, 'Aggiungi conti, entrate e spese. Compariranno qui.'),
+    h('button', { type: 'button', className: 'side-table', onClick: () => store.openTable(), 'aria-controls': 'simulation', 'aria-expanded': snap.panel.open }, 'Vista tabella'),
     h('div', { id: 'node-list', className: 'node-list' }, groups.map((group) => h('details', {
       key: group.key, 'data-group': group.key, className: 'node-list-group',
       open: open[group.key] ?? group.defaultOpen,

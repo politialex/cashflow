@@ -1,5 +1,7 @@
 # BIT-237 — Restyle scuro V3 «Flusso luminoso»
 
+> 15 December, user correction: the Dock proposal below is historical. Keep all tools on the left, all map controls including fit/center below right, and only Simula below center. Keep semantic green/red flow amounts and use consistent Lucide outline icons. See DESIGN.md.
+
 Direzione approvata dal design lead. **Solo il tema scuro** cambia. Light e contrast restano come sono oggi e i loro test di contrasto devono continuare a passare.
 
 Leggi prima `AGENTS.md`. I prompt per ogni passo sono in `docs/codex-prompts-bit-237.md`. Un passo = un task. Non anticipare i passi successivi. Non fare merge.

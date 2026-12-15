@@ -11,9 +11,11 @@
     "lint": "eslint .",
     "check:tokens": "node scripts/check-design-tokens.js",
     "test": "node --test",
-    "build:month-picker": "esbuild src/simulation-month-picker.js --bundle --format=esm --minify --legal-comments=eof --outfile=public/simulation-month-picker.js"
+    "build:month-picker": "esbuild src/simulation-month-picker.js --bundle --format=esm --minify --legal-comments=eof --outfile=public/simulation-month-picker.js",
+    "check:a11y": "node scripts/check-accessibility.js"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",

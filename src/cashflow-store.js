@@ -513,18 +513,19 @@ export function createCashflowStore(session) {
     }
   }
 
-  function openNewNode({ position, originId = null, anchor }) {
+  function openNewNode({ position, originId = null, anchor, focusId }) {
     state.editor = state.editor && !applyEditor(false) ? state.editor : null;
     if (state.editor) return;
     state.textMode = false;
-    state.newNode = { position, originId, anchor, nonce: ++nodeNonce };
+    state.newNode = { position, originId, anchor, focusId, nonce: ++nodeNonce };
     publish();
   }
 
   function closeNewNode(restoreFocus = true) {
     if (!state.newNode) return;
+    const { focusId } = state.newNode;
     state.newNode = null;
-    if (restoreFocus) requestFocus('board-viewport');
+    if (restoreFocus) requestFocus(focusId ?? 'board-viewport');
     publish();
   }
 

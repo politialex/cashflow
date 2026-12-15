@@ -16,7 +16,7 @@ function subscribeToMotionPreference(onChange) {
 }
 
 function Icon({ name }) {
-  return h('span', { className: 'fa-icon fa-' + name, 'aria-hidden': true });
+  return h('span', { className: 'cf-icon cf-icon-' + name, 'aria-hidden': true });
 }
 
 const monthFormat = new Intl.DateTimeFormat('it-IT', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -71,7 +71,7 @@ export function CanvasSimulation({ store, snap }) {
           h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Rimuovi periodo ' + (index + 1), disabled: canvas.targets.length === 1, onClick: () => store.removeCanvasTarget(index) }, '×'));
       })))),
   h('div', { className: 'simulation-range' },
-    h('span', { className: 'fa-icon fa-calendar-days', 'aria-hidden': true }),
+    h('span', { className: 'cf-icon cf-icon-calendar-days', 'aria-hidden': true }),
     h(MonthControl, { id: 'canvas-sim-start', label: 'Mese iniziale', value: canvas.start, initialMonth: canvas.start, onChange: (value) => store.setCanvasStart(value) }),
     h('span', { className: 'simulation-arrow', 'aria-hidden': true }, '→'),
     h('div', { id: 'canvas-sim-targets' },
@@ -263,8 +263,9 @@ export function SimulationDock({ store, snap }) {
 
 export function SimulationButton({ store, snap }) {
   return h(TapButton, {
-    id: 'open-simulation', className: 'simulation-control', type: 'button', hidden: snap.canvas.open,
-    'aria-expanded': snap.canvas.open, 'aria-controls': 'canvas-simulation',
+    id: 'open-simulation', className: 'simulation-control flow-specular', type: 'button', hidden: snap.canvas.open,
+    'data-sim-panel': snap.panel.open ? (snap.panel.collapsed ? 'collapsed' : 'open') : 'closed',
+    'aria-expanded': snap.canvas.open, 'aria-pressed': snap.canvas.open || snap.panel.open, 'aria-controls': 'canvas-simulation',
     onClick: () => store.openCanvas(),
   }, h(Icon, { name: 'play' }), 'Simula');
 }

@@ -3,6 +3,7 @@ import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/d
 import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID, WORLD } from '../board-geometry.js';
+import { flowOrder } from '../../public/board-model.js';
 import { prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
@@ -19,7 +20,7 @@ function useDocumentTheme() {
   );
 }
 
-const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
+const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro }) {
   const [hoveredId, setHoveredId] = useState(null);
   const board = snap.board;
   const gesturing = Boolean(snap.previewNodes || snap.panning || snap.connection);
@@ -35,6 +36,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
     projected: Boolean(projection.projection), positions, enteringNodes: snap.enterNodes,
     settle, settleToken: snap.settleToken,
   }) : [];
+  const cardRanks = intro ? intro.ranks : null;
   const edgeModel = describeEdges({
     board, month, selection: snap.selection, money, positions,
     preview: snap.connection?.point ? snap.connection : null,
@@ -49,6 +51,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
   return h('div', { className: 'board-scene' },
     h(BoardEdges, {
       edges: edgeModel.edges,
+      intro: cardRanks,
       previewPath: edgeModel.previewPath,
       hoveredId: gesturing ? null : hoveredId,
       privacy: snap.privacy,
@@ -72,6 +75,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
     h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
       h(BoardNodes, {
         cards,
+        intro: cardRanks,
         privacy: snap.privacy,
         connectTargetId: snap.connection?.targetId,
         gesturing,
@@ -106,9 +110,19 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
           store.openEditor('node', card.id, { x: event.clientX, y: event.clientY });
         },
         onClick: (event, card) => {
-          if (!store.getSnapshot().connectMode) return;
-          const node = board.nodes.find((item) => item.id === card.id);
-          if (node) store.chooseConnectionNode(node);
+          if (store.getSnapshot().connectMode) {
+            const node = board.nodes.find((item) => item.id === card.id);
+            if (node) store.chooseConnectionNode(node);
+            return;
+          }
+          const selection = store.getSnapshot().selection;
+          if (event.shiftKey || selection?.kind !== 'node' || selection.id !== card.id) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const canvas = viewportRef.current.getBoundingClientRect();
+          if (rect.left < canvas.left || rect.top < canvas.top || rect.right > canvas.right || rect.bottom > canvas.bottom) {
+            store.reveal({ left: rect.left - 10, top: rect.top - 10, right: rect.right + 10, bottom: rect.bottom + 10,
+              width: rect.width + 20, height: rect.height + 20 });
+          }
         },
         onKeyDown: (event, card) => {
           if (event.target !== event.currentTarget) return;
@@ -147,6 +161,16 @@ export function BoardViewport({ store, snap }) {
   const camera = useSyncExternalStore(store.subscribeCamera, store.getCamera, store.getCamera);
   const themeName = useDocumentTheme();
   const planeKey = (snap.activeId || 'board') + '/' + themeName;
+  const initialFlow = useRef(null);
+  if (snap.ready && initialFlow.current === null) {
+    initialFlow.current = snap.board.nodes.length
+      ? { activeId: snap.activeId, ranks: flowOrder(snap.board) }
+      : false;
+  }
+  useEffect(() => {
+    if (initialFlow.current && initialFlow.current.activeId !== snap.activeId) initialFlow.current = false;
+  }, [snap.activeId]);
+  const intro = initialFlow.current?.activeId === snap.activeId ? initialFlow.current : null;
   const planeRef = useRef(null);
   const seenPlane = useRef(planeKey);
   const ghostRef = useRef(null);
@@ -206,6 +230,7 @@ export function BoardViewport({ store, snap }) {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     gridMedia.current = media;
     gridMotion.current = motion;
+    let litNode = null;
     const paint = () => {
       gridFrame.current = 0;
       const sample = gridSample.current;
@@ -220,15 +245,31 @@ export function BoardViewport({ store, snap }) {
       if (inside && !motion.matches) {
         viewport.style.setProperty('--mx', x + 'px');
         viewport.style.setProperty('--my', y + 'px');
+        const gridBox = viewport.querySelector('#board-grid').getBoundingClientRect();
+        viewport.style.setProperty('--grid-light-x', sample.clientX - gridBox.left + 'px');
+        viewport.style.setProperty('--grid-light-y', sample.clientY - gridBox.top + 'px');
       }
+      const paused = store.dragging || viewport.matches('.is-panning, .is-dragging, .connect-mode, .grid-zooming');
+      const target = inside && !paused && !motion.matches
+        ? sample.target?.closest('.board-node') : null;
+      if (litNode && litNode !== target) litNode.classList.remove('has-node-light');
+      if (target && viewport.contains(target)) {
+        const nodeBox = target.getBoundingClientRect();
+        target.style.setProperty('--node-x', 100 * (sample.clientX - nodeBox.left) / nodeBox.width + '%');
+        target.style.setProperty('--node-y', 100 * (sample.clientY - nodeBox.top) / nodeBox.height + '%');
+        target.classList.add('has-node-light');
+      }
+      litNode = target;
       viewport.classList.toggle('has-grid-pointer', inside);
     };
     const queue = (event) => {
       if (!media.matches || event.pointerType === 'touch') return;
-      gridSample.current = { clientX: event.clientX, clientY: event.clientY };
+      gridSample.current = { clientX: event.clientX, clientY: event.clientY, target: event.target };
       if (!gridFrame.current) gridFrame.current = requestAnimationFrame(paint);
     };
     const clear = () => {
+      litNode?.classList.remove('has-node-light');
+      litNode = null;
       gridSample.current = null;
       if (gridFrame.current) cancelAnimationFrame(gridFrame.current);
       gridFrame.current = 0;
@@ -250,13 +291,22 @@ export function BoardViewport({ store, snap }) {
     viewport.addEventListener('pointerleave', onLeave);
     viewport.addEventListener('lostpointercapture', onLost);
     viewport.addEventListener('pointermove', queue);
-    media.addEventListener('change', () => { if (!media.matches) clear(); });
-    motion.addEventListener('change', () => {
+    const onMediaChange = () => { if (!media.matches) clear(); };
+    const onMotionChange = () => {
       if (!gridSample.current || !media.matches || gridFrame.current) return;
       gridFrame.current = requestAnimationFrame(paint);
-    });
+    };
+    media.addEventListener('change', onMediaChange);
+    motion.addEventListener('change', onMotionChange);
+    let zoomTimer;
     const onWheel = (event) => {
       event.preventDefault();
+      if (!viewport.classList.contains('grid-zooming')) viewport.classList.add('grid-zooming');
+      clearTimeout(zoomTimer);
+      zoomTimer = setTimeout(() => {
+        viewport.classList.remove('grid-zooming');
+        if (gridSample.current && !gridFrame.current) gridFrame.current = requestAnimationFrame(paint);
+      }, 120);
       store.setZoom(store.getCamera().zoom * Math.exp(-event.deltaY * .0012), event.clientX, event.clientY);
     };
     viewport.addEventListener('wheel', onWheel, { passive: false });
@@ -266,6 +316,9 @@ export function BoardViewport({ store, snap }) {
       viewport.removeEventListener('lostpointercapture', onLost);
       viewport.removeEventListener('pointermove', queue);
       viewport.removeEventListener('wheel', onWheel);
+      media.removeEventListener('change', onMediaChange);
+      motion.removeEventListener('change', onMotionChange);
+      clearTimeout(zoomTimer);
       clear();
     };
   }, [store]);
@@ -384,7 +437,7 @@ export function BoardViewport({ store, snap }) {
     id: 'board-canvas', className: 'board-canvas',
     style: { zoom: String(camera.zoom), transform: 'translate3d(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px,0)' },
   },
-  h(BoardScene, { store, snap, viewportRef: ref }),
+  snap.ready && h(BoardScene, { store, snap, viewportRef: ref, intro }),
   snap.textDraft && <TextEditor key={snap.textDraft.id ?? 'new'} store={store} note={snap.textDraft} />)),
   h('div', {
     id: 'board-selection-box', className: 'selection-box', 'aria-hidden': true, hidden: !snap.marquee,

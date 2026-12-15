@@ -5,8 +5,13 @@ import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react';
 import { dropSpring, finePointer, prefersReducedMotion, transition } from '../motion-tokens.js';
 import { RollingNumber } from './rolling-number.jsx';
 
-export function BoardNode({ card, privacy = false, connectTarget = false, amountRef, bindCard, gesturing = false, resetKey, onHover, onPointerDown, onPointerMove, onPointerUp, onLostPointerCapture, onDoubleClick, onKeyDown, onClick, onPort }) {
+function introDelay(rank, size) {
+  return rank === undefined ? undefined : Math.round(rank * Math.min(34, 380 / Math.max(1, size - 1))) + 'ms';
+}
+
+export function BoardNode({ card, intro, privacy = false, connectTarget = false, amountRef, bindCard, gesturing = false, resetKey, onHover, onPointerDown, onPointerMove, onPointerUp, onLostPointerCapture, onDoubleClick, onKeyDown, onClick, onPort }) {
   const enter = useRef(Boolean(card.entering)).current;
+  const entryDelay = useRef(intro).current;
   const reduced = prefersReducedMotion();
   const fine = finePointer();
   const shiftX = useMotionValue(0);
@@ -37,13 +42,14 @@ export function BoardNode({ card, privacy = false, connectTarget = false, amount
     id: 'node-' + card.id,
     className: 'board-node ' + (card.account ? 'account-node' : 'compact-node') + (connectTarget ? ' is-connect-target' : ''),
     'data-type': card.type,
+    'data-flow-intro': entryDelay === undefined ? undefined : '',
     'data-id': card.id,
     'data-projected': card.projected ? '' : undefined,
     'data-selected': card.selected ? 'true' : 'false',
     tabIndex: 0,
     'aria-label': (card.name ?? '') + (card.selected ? ', selezionato' : ', non selezionato'),
     // left/top are applied directly so a drag never tweens the node toward the pointer.
-    style: { left: card.x + 'px', top: card.y + 'px', ...(settling ? { x: shiftX, y: shiftY } : {}) },
+    style: { '--flow-delay': entryDelay, left: card.x + 'px', top: card.y + 'px', ...(settling ? { x: shiftX, y: shiftY } : {}) },
     onPointerDown, onPointerMove, onPointerUp, onLostPointerCapture, onDoubleClick, onKeyDown, onClick,
     onPointerEnter: () => { if (!gesturing) onHover?.(card.id); },
     onPointerLeave: () => onHover?.(null),
@@ -51,11 +57,12 @@ export function BoardNode({ card, privacy = false, connectTarget = false, amount
   };
   const body = [
     h('span', { key: 'type', className: 'node-type', title: card.provider || undefined }, card.metadata),
-    h('span', { key: 'title', className: 'node-title' }, card.name),
+    h('span', { key: 'title', className: 'node-title', title: card.name }, card.name),
     card.balance != null && h('span', {
       key: 'balance', className: card.balanceClass, 'data-private-amount': '',
+      style: { '--balance-size': Math.min(card.account ? 18 : 14, Math.floor(128 / (String(privacy ? '••••' : card.balance).length * 0.62))) + 'px' },
       ref: amountRef ? (element) => { if (element) amountRef(element, card.balance); } : undefined,
-    }, h(RollingNumber, { value: privacy ? '••••' : card.balance, resetKey })),
+    }, h(RollingNumber, { accent: true, value: privacy ? '••••' : card.balance, resetKey })),
     h('span', { key: 'caption', className: 'node-caption' }, card.caption),
     card.rate && h('span', {
       key: 'rate', className: 'node-rate', 'data-private-amount': '',
@@ -82,16 +89,19 @@ export function BoardNode({ card, privacy = false, connectTarget = false, amount
   }, body);
 }
 
-function EdgeShape({ edge, privacy, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
+function EdgeShape({ edge, intro, privacy, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
   const labelId = useId();
   const titleId = labelId + '-title';
   const amountId = labelId + '-amount';
   const enter = useRef(Boolean(edge.entering)).current;
+  const entryDelay = useRef(intro).current;
   const reduced = prefersReducedMotion();
   const groupProps = {
     id: 'edge-' + edge.id,
     className: 'edge-group' + (edge.selected ? ' is-selected' : '') + (edge.linked ? ' is-linked' : ''),
     'data-id': edge.id,
+    'data-flow-intro': entryDelay === undefined ? undefined : '',
+    style: { '--flow-delay': entryDelay },
     tabIndex: 0,
     role: 'button',
     'aria-labelledby': titleId + (edge.label ? ' ' + amountId : ''),
@@ -141,21 +151,23 @@ function EdgeShape({ edge, privacy, amountRef, bindEdge, onEdgeKeyDown, onEdgeCl
   }, body);
 }
 
-export function BoardEdges({ edges, previewPath, hoveredId, privacy = false, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
+export function BoardEdges({ edges, intro, previewPath, hoveredId, privacy = false, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
   return h('svg', { id: 'board-edges', 'aria-label': 'Collegamenti', xmlns: 'http://www.w3.org/2000/svg' },
     h(AnimatePresence, null, edges.map((edge) => h(EdgeShape, {
       key: edge.id,
       edge: { ...edge, linked: Boolean(hoveredId && (edge.from === hoveredId || edge.to === hoveredId)) },
+      intro: introDelay(intro?.get(edge.from), intro?.size),
       privacy, amountRef, bindEdge,
       onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown,
     }))),
     previewPath && h('path', { className: 'board-edge is-drawing', d: previewPath }));
 }
 
-export function BoardNodes({ cards, privacy, connectTargetId, amountRef, bindCard, gesturing, resetKey, onHover, onPointerDown, onPointerMove, onPointerUp, onLostPointerCapture, onDoubleClick, onKeyDown, onClick, onPort }) {
+export function BoardNodes({ cards, intro, privacy, connectTargetId, amountRef, bindCard, gesturing, resetKey, onHover, onPointerDown, onPointerMove, onPointerUp, onLostPointerCapture, onDoubleClick, onKeyDown, onClick, onPort }) {
   return h(AnimatePresence, null, cards.map((card) => h(BoardNode, {
     key: card.id,
     card,
+    intro: introDelay(intro?.get(card.id), intro?.size),
     privacy,
     connectTarget: connectTargetId === card.id,
     amountRef,

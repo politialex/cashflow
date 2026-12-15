@@ -110,7 +110,7 @@ Noto Sans for UI, Noto Sans Mono with tabular figures (`font-variant-numeric: ta
 
 ## Layout
 
-Full-window canvas with a dotted background (`canvas-dot`) covering the whole viewport at any zoom. Floating chrome: header on top, vertical toolbar on the left, map controls bottom-right, "Simula" bottom-center, Elementi panel on the left. Below 50% zoom, secondary labels and captions are hidden. Below 1024 CSS pixels a full-screen notice asks for a wider window. The scenario stays in memory across that threshold.
+Full-window canvas with a dotted background (`canvas-dot`) covering the whole viewport at any zoom. Floating chrome: header on top, vertical toolbar on the left, map controls bottom-right (including fit/center, zoom and fullscreen), only "Simula" bottom-center, Elementi panel on the left. Below 50% zoom, secondary labels and captions are hidden. Below 1024 CSS pixels a full-screen notice asks for a wider window. The scenario stays in memory across that threshold.
 
 ## Elevation & Depth
 
@@ -157,3 +157,4 @@ vanno a capo e le righe di azioni possono disporsi su più righe. Per padding,
 margini e distanze usa la scala condivisa `--space-2`, `--space-4`, `--space-6` e
 `--space-8`. Verifica il posizionamento dopo variazioni del contenuto e della
 finestra, anche con traduzioni più lunghe.
+**Control icons.** Use Lucide outline at 16 px for board actions, with `undo-2` and `redo-2` in the left toolbar. Keep income green and expenses red; account balances retain their own sign-state colors.

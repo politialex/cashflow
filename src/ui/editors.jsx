@@ -8,7 +8,7 @@ import { accountTypes, placeContextPopover } from '../board-geometry.js';
 import { parseObservedMovements } from '../board-geometry.js';
 
 function Icon({ name }) {
-  return h('span', { className: 'fa-icon fa-' + name, 'aria-hidden': true });
+  return h('span', { className: 'cf-icon cf-icon-' + name, 'aria-hidden': true });
 }
 
 function PrivateField({ id, privacy, children }) {
@@ -328,7 +328,7 @@ export function QuickEditor({ store, snap }) {
       : editor.canDuplicate && ['source', 'expense'].includes(type) && !snap.readOnly
         && h('button', { id: 'quick-duplicate', type: 'button', onClick: () => store.duplicateFlow() }, 'Duplica'),
     !editor.copy && h('button', {
-    id: 'quick-delete', className: 'danger-button', type: 'button',
+    id: 'quick-delete', className: 'danger-button flow-hold-cue', type: 'button',
     onClick: () => { if (store.deleteSelection({ kind: editor.kind, id: editor.id })) store.closeEditor(); },
     }, 'Elimina'))));
 }
@@ -375,7 +375,7 @@ export function NewNodeDialog({ store, snap }) {
   if (!draft) return null;
   const types = [
     ['source', '+', 'Entrata', 'Stipendio o altra fonte'],
-    ['expense', '−', 'Uscita', 'Uscita mensile'],
+    ['expense', '−', 'Spesa', 'Uscita mensile'],
     ['bank', '▤', 'Conto', 'Saldo e movimenti'],
     ['deposit', '▣', 'Deposito', 'Saldo e rendimento'],
     ['investment', '↗', 'Investimento', 'Capitale e rendimento'],
@@ -404,7 +404,10 @@ export function NewNodeDialog({ store, snap }) {
   h('div', { className: 'node-chooser-content' },
     h('div', { className: 'node-type-grid' }, types.map(([value, icon, title, detail]) => h('button', { key: value, type: 'submit', name: 'type', value },
       h('span', { className: 'type-icon', 'aria-hidden': true }, icon),
-      h('span', null, h('strong', null, title), h('small', null, detail))))))));
+      h('span', null, h('strong', null, title), h('small', null, detail)))),
+      !draft.originId && h('button', { type: 'button', onClick: () => { store.closeNewNode(false); if (!store.getSnapshot().connectMode) store.toggleConnect(); document.getElementById('board-viewport')?.focus(); } },
+        h('span', { className: 'type-icon', 'aria-hidden': true }, '↔'),
+        h('span', null, h('strong', null, 'Trasferimento'), h('small', null, 'Collega due nodi')))))));
 }
 
 function watchContext(pop, rect) {
