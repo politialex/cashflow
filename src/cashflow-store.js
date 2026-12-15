@@ -303,7 +303,7 @@ export function createCashflowStore(session) {
     const frame = measure.frame;
     measure.scrollTo?.(0, 0);
     const bounds = nodes.reduce((area, node) => {
-      const size = nodeSize(node);
+      const size = node.style ? { width: 320, height: 84 } : nodeSize(node);
       return {
         left: Math.min(area.left, node.x), top: Math.min(area.top, node.y),
         right: Math.max(area.right, node.x + size.width), bottom: Math.max(area.bottom, node.y + size.height),
@@ -342,7 +342,7 @@ export function createCashflowStore(session) {
     const transfer = session.selected?.kind === 'transfer' && board.transfers.find(({ id }) => id === session.selected.id);
     const selected = new Set(session.selected?.kind === 'node' ? (session.selected.ids ?? [session.selected.id]) : []);
     const nodes = board.nodes.filter(({ id }) => transfer ? id === transfer.from || id === transfer.to : selected.has(id));
-    fitNodes(nodes.length ? nodes : board.nodes, viewportApi.measure());
+    fitNodes(nodes.length ? nodes : [...board.nodes, ...(board.boardTexts ?? [])], viewportApi.measure());
   }
 
   function setZoom(nextZoom, clientX, clientY) {
@@ -535,7 +535,7 @@ export function createCashflowStore(session) {
     const transfers = transfer ? [...session.board.transfers, transfer] : session.board.transfers;
     const marked = { nodes: [node.id], transfers: transfer ? [transfer.id] : [] };
     markEntering(marked);
-    if (commit({ nodes: [...session.board.nodes, node], transfers }, { kind: 'node', id: node.id }, origin ? 'Elemento aggiunto e collegato.' : 'Elemento aggiunto.')) {
+    if (commit({ ...session.board, nodes: [...session.board.nodes, node], transfers }, { kind: 'node', id: node.id }, origin ? 'Elemento aggiunto e collegato.' : 'Elemento aggiunto.')) {
       state.newNode = null;
       state.connectMode = false;
       state.connectFrom = null;
@@ -551,6 +551,7 @@ export function createCashflowStore(session) {
       const node = session.board.nodes.find(({ id }) => id === target.id);
       if (!node) return false;
       return commit({
+        ...session.board,
         nodes: session.board.nodes.filter(({ id }) => id !== node.id),
         transfers: session.board.transfers.filter(({ from, to }) => from !== node.id && to !== node.id),
       }, null, 'Elemento eliminato.');
@@ -739,7 +740,7 @@ export function createCashflowStore(session) {
     const area = areas[0] ?? { left: 0, top: 0, right: measure.frame.width, bottom: measure.frame.height };
     const centerX = measure.frame.left + (area.left + area.right) / 2;
     const centerY = measure.frame.top + (area.top + area.bottom) / 2;
-    const size = nodeSize(node);
+    const size = node.style ? { width: 320, height: 84 } : nodeSize(node);
     state.camera = {
       ...state.camera,
       x: centerX - measure.frame.left - (node.x + size.width / 2) * state.camera.zoom,
@@ -942,7 +943,7 @@ export function createCashflowStore(session) {
       node.name = 'Misura';
       const marked = { nodes: [node.id] };
       markEntering(marked);
-      const ok = commit({ nodes: [...session.board.nodes, node], transfers: session.board.transfers }, { kind: 'node', id: node.id }, 'Misura');
+      const ok = commit({ ...session.board, nodes: [...session.board.nodes, node], transfers: session.board.transfers }, { kind: 'node', id: node.id }, 'Misura');
       if (!ok) clearEntering(marked);
       return ok;
     },
@@ -1026,6 +1027,22 @@ export function createCashflowStore(session) {
     openNewNode,
     closeNewNode,
     createNode,
+    editText(note) {
+      state.newNode = null;
+      state.textDraft = note;
+      publish();
+    },
+    saveText(note, remove = false) {
+      const notes = session.board.boardTexts ?? [];
+      const next = remove ? notes.filter(item => item.id !== note.id)
+        : notes.some(item => item.id === note.id)
+          ? notes.map(item => item.id === note.id ? note : item)
+          : [...notes, note];
+      if (commit({ ...session.board, boardTexts: next }, null, remove ? 'Testo eliminato.' : 'Testo salvato.')) {
+        state.textDraft = null;
+        publish();
+      }
+    },
     deleteSelection,
     beginNodeDrag,
     updateNodeDrag,

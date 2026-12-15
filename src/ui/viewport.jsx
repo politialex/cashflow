@@ -1,6 +1,6 @@
 import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
-import { GRID } from '../board-geometry.js';
+import { GRID, WORLD } from '../board-geometry.js';
 import { prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
@@ -66,6 +66,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef }) {
         store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
       },
     }),
+    board.boardTexts?.map(note => <BoardText key={note.id} note={note} store={store} />),
     h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
       h(BoardNodes, {
         cards,
@@ -368,6 +369,7 @@ export function BoardViewport({ store, snap }) {
       store.reveal(item.getBoundingClientRect());
     },
   },
+  snap.textDraft && <TextEditor store={store} note={snap.textDraft} />,
   h('div', { id: 'board-grid', 'aria-hidden': true }),
   h('p', { id: 'canvas-keyboard-help', className: 'visually-hidden' },
     'Usa le frecce per spostare la vista e Tab per raggiungere nodi e collegamenti. Su un nodo, usa le frecce per spostarlo e Invio per aprire i dettagli. Per collegare due nodi, attiva Collega e selezionali in sequenza.'),
@@ -381,6 +383,81 @@ export function BoardViewport({ store, snap }) {
     id: 'board-selection-box', className: 'selection-box', 'aria-hidden': true, hidden: !snap.marquee,
     style: snap.marquee ?? undefined,
   }),
-  h('div', { id: 'board-empty', className: 'board-empty', hidden: snap.board.nodes.length > 0 },
+  h('div', { id: 'board-empty', className: 'board-empty', hidden: snap.board.nodes.length > 0 || !!snap.board.boardTexts?.length },
     h(EmptyState, { title: 'Costruisci il tuo flusso', description: 'Doppio click qui oppure usa Aggiungi.' })));
+}
+
+function textPosition(x, y) {
+  return { x: Math.max(0, Math.min(x, WORLD.width - 320)), y: Math.max(0, Math.min(y, WORLD.height - 84)) };
+}
+
+function BoardText({ note, store }) {
+  const drag = useRef(null);
+  const moved = useRef(false);
+  return <button type="button" className={'board-text text-' + note.style}
+    style={{ left: note.x, top: note.y }}
+    onKeyDown={event => event.stopPropagation()}
+    onDoubleClick={event => event.stopPropagation()}
+    onPointerDown={event => {
+      event.stopPropagation();
+      if (event.button !== 0) return;
+      moved.current = false;
+      drag.current = { x: event.clientX, y: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={event => {
+      if (!drag.current) return;
+      event.stopPropagation();
+      const dx = event.clientX - drag.current.x;
+      const dy = event.clientY - drag.current.y;
+      if (!moved.current && Math.hypot(dx, dy) < 5) return;
+      moved.current = true;
+      const { zoom } = store.getCamera();
+      const pos = textPosition(note.x + dx / zoom, note.y + dy / zoom);
+      drag.current.pos = pos;
+      event.currentTarget.style.transform = 'translate(' + (pos.x - note.x) + 'px,' + (pos.y - note.y) + 'px)';
+    }}
+    onLostPointerCapture={event => {
+      event.currentTarget.style.transform = '';
+      drag.current = null;
+    }}
+    onPointerUp={event => {
+      event.stopPropagation();
+      if (drag.current?.pos) store.saveText({ ...note, ...drag.current.pos });
+    }}
+    onClick={event => {
+      event.stopPropagation();
+      if (!moved.current || !event.detail) store.editText(note);
+    }}>{note.text}</button>;
+}
+
+function TextEditor({ note, store }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    ref.current.showModal();
+    ref.current.querySelector('textarea').focus();
+  }, []);
+  const close = () => store.editText(null);
+  return <dialog ref={ref} className="text-editor" aria-label="Testo" onCancel={close}
+    onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
+    onDoubleClick={event => event.stopPropagation()}>
+    <form onSubmit={event => {
+      event.preventDefault();
+      const { content, variant } = event.currentTarget.elements;
+      if (!content.value.trim()) return;
+      store.saveText({ ...textPosition(note.x, note.y), id: note.id ?? crypto.randomUUID(),
+        text: content.value.trim(), style: variant.value });
+    }}>
+      <h2>Testo</h2>
+      <select aria-label="Stile" name="variant" defaultValue={note.style}>
+        <option value="title">Title</option><option value="subtitle">Subtitle</option><option value="body">Body</option>
+      </select>
+      <textarea name="content" aria-label="Testo" required maxLength={1000} rows={4} defaultValue={note.text} />
+      <div>
+        {note.id && <button type="button" onClick={() => store.saveText(note, true)}>Elimina</button>}
+        <button type="button" onClick={close}>Annulla</button>
+        <button className="primary-button">Salva</button>
+      </div>
+    </form>
+  </dialog>;
 }

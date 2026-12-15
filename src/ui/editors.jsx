@@ -378,6 +378,7 @@ export function NewNodeDialog({ store, snap }) {
     ['investment', '↗', 'Investimento', 'Capitale e rendimento'],
     ['savings', '◇', 'Risparmio', 'Disponibilità accantonata'],
   ];
+  if (!draft.originId) types.push(['text', 'T', 'Testo', 'Annotazione libera']);
   return h(motion.div, {
     ...anchoredMotion(open),
     onAnimationComplete: hideWhenClosed,
@@ -393,7 +394,10 @@ export function NewNodeDialog({ store, snap }) {
     id: 'new-node-form',
     onSubmit: (event) => {
       event.preventDefault();
-      store.createNode(event.nativeEvent.submitter?.value);
+      if (event.nativeEvent.submitter?.value === 'text') {
+        const { x, y } = draft.anchor?.bottom ? store.worldFrom(draft.anchor.right + 32, draft.anchor.bottom) : draft.position;
+        store.editText({ x, y, style: 'body', text: '' });
+      } else store.createNode(event.nativeEvent.submitter?.value);
     },
   },
   h('h2', { id: 'new-node-title', className: 'visually-hidden' }, 'Cosa vuoi aggiungere?'),

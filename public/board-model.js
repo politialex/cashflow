@@ -70,6 +70,9 @@ function validateId(item, ids, field) {
 }
 
 function validateBoard(board, months) {
+  if (board?.boardTexts !== undefined && (!Array.isArray(board.boardTexts) || board.boardTexts.some(note =>
+    typeof note?.id !== "string" || typeof note.text !== "string" || !["title", "subtitle", "body"].includes(note.style) ||
+    !Number.isFinite(note.x) || !Number.isFinite(note.y)))) throw new RangeError("Testi della lavagna non validi.");
   if (!Number.isInteger(months) || months < 1 || months > MAX_MONTHS) {
     throw new RangeError(`Seleziona un periodo da 1 a ${MAX_MONTHS} mesi.`);
   }
