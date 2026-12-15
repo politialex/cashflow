@@ -88,6 +88,7 @@ try {
     el.offsetWidth > width && el.scrollWidth <= el.clientWidth, originalWidth));
   assert.equal(await page.locator('#new-node-dialog [value="text"]').count(), 0);
   await page.keyboard.press('Escape');
+  assert.notEqual(await page.locator('#add-text .cf-icon').evaluate(el => globalThis.getComputedStyle(el).maskImage), 'none');
   await page.click('#add-transfer + #add-text');
   await page.mouse.click(1000, 200);
   await page.fill('textarea.board-text', 'Proiezione');
