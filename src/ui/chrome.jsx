@@ -1,11 +1,10 @@
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScenarioTabs } from '../scenario-tabs.js';
 import { TapButton } from './press.jsx';
-import { SimulationButton } from './simulation.jsx';
 import { RollingNumber } from './rolling-number.jsx';
 
 function Icon({ name }) {
-  return h('span', { className: 'fa-icon fa-' + name, 'aria-hidden': true });
+  return h('span', { className: 'cf-icon cf-icon-' + name, 'aria-hidden': true });
 }
 
 export function BoardHeader({ store, snap, session }) {
@@ -193,31 +192,7 @@ export function BoardHeader({ store, snap, session }) {
 
 export function BoardToolbar({ store, snap }) {
   const symbols = { EUR: '€', USD: '$', GBP: '£' };
-  const fitLabel = snap.selection ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
-  return h('div', null,
-    h('div', { id: 'board-dock', className: 'board-dock', role: 'group', 'aria-label': 'Azioni principali della board', 'data-sim': snap.panel.open ? (snap.panel.collapsed ? 'collapsed' : 'open') : 'closed' },
-      h(TapButton, {
-        id: 'add-node', className: 'primary-button icon-button flow-specular', type: 'button', 'aria-label': 'Aggiungi',
-        'aria-haspopup': 'dialog', 'aria-controls': 'new-node-dialog', 'aria-expanded': Boolean(snap.newNode),
-        onClick: (event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          store.openNewNode({
-            position: store.worldFrom(rect.left + rect.width / 2, rect.top - 110),
-            focusId: 'add-node',
-            originId: store.getSnapshot().connectFrom?.id ?? null,
-            anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
-          });
-        },
-      }, h(Icon, { name: 'plus' })),
-      h(TapButton, {
-        id: 'add-transfer', className: 'icon-button', type: 'button', 'aria-label': 'Collega', 'aria-pressed': snap.connectMode,
-        onClick: () => store.toggleConnect(),
-      }, h(Icon, { name: 'diagram-project' })),
-      h(TapButton, { id: 'fit-view', className: 'icon-button', type: 'button', 'aria-label': fitLabel, onClick: () => store.fitSelection() }, h(Icon, { name: 'crosshairs' })),
-      h(TapButton, { id: 'board-undo', className: 'icon-button', type: 'button', 'aria-label': 'Annulla modifica', title: 'Annulla modifica', disabled: !snap.canUndo, onClick: store.undo }, '↶'),
-      h(TapButton, { id: 'board-redo', className: 'icon-button', type: 'button', 'aria-label': 'Ripeti modifica', title: 'Ripeti modifica', disabled: !snap.canRedo, onClick: store.redo }, '↷'),
-      h(SimulationButton, { store, snap })),
-    h('div', { id: 'board-toolbar', className: 'board-tools', role: 'group', 'aria-label': 'Altre azioni della board' },
+  return h('div', { id: 'board-toolbar', className: 'board-tools', role: 'group', 'aria-label': 'Strumenti della board' },
     h(TapButton, {
       id: 'toggle-nodes', className: 'icon-button', type: 'button', 'aria-label': 'Apri pannello Elementi',
       'aria-controls': 'nodes-panel', 'aria-expanded': snap.nodesOpen,
@@ -237,6 +212,27 @@ export function BoardToolbar({ store, snap }) {
     }, h(Icon, { name: 'angle-left' })),
     h('div', { className: 'board-action-pair' },
       h(TapButton, {
+        id: 'add-node', className: 'primary-button icon-button flow-specular', type: 'button', 'aria-label': 'Aggiungi',
+        'aria-haspopup': 'dialog', 'aria-controls': 'new-node-dialog', 'aria-expanded': Boolean(snap.newNode),
+        onClick: (event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          store.openNewNode({
+            position: store.worldFrom(rect.right + 24, rect.top),
+            focusId: 'add-node',
+            originId: store.getSnapshot().connectFrom?.id ?? null,
+            anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+          });
+        },
+      }, h(Icon, { name: 'plus' })),
+      h(TapButton, {
+        id: 'add-transfer', className: 'icon-button', type: 'button', 'aria-label': 'Collega', 'aria-pressed': snap.connectMode,
+        onClick: () => store.toggleConnect(),
+      }, h(Icon, { name: 'diagram-project' }))),
+    h('div', { className: 'board-action-pair' },
+      h(TapButton, { id: 'board-undo', className: 'icon-button', type: 'button', 'aria-label': 'Annulla modifica', title: 'Annulla modifica', disabled: !snap.canUndo, onClick: store.undo }, h(Icon, { name: 'undo-2' })),
+      h(TapButton, { id: 'board-redo', className: 'icon-button', type: 'button', 'aria-label': 'Ripeti modifica', title: 'Ripeti modifica', disabled: !snap.canRedo, onClick: store.redo }, h(Icon, { name: 'redo-2' }))),
+    h('div', { className: 'board-action-pair' },
+      h(TapButton, {
         id: 'open-currency', className: 'icon-button', type: 'button',
         'aria-label': 'Valuta di visualizzazione: ' + snap.currencyCode, 'aria-haspopup': 'dialog', 'aria-controls': 'currency-view',
         'aria-expanded': snap.currencyOpen, onClick: () => store.toggleCurrency(),
@@ -254,10 +250,10 @@ export function BoardToolbar({ store, snap }) {
         id: 'open-backup', className: 'icon-button', type: 'button', 'aria-label': 'Download e ripristino backup',
         'aria-haspopup': 'dialog', 'aria-controls': 'backup', 'aria-expanded': snap.backupOpen,
         onClick: () => { if (snap.backupOpen) store.closeBackup(); else store.openBackup(); },
-      }, h(Icon, { name: 'download' })))));
+      }, h(Icon, { name: 'download' }))));
 }
 
-export function MapControls({ store }) {
+export function MapControls({ store, snap }) {
   const ref = useRef(null);
   const camera = useSyncExternalStore(store.subscribeCamera, store.getCamera, store.getCamera);
   const [fullscreen, setFullscreen] = useState(false);
@@ -276,11 +272,13 @@ export function MapControls({ store }) {
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  const fitLabel = snap.selection ? 'Centra la selezione' : 'Adatta la vista a tutti i nodi';
   const enabled = document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === 'function';
   return h('div', { id: 'board-map-controls', ref, className: 'zoom-controls', role: 'group', 'aria-label': 'Navigazione della board' },
     h('div', { className: 'zoom-pair' },
       h(TapButton, { id: 'zoom-in', className: 'icon-button', type: 'button', 'aria-label': 'Aumenta zoom', onClick: () => store.setZoom(store.getCamera().zoom + .15) }, h(Icon, { name: 'plus' })),
       h(TapButton, { id: 'zoom-out', className: 'icon-button', type: 'button', 'aria-label': 'Riduci zoom', onClick: () => store.setZoom(store.getCamera().zoom - .15) }, h(Icon, { name: 'minus' }))),
+    h(TapButton, { id: 'fit-view', className: 'icon-button', type: 'button', 'aria-label': fitLabel, onClick: () => store.fitSelection() }, h(Icon, { name: 'crosshairs' })),
     h(TapButton, {
       id: 'toggle-fullscreen', className: 'icon-button', type: 'button', 'aria-label': 'Schermo intero',
       'aria-pressed': fullscreen, 'aria-disabled': String(!enabled),
@@ -297,7 +295,7 @@ export function MapControls({ store }) {
           store.note('Impossibile cambiare modalità schermo intero.');
         }
       },
-    }, h('span', { className: 'fa-icon fa-expand fullscreen-enter', 'aria-hidden': true }), h('span', { className: 'fa-icon fa-compress fullscreen-exit', 'aria-hidden': true })),
+    }, h('span', { className: 'cf-icon cf-icon-expand fullscreen-enter', 'aria-hidden': true }), h('span', { className: 'cf-icon cf-icon-compress fullscreen-exit', 'aria-hidden': true })),
     h('output', { id: 'zoom-level', 'aria-label': 'Livello di zoom' }, Math.round(camera.zoom * 100) + '%'));
 }
 
