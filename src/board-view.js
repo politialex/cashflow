@@ -165,7 +165,7 @@ export function describeNodeList(board, month, selection) {
     items: [makeItem(node, 'Saldo'), ...incoming.map((flow) => makeItem(flow)), ...outgoing.map((flow) => makeItem(flow))],
   }));
   if (shared.length) groups.push({ key: 'shared', title: 'Collegati a più conti', defaultOpen: true, items: shared.map((node) => makeItem(node)) });
-  if (unassigned.length) groups.push({ key: 'unassigned', title: 'Senza conto', defaultOpen: true, items: unassigned.map((node) => makeItem(node)) });
+  if (unassigned.length) groups.push({ key: 'unassigned', title: 'Non assegnati', defaultOpen: true, items: unassigned.map((node) => makeItem(node)) });
   return groups;
 }
 

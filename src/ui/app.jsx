@@ -6,7 +6,7 @@ import { Surface } from '../ui-lab-primitives.js';
 import { baseBoardMonth, canvasProjectionState, describeNodeList } from '../board-view.js';
 import { BoardHeader, BoardToolbar, MapControls, NodePanel } from './chrome.jsx';
 import { BackupPopover, CurrencyPopover, NewNodeDialog, QuickEditor, ScenarioEditor } from './editors.jsx';
-import { CanvasSimulation, SimulationButton, SimulationDock } from './simulation.jsx';
+import { CanvasSimulation, SimulationDock } from './simulation.jsx';
 import { BoardViewport } from './viewport.jsx';
 
 const theme = createTheme({
@@ -98,7 +98,6 @@ export function CashflowApp({ store, session }) {
           h('p', { id: 'board-status', role: 'status', 'aria-live': 'polite' }, snap.status),
           h(MapControls, { store, snap }),
           h(BoardToolbar, { store, snap }),
-          h(SimulationButton, { store, snap }),
           h(CanvasSimulation, { store, snap })))),
       h(QuickEditor, { store, snap }),
       h(NewNodeDialog, { store, snap }),
