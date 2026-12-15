@@ -17,6 +17,8 @@ Boards are stored in the browser. The backup dialog downloads plain JSON. A vali
 
 ## Build and release
 
+The pre-1.0 series starts at `v0.5.0`. Use `v0.5.x` for fixes and `v0.6.0` for the next feature series. Existing v1–v3 tags remain historical. Package managers treat 0.5.x as older than 3.x, so existing installations must opt in explicitly.
+
 - See the [README](../README.md#run-locally) for Node.js, npm and test commands. The build writes static assets to `dist/`; stop the development server and run `npm start -- dist` to serve that output. Optional environment variables: `HOST` and `PORT`.
 - GitHub Pages serves the root of `main`. If application source changes, run the build and include the generated `public/cashflow.js` in the commit. The npm release workflow runs from a version tag.
 - [GitHub Releases](https://github.com/politialex/cashflow/releases) offers a static ZIP and an npm package. For example, with the v3.3.0 archive downloaded:
