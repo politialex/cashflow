@@ -255,6 +255,13 @@ try {
   await picker.waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#canvas-target-0').inputValue(), (currentYear + 1) + '-01');
   assert.equal(await arrival.evaluate((element) => element === element.ownerDocument.activeElement), true);
+  await page.locator('#canvas-sim-options summary').press('Enter');
+  await page.locator('#simulation-details').press('Enter');
+  assert.equal(await page.locator('#projection-length').inputValue(), '8');
+  assert.equal(await page.locator('#projection-month').inputValue(), '8');
+  assert.match(await page.locator('#sim-panel-summary').textContent(), /^8 mesi/);
+  await page.locator('#close-simulation').press('Enter');
+  await page.locator('#close-simulation').waitFor({ state: 'hidden' });
   await arrival.press('Escape');
   await simulate.waitFor();
 

@@ -1292,7 +1292,7 @@ export function createCashflowStore(session) {
         try {
           const months = monthIndex(target) - monthIndex(canvas.start) + 1;
           if (months >= 1 && months <= 120) {
-            state.horizon = Math.max(state.horizon, months);
+            state.horizon = months;
             state.projectionStart = canvas.start;
             state.periodChoice = String(months);
           }
