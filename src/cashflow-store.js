@@ -5,7 +5,7 @@ import { isCurrencyDirty, validateScenarioName } from '../public/anchored-popove
 import { clampPanelHeight, initialPanel, panelReducer, resizeByKey } from '../public/sim-panel.js';
 import { EditError, applyQuickEdit, editorDraft } from './quick-edit.js';
 import {
-  GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, canConnect, duplicateBoard,
+  GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, textPosition, canConnect, duplicateBoard,
   makeDemoBoard, makeFlowCopy, makeNode, makeTransfer, moveNodes, nodeSelection, nodeSize,
   parseDecimal, screenToWorld, selectionForMove, snap,
 } from './board-geometry.js';
@@ -1038,7 +1038,8 @@ export function createCashflowStore(session) {
       session.selected = null;
       if (keyboard && state.textMode) {
         const { frame } = viewportApi.measure();
-        state.textDraft = { ...worldFrom(frame.left + frame.width / 2, frame.top + frame.height / 2), style: 'body', text: '' };
+        const { x, y } = worldFrom(frame.left + frame.width / 2, frame.top + frame.height / 2);
+        state.textDraft = { ...textPosition(x, y), style: 'body', text: '' };
         state.textMode = false;
       }
       publish();
