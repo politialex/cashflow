@@ -353,7 +353,7 @@ h3 { font-size: var(--font-sm); }
 #board-nodes { pointer-events: none; }
 
 .edge-group { color: var(--edge); cursor: pointer; outline: none; transition: color 120ms cubic-bezier(0.2, 0, 0, 1); }
-.edge-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: calc(28px / var(--board-zoom, 1)); pointer-events: stroke; }
 .board-edge { fill: none; stroke: currentColor; stroke-width: 2; pointer-events: none; }
 .edge-group.is-selected { color: var(--accent); }
 .edge-group.is-selected .board-edge { stroke-width: 3; }
@@ -1231,8 +1231,8 @@ textarea.board-text {
 .edge-grip {
   position: absolute;
   z-index: 4;
-  width: 14px;
-  height: 14px;
+  width: clamp(16px, 18px / var(--board-zoom, 1), 24px);
+  height: clamp(16px, 18px / var(--board-zoom, 1), 24px);
   border: 3px solid var(--accent);
   border-radius: 50%;
   background: var(--canvas);
@@ -1241,6 +1241,8 @@ textarea.board-text {
   touch-action: none;
 }
 .edge-grip::before { content: ""; position: absolute; inset: -8px; }
+.edge-grip.compact { width: 12px; height: 12px; }
+.edge-grip.compact::before { inset: -3px; }
 .edge-grip.left { margin-left: -16px; }
 .edge-grip.right { margin-left: 16px; }
 .edge-grip.top { margin-top: -16px; }

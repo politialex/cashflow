@@ -1,3 +1,4 @@
+import { pointOnEdge } from './check-edge-thirds.js';
 import assert from 'node:assert/strict';
 
 export async function checkParallelTransfers(browser, url) {
@@ -37,9 +38,10 @@ export async function checkParallelTransfers(browser, url) {
     const cashId = await cash.getAttribute('data-id');
     const drag = async (end, target, escape = false) => {
       const grip = page.locator('[data-endpoint="' + end + '"]');
-      const box = await grip.boundingBox();
+      const box = escape || !target ? await grip.boundingBox() : null;
+      const start = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : await pointOnEdge(named, end === 'from' ? .24 : .76);
       const dest = await target?.boundingBox();
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.move(start.x, start.y);
       await page.mouse.down();
       await page.mouse.move(dest ? dest.x + 40 : 10, dest ? dest.y + 25 : 250, { steps: 5 });
       await page.locator('.is-drawing').waitFor();
