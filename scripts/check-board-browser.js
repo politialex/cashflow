@@ -1,3 +1,4 @@
+import { checkEdgeThirds } from './check-edge-thirds.js';
 import { checkFlowUI } from './check-flow-ui.js';
 import { checkDuplicateFlows } from './check-duplicate-flows.js';
 import { checkParallelTransfers } from './check-parallel-transfers.js';
@@ -20,6 +21,7 @@ try {
     once(server, 'exit').then(([code]) => { throw new Error('Cashflow server exited: ' + code); }),
   ]);
   browser = await chromium.launch();
+  await checkEdgeThirds(browser, 'http://127.0.0.1:' + port);
   await checkParallelTransfers(browser, 'http://127.0.0.1:' + port);
   await checkDuplicateFlows(browser, 'http://127.0.0.1:' + port);
   await checkFlowUI(browser, 'http://127.0.0.1:' + port);

@@ -96,6 +96,7 @@ export function createCashflowStore(session) {
     if (canvas) {
       if (paintedZoom !== zoom) {
         canvas.style.zoom = zoom;
+        canvas.style.setProperty('--board-zoom', zoom);
         paintedZoom = zoom;
       }
       const transform = 'translate3d(' + (Math.round(camera.x) / camera.zoom) + 'px,' + (Math.round(camera.y) / camera.zoom) + 'px,0)';
@@ -1088,6 +1089,7 @@ export function createCashflowStore(session) {
       const targets = new Set(session.board.nodes.filter(({ id }) => id !== transfer[endpoint]
         && canReconnect(session.board, transfer, endpoint === 'from' ? id : fixed, endpoint === 'to' ? id : fixed))
         .map(({ id }) => id));
+      session.selected = { kind: 'transfer', id: transferId };
       state.connection = { transferId, endpoint, targets, pointerId: event.pointerId };
       previewConnection(event.clientX, event.clientY, null);
     },
