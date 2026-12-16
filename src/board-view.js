@@ -6,22 +6,27 @@ import {
 } from './board-geometry.js';
 import { NODE_TYPES } from './board-geometry.js';
 
+function averagedFlow(transfer, nodes) {
+  const { schedule } = transfer;
+  if (schedule?.frequency !== 'annual' || transfer.mode !== 'fixed' || transfer.amountOverrides
+      || schedule.endDate || schedule.occurrences || schedule.excludedDates?.length || schedule.annualDistribution) return null;
+  const from = nodes.get(transfer.from);
+  const flow = linkedFlowNode(from, nodes.get(transfer.to));
+  if (!flow || flow.sharedExpense || (flow === from && schedule.anchor !== 'simulation')
+      || flow.schedule?.frequency !== 'annual') return null;
+  return flow;
+}
+
 // The base board shows a typical month. Explicit projections still use dated cash movements.
 export function baseBoardMonth(board, startMonth) {
   const nodes = new Map(board.nodes.map(node => [node.id, node]));
   const annualTotals = new Map();
   const transfers = board.transfers.map(transfer => {
-    const schedule = transfer.schedule;
-    const from = nodes.get(transfer.from);
-    const to = nodes.get(transfer.to);
-    const flow = linkedFlowNode(from, to);
-    if (!flow || flow.sharedExpense || (flow === from && schedule?.anchor !== 'simulation')
-        || flow.schedule?.frequency !== 'annual' || schedule?.frequency !== 'annual'
-        || transfer.mode !== 'fixed' || transfer.amountOverrides || schedule.endDate || schedule.occurrences
-        || schedule.excludedDates?.length || schedule.annualDistribution) return transfer;
+    const flow = averagedFlow(transfer, nodes);
+    if (!flow) return transfer;
 
     // Round the sum once per account, even when several annual amounts have fractional cents.
-    const key = flow === from ? 'in:' + transfer.to : 'out:' + transfer.from;
+    const key = flow.id === transfer.from ? 'in:' + transfer.to : 'out:' + transfer.from;
     const previous = annualTotals.get(key) ?? 0;
     const total = previous + transfer.amountCents;
     annualTotals.set(key, total);
@@ -37,16 +42,53 @@ export function transferAmount(transfer, firstMonth) {
   return Math.round(origin.inflow * transfer.percent / 100);
 }
 
+// Only movements actually included in this month can turn the displayed
+// availability into a point-in-time balance. A normalized annual cost is monthly.
+function datedAccounts(board, month) {
+  const dated = new Set();
+  const nodes = new Map(board.nodes.map((node) => [node.id, node]));
+  const links = new Map(board.transfers.map((link) => [link.id, link]));
+  for (const event of month.timeline ?? []) {
+    const transfer = event.kind === 'transfer' ? links.get(event.id) : null;
+    const item = transfer ?? nodes.get(event.id);
+    const frequency = item.schedule?.frequency ?? item.frequency ?? 'monthly';
+    if (frequency === 'monthly' || item.schedule?.annualDistribution === 'installments') continue;
+    if (transfer) {
+      if (!event.amount || averagedFlow(transfer, nodes)) continue;
+      dated.add(transfer.from);
+      dated.add(transfer.to);
+    } else dated.add(event.id);
+  }
+  return dated;
+}
+
+function cardPeriod(node, result, month, projected, dated) {
+  if (nodeIsAccount(node)) {
+    if (projected) return ['', 'Proiezione · ' + month.date];
+    if (!result.inflow && !result.outflow && !result.interest) return ['', 'Saldo iniziale'];
+    if (dated.has(node.id)) return ['', 'Saldo · ' + month.date];
+    return ['/m', 'Disponibilità mensile'];
+  }
+  switch (node.schedule?.frequency) {
+    case 'once': return ['', 'Una tantum'];
+    case 'interval': return ['', 'Ogni ' + node.schedule.intervalMonths + ' mesi'];
+    case 'annual': return ['/y', 'Importo annuale'];
+    default: return ['/m', 'Importo mensile'];
+  }
+}
+
 export function describeCards({ board, month, selection, money, percent, projected, positions, enteringNodes, settle, settleToken = 0 }) {
   const results = new Map(month.nodes.map((result) => [result.id, result]));
   const selected = selectedIdSet(selection);
+  const dated = projected ? null : datedAccounts(board, month);
   return board.nodes.map((node) => {
     const position = positions?.get(node.id) ?? node;
-    const { balance } = results.get(node.id);
+    const result = results.get(node.id);
+    const { balance } = result;
     const account = nodeIsAccount(node);
     const flow = signedFlow(node);
-    const cadence = ['source', 'expense'].includes(node.type) ? node.schedule?.frequency ?? 'monthly' : null;
-    const suffix = cadence === 'annual' ? '/y' : cadence === 'monthly' ? '/m' : '';
+    const [suffix, caption] = cardPeriod(node, result, month, projected, dated);
+    const amount = account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow));
     const provider = typeof node.provider === 'string' ? node.provider.trim() : '';
     return {
       id: node.id,
@@ -62,9 +104,12 @@ export function describeCards({ board, month, selection, money, percent, project
       settleToken: settle?.has(node.id) ? settleToken : 0,
       selected: selected.has(node.id),
       metadata: provider ? NODE_TYPES[node.type] + ' · ' + provider : NODE_TYPES[node.type],
-      balance: account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow)) + suffix,
+      // The Italian formatter spells out USD. Keep the full code for speech.
+      balance: amount.replace(/USD$/, '$') + suffix,
+      amountDescription: caption + ', ' + amount,
+      showPeriod: !suffix,
       balanceClass: 'node-balance' + (account && balance ? (balance > 0 ? ' balance-credit' : ' balance-debit') : ''),
-      caption: account ? (projected ? 'Proiezione · ' + month.date : 'Disponibilità') : (flow >= 0 ? 'Entrata' : 'Uscita') + (cadence === 'annual' ? ' annuale' : cadence === 'monthly' ? ' mensile' : ''),
+      caption,
       rate: account && node.annualRate ? percent.format(node.annualRate) + '% annuo' : '',
     };
   });

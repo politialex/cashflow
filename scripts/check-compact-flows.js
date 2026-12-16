@@ -6,6 +6,7 @@ export async function checkCompactFlows(browser, url) {
   try {
     await page.clock.setFixedTime(new Date('2026-06-15T12:00:00Z'));
     await page.goto(url);
+    await page.locator('#root:not([inert])').waitFor({ state: 'attached' });
     const press = (selector) => page.locator(selector).press('Enter');
     const add = async (type) => {
       await press('#add-node');
@@ -17,6 +18,8 @@ export async function checkCompactFlows(browser, url) {
     await add('bank');
     await page.locator('#quick-opening').fill('3000');
     await press('#quick-opening');
+    assert.match(await bank.locator('.node-caption').innerText(), /Saldo iniziale/);
+    assert.doesNotMatch(await bank.locator('.node-balance').textContent(), /\/[my]/);
     await add('expense');
     const controls = page.locator('#quick-node-fields :is(input,select,textarea):visible');
     assert.deepEqual(await controls.evaluateAll((items) => items.map((item) => item.id)),
@@ -34,8 +37,22 @@ export async function checkCompactFlows(browser, url) {
     const nominal = cost.locator('.node-balance');
     assert.match(await nominal.textContent(), /960,00.*€\/y/);
     assert.match(await balance.textContent(), /2\.?920,00/);
-    assert.doesNotMatch(await balance.textContent(), /\/[my]/);
+    assert.match(await balance.textContent(), /€\/m/);
+    assert.match(await bank.getAttribute('aria-description'), /Disponibilità mensile/);
+    assert.match(await cost.getAttribute('aria-description'), /Importo annuale/);
+    const original = await current();
+    for (const [code, symbol] of [['USD', '$'], ['GBP', '£'], ['EUR', '€']]) {
+      await press('#open-currency');
+      await page.locator('#display-currency').selectOption(code);
+      if (code !== 'EUR') await page.locator('#currency-rate').fill('1,25');
+      await press('#currency-form button[type="submit"]');
+      assert.ok((await balance.textContent()).endsWith(symbol + '/m'));
+      assert.ok((await nominal.textContent()).endsWith(symbol + '/y'));
+    }
+    assert.deepEqual(await current(), original);
     await press('#toggle-privacy');
+    assert.equal(await bank.getAttribute('aria-description'), 'Importo nascosto');
+    assert.doesNotMatch(await balance.textContent(), /\d|\/[my]/);
     assert.doesNotMatch(await nominal.textContent(), /\d|\/[my]/);
     await press('#toggle-privacy');
     await press('#open-simulation');
@@ -50,6 +67,8 @@ export async function checkCompactFlows(browser, url) {
     assert.equal(await page.locator('#canvas-sim-start').inputValue(), '2027-09');
     await choose('#canvas-target-0', 'settembre');
     assert.match(await balance.textContent(), /2\.?040,00/);
+    assert.doesNotMatch(await balance.textContent(), /\/[my]/);
+    assert.match(await bank.locator('.node-caption').innerText(), /2027-09/);
     await choose('#canvas-target-0', 'agosto', true);
     assert.match(await balance.textContent(), /2\.?040,00/);
     await choose('#canvas-target-0', 'settembre');
@@ -79,6 +98,7 @@ export async function checkCompactFlows(browser, url) {
     await page.locator('#quick-schedule-start').fill('2029-05');
     await press('#close-quick-editor');
     assert.doesNotMatch(await nominal.textContent(), /\/[my]/);
+    assert.equal(await cost.locator('.node-caption').innerText(), 'Una tantum');
     await cost.press('Enter');
     await press('#quick-name');
     assert.equal((await current()).transfers[0].schedule.startDate, '2029-05-01');
