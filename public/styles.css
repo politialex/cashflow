@@ -1254,3 +1254,16 @@ textarea.board-text {
 
 .board-node[data-show-period] .node-caption { display: block; white-space: nowrap; }
 .board-node[data-show-period] .node-title { -webkit-line-clamp: 1; }
+
+.flow-arrival {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  border: 3px solid var(--accent);
+  border-radius: inherit;
+  background: var(--flow-balance-flash);
+}
+.flow-receipt { position: relative; transform-origin: left center; }
+.flow-receipt-flash { position: absolute; inset: 0; pointer-events: none; background: var(--flow-balance-flash); border-radius: var(--radius-sm); }
+.edge-group[data-flow-confirmed] .board-edge { stroke: var(--accent); stroke-width: 3; }
+.edge-group[data-flow-confirmed] .edge-arrow { fill: var(--accent); }

@@ -226,6 +226,14 @@ export function createCashflowStore(session) {
       if (history.length > 60) history.shift();
       future = [];
     }
+    // Covers both pointer drops and endpoint edits made with the keyboard.
+    if (nextSelection?.kind === 'transfer') {
+      const before = session.board.transfers.find(({ id }) => id === nextSelection.id);
+      const after = next.transfers.find(({ id }) => id === nextSelection.id);
+      if (before && after && (before.from !== after.from || before.to !== after.to)) {
+        markEntering({ transfers: [after.id] });
+      }
+    }
     state.status = message;
     state.previewNodes = null;
     session.board = { ...next, nodes: next.nodes.map((node) => ({ ...node, ...boundPosition(node.type, node.x, node.y) })) };
