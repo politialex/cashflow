@@ -208,6 +208,8 @@ export function BoardHeader({ store, snap, session }) {
 }
 
 export function BoardToolbar({ store, snap }) {
+  const flow = snap.selection?.kind === 'node' && snap.board.nodes.find((node) =>
+    node.id === snap.selection.id && ['source', 'expense'].includes(node.type));
   const symbols = { EUR: '€', USD: '$', GBP: '£' };
   return h('div', { id: 'board-toolbar', className: 'board-tools', role: 'group', 'aria-label': 'Strumenti della board' },
     h(TapButton, {
@@ -250,6 +252,11 @@ export function BoardToolbar({ store, snap }) {
         title: 'Testo · scegli un punto sulla board', 'aria-pressed': !!snap.textMode,
         onClick: (event) => store.toggleText(event.detail === 0),
       }, h(Icon, { name: 'text' }))),
+    flow && h(TapButton, {
+      id: 'flow-options', className: 'icon-button', type: 'button', 'aria-label': 'Opzioni del flusso',
+      title: 'Opzioni del flusso · Alt + Invio', 'aria-keyshortcuts': 'Alt+Enter',
+      onClick: () => store.openEditor('node', flow.id, null, true),
+    }, h(Icon, { name: 'ellipsis' })),
     h('div', { className: 'board-action-pair' },
       h(TapButton, { id: 'board-undo', className: 'icon-button', type: 'button', 'aria-label': 'Annulla modifica', title: 'Annulla modifica', disabled: !snap.canUndo, onClick: store.undo }, h(Icon, { name: 'undo-2' })),
       h(TapButton, { id: 'board-redo', className: 'icon-button', type: 'button', 'aria-label': 'Ripeti modifica', title: 'Ripeti modifica', disabled: !snap.canRedo, onClick: store.redo }, h(Icon, { name: 'redo-2' }))),

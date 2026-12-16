@@ -427,12 +427,12 @@ export function createCashflowStore(session) {
     } else clearEntering(marked);
   }
 
-  function openEditor(kind, id, point = null) {
+  function openEditor(kind, id, point = null, options = false) {
     if (state.editor && !applyEditor(false)) return false;
     const draft = editorDraft(session.board, { kind, id });
     if (!draft) return false;
     state.newNode = null;
-    state.editor = { ...draft, id, point, nonce: ++editorNonce, error: '', invalidField: null, section: null };
+    state.editor = { ...draft, id, point, options, nonce: ++editorNonce, error: '', invalidField: null, section: null };
     session.selected = kind === 'node' ? { kind: 'node', id } : { kind: 'transfer', id };
     publish();
     return true;
@@ -1251,12 +1251,28 @@ export function createCashflowStore(session) {
         publish();
         return;
       }
-      state.canvas = { open: true, start: currentMonth(), targets: [''], index: 0 };
+      state.canvas = { open: true, start: state.projectionStart, targets: [''], index: 0 };
       requestFocus('canvas-target-0-picker');
       publish();
     },
     closeCanvas() {
       state.canvas = { ...state.canvas, open: false };
+      publish();
+    },
+    setCanvasStart(start) {
+      const first = monthIndex(start);
+      const targets = state.canvas.targets.map((target) => {
+        if (!target) return '';
+        const offset = monthIndex(target) - first;
+        return offset < 0 || offset >= 120 ? '' : target;
+      });
+      state.canvas = { ...state.canvas, start, targets };
+      state.projectionStart = start;
+      const target = targets[state.canvas.index];
+      if (target) {
+        state.horizon = monthIndex(target) - first + 1;
+        state.periodChoice = String(state.horizon);
+      }
       publish();
     },
     setCanvasTarget(index, value) {

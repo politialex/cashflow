@@ -200,7 +200,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, edgePres
             if (event.repeat) return;
             if (store.getSnapshot().connectMode) store.chooseConnectionNode(node);
             else if (event.shiftKey) store.toggleNode(node);
-            else store.openEditor('node', node.id);
+            else store.openEditor('node', node.id, null, event.altKey && ['expense', 'source'].includes(node.type));
             return;
           }
           const direction = { ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID] }[event.key];
