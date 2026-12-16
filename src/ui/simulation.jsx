@@ -29,6 +29,11 @@ export function monthCaption(month, fallback) {
   return label[0].toUpperCase() + label.slice(1);
 }
 
+function StartMonth({ id, month }) {
+  return h('time', { id, dateTime: month },
+    h('span', { className: 'visually-hidden' }, 'Mese iniziale: '), monthCaption(month, month));
+}
+
 function MonthControl({ id, label, value, min, max, name, onChange, initialMonth }) {
   const caption = monthCaption(value, label);
   return h('div', { className: 'simulation-month' },
@@ -72,7 +77,7 @@ export function CanvasSimulation({ store, snap }) {
       })))),
   h('div', { className: 'simulation-range' },
     h('span', { className: 'cf-icon cf-icon-calendar-days', 'aria-hidden': true }),
-    h(MonthControl, { id: 'canvas-sim-start', label: 'Mese iniziale', value: canvas.start, initialMonth: canvas.start, onChange: (value) => store.setCanvasStart(value) }),
+    h(StartMonth, { id: 'canvas-sim-start', month: canvas.start }),
     h('span', { className: 'simulation-arrow', 'aria-hidden': true }, '→'),
     h('div', { id: 'canvas-sim-targets' },
       h(MonthControl, {
@@ -203,17 +208,16 @@ export function SimulationDock({ store, snap }) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const months = Number(data.get('months'));
-        const start = String(data.get('startMonth'));
         try {
-          store.setHorizon(start, months);
+          store.setHorizon(snap.projectionStart, months);
         } catch (error) {
           store.setSimulationStatus(error.message);
         }
       },
     },
     h('div', { className: 'field' },
-      h('label', { htmlFor: 'projection-start-picker' }, 'Mese iniziale'),
-      h(MonthControl, { id: 'projection-start', name: 'startMonth', label: 'Mese iniziale', value: snap.projectionStart, initialMonth: snap.projectionStart, onChange: (value) => store.setHorizon(value, snap.horizon) })),
+      h('span', null, 'Mese corrente'),
+      h(StartMonth, { id: 'projection-start', month: snap.projectionStart })),
     h('div', { className: 'field' },
       h('label', { htmlFor: 'projection-length' }, 'Orizzonte in mesi'),
       h('input', { id: 'projection-length', name: 'months', type: 'number', min: 1, max: 120, required: true, value: snap.horizon, onChange: (event) => {

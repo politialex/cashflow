@@ -1234,10 +1234,6 @@ export function createCashflowStore(session) {
       state.canvas = { ...state.canvas, open: false };
       publish();
     },
-    setCanvasStart(start) {
-      state.canvas = { ...state.canvas, start };
-      publish();
-    },
     setCanvasTarget(index, value) {
       const targets = state.canvas.targets.slice();
       targets[index] = value;
@@ -1278,7 +1274,7 @@ export function createCashflowStore(session) {
     openPanel(month) {
       if (month !== undefined) state.periodChoice = String(month);
       state.panel = panelReducer(state.panel, 'open');
-      requestFocus('projection-start-picker');
+      requestFocus('projection-length');
       publish();
     },
     openDetails() {
@@ -1305,7 +1301,7 @@ export function createCashflowStore(session) {
         }
       } else if (fromTable && !state.periodChoice) state.periodChoice = '1';
       state.panel = panelReducer(state.panel, 'open');
-      requestFocus('projection-start-picker');
+      requestFocus('projection-length');
       publish();
     },
     adoptCanvasHorizon(months, start) {
@@ -1313,7 +1309,7 @@ export function createCashflowStore(session) {
       state.projectionStart = start;
       state.periodChoice = String(months);
       state.panel = panelReducer(state.panel, 'open');
-      requestFocus('projection-start-picker');
+      requestFocus('projection-length');
       publish();
     },
     closePanel() {
