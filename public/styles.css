@@ -850,7 +850,7 @@ body { --panel-width: 200px; }
 :root[data-theme="dark"] .edge-group { color: color-mix(in srgb, var(--edge) 52%, var(--canvas)); }
 :root[data-theme="dark"] .edge-group:is(:focus-visible, .is-selected) { color: var(--text); }
 :root[data-theme="dark"] .board-node[data-type] { border-left-style: solid; border-left-width: 2px; }
-.board-node:not([data-projected]) .node-caption { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.board-node:not([data-show-period]) .node-caption { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 :root:not(.privacy-active) .balance-credit { color: var(--positive); }
 :root:not(.privacy-active) .balance-debit { color: var(--danger); }
 
@@ -1251,3 +1251,6 @@ textarea.board-text {
 .edge-grip.active { background: var(--accent); pointer-events: none; }
 .board-node[data-compatible] { outline: 2px dashed var(--accent); outline-offset: 4px; }
 .board-node[data-compatible].is-connect-target { outline-style: solid; }
+
+.board-node[data-show-period] .node-caption { display: block; white-space: nowrap; }
+.board-node[data-show-period] .node-title { -webkit-line-clamp: 1; }

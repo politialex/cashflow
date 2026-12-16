@@ -34,7 +34,7 @@ test('960 annual expense uses the simulation start, not today or the monthly equ
     assert.equal(month.nodes[0].balance, -8000);
     const cards = describeCards({ board: restored, month, money: (amount) => amount / 100 + '€' });
     assert.equal(cards[1].balance, '−960€/y');
-    assert.equal(cards[0].balance, '-80€');
+    assert.equal(cards[0].balance, '-80€/m');
   }
   assert.equal(JSON.stringify(createBoardBackup(restored)), backup);
   const monthly = edit(restored, { 'quick-schedule': '' }).board;
@@ -68,8 +68,40 @@ test('annual income starts in Simula and keeps its full amount on the card', () 
   const month = baseBoardMonth(board, '2031-08');
   const cards = describeCards({ board, month, money: (amount) => amount / 100 + '€' });
   assert.equal(cards[1].balance, '+960€/y');
-  assert.equal(cards[0].balance, '80€');
+  assert.equal(cards[0].balance, '80€/m');
   const months = simulateBoard(board, 13, '2031-08');
   assert.equal(months[11].nodes[0].balance, 96000);
   assert.equal(months[12].nodes[0].balance, 192000);
+});
+
+test('all account types distinguish monthly availability, opening and projected balances', () => {
+  const nodes = ['bank', 'cash', 'savings', 'investment', 'deposit', 'other'].map((type, i) => ({
+    ...makeNode(type, 200 * i, 100), openingCents: 10000, monthlyInCents: 1200,
+  }));
+  nodes.push({ ...makeNode('bank', 0, 300), openingCents: 20000,
+    balanceSnapshot: { date: '2030-02-04', balanceCents: 90000 } });
+  const board = { nodes, transfers: [] };
+  const month = baseBoardMonth(board, '2030-02');
+  const props = { board, month, money: (amount) => amount / 100 + '€' };
+  const cards = describeCards(props);
+  assert.deepEqual(cards.slice(0, 5).map((card) => card.balance), Array(5).fill('112€/m'));
+  assert.equal(cards[5].balance, '+12€/m');
+  assert.equal(cards[6].balance, '200€');
+  assert.equal(cards[6].caption, 'Saldo iniziale');
+  const projected = describeCards({ ...props, projected: true });
+  assert.equal(projected[0].balance, '112€');
+  assert.equal(projected[0].caption, 'Proiezione · 2030-02');
+});
+
+test('an actual one-off or interval payment is dated, not a monthly amount', () => {
+  for (const rule of [{ frequency: 'once' }, { frequency: 'interval', intervalMonths: 3 }]) {
+    const bank = makeNode('bank', 0, 0);
+    const expense = { ...makeNode('expense', 300, 0), schedule: { ...rule, startDate: '2031-03-05' } };
+    const board = { nodes: [bank, expense], transfers: [makeTransfer(bank, expense)] };
+    const month = baseBoardMonth(board, '2031-03');
+    const cards = describeCards({ board, month, money: String });
+    assert.equal(cards[0].balance, '-50000');
+    assert.equal(cards[0].caption, 'Saldo · 2031-03');
+    assert.equal(cards[1].caption, rule.frequency === 'once' ? 'Una tantum' : 'Ogni 3 mesi');
+  }
 });
