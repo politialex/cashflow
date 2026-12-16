@@ -11,17 +11,20 @@ export function baseBoardMonth(board, startMonth) {
   const nodes = new Map(board.nodes.map(node => [node.id, node]));
   const annualTotals = new Map();
   const transfers = board.transfers.map(transfer => {
-    const expense = nodes.get(transfer.to);
     const schedule = transfer.schedule;
-    if (expense?.type !== 'expense' || expense.sharedExpense || !nodeIsAccount(nodes.get(transfer.from))
-        || expense.schedule?.frequency !== 'annual' || schedule?.frequency !== 'annual'
+    const from = nodes.get(transfer.from);
+    const to = nodes.get(transfer.to);
+    const flow = linkedFlowNode(from, to);
+    if (!flow || flow.sharedExpense || (flow === from && schedule?.anchor !== 'simulation')
+        || flow.schedule?.frequency !== 'annual' || schedule?.frequency !== 'annual'
         || transfer.mode !== 'fixed' || transfer.amountOverrides || schedule.endDate || schedule.occurrences
         || schedule.excludedDates?.length || schedule.annualDistribution) return transfer;
 
     // Round the sum once per account, even when several annual amounts have fractional cents.
-    const previous = annualTotals.get(transfer.from) ?? 0;
+    const key = flow === from ? 'in:' + transfer.to : 'out:' + transfer.from;
+    const previous = annualTotals.get(key) ?? 0;
     const total = previous + transfer.amountCents;
-    annualTotals.set(transfer.from, total);
+    annualTotals.set(key, total);
     return { ...transfer, schedule: undefined, frequency: 'monthly',
       amountCents: Math.round(total / 12) - Math.round(previous / 12) };
   });
@@ -42,6 +45,8 @@ export function describeCards({ board, month, selection, money, percent, project
     const { balance } = results.get(node.id);
     const account = nodeIsAccount(node);
     const flow = signedFlow(node);
+    const cadence = ['source', 'expense'].includes(node.type) ? node.schedule?.frequency ?? 'monthly' : null;
+    const suffix = cadence === 'annual' ? '/y' : cadence === 'monthly' ? '/m' : '';
     const provider = typeof node.provider === 'string' ? node.provider.trim() : '';
     return {
       id: node.id,
@@ -57,9 +62,9 @@ export function describeCards({ board, month, selection, money, percent, project
       settleToken: settle?.has(node.id) ? settleToken : 0,
       selected: selected.has(node.id),
       metadata: provider ? NODE_TYPES[node.type] + ' · ' + provider : NODE_TYPES[node.type],
-      balance: account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow)),
+      balance: account ? money(balance) : (flow >= 0 ? '+' : '−') + money(Math.abs(flow)) + suffix,
       balanceClass: 'node-balance' + (account && balance ? (balance > 0 ? ' balance-credit' : ' balance-debit') : ''),
-      caption: account ? (projected ? 'Proiezione · ' + month.date : 'Disponibilità') : (flow >= 0 ? 'Entrata mensile' : node.schedule?.frequency === 'annual' ? 'Uscita annuale' : 'Uscita mensile'),
+      caption: account ? (projected ? 'Proiezione · ' + month.date : 'Disponibilità') : (flow >= 0 ? 'Entrata' : 'Uscita') + (cadence === 'annual' ? ' annuale' : cadence === 'monthly' ? ' mensile' : ''),
       rate: account && node.annualRate ? percent.format(node.annualRate) + '% annuo' : '',
     };
   });

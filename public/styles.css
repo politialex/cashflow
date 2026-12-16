@@ -663,6 +663,7 @@ input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(
 #new-node-dialog .type-icon { font-size: var(--font-lg); }
 #quick-error:not(:empty) { color: var(--danger); font-size: var(--font-sm); }
 #quick-editor [aria-invalid="true"] { border-color: var(--danger); }
+.quick-actions:not(:empty) { margin-top: var(--space-4); }
 .quick-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
 #quick-duplicate, .quick-actions > button { min-height: 36px; }
 #quick-delete { justify-self: start; min-height: 36px; padding: var(--space-4) var(--space-6); }

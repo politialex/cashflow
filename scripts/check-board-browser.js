@@ -1,3 +1,4 @@
+import { checkCompactFlows } from './check-compact-flows.js';
 import { checkEdgeThirds } from './check-edge-thirds.js';
 import { checkFlowUI } from './check-flow-ui.js';
 import { checkDuplicateFlows } from './check-duplicate-flows.js';
@@ -21,6 +22,7 @@ try {
     once(server, 'exit').then(([code]) => { throw new Error('Cashflow server exited: ' + code); }),
   ]);
   browser = await chromium.launch();
+  await checkCompactFlows(browser, 'http://127.0.0.1:' + port);
   await checkEdgeThirds(browser, 'http://127.0.0.1:' + port);
   await checkParallelTransfers(browser, 'http://127.0.0.1:' + port);
   await checkDuplicateFlows(browser, 'http://127.0.0.1:' + port);
@@ -180,6 +182,10 @@ try {
 
   await movedCard.dblclick();
   await audit('#quick-editor');
+  if (await page.locator('#flow-options').count()) {
+    await page.keyboard.press('Escape');
+    await movedCard.press('Alt+Enter');
+  }
   await page.getByText('Posizione sulla board', { exact: true }).click();
   const horizontal = page.getByRole('spinbutton', { name: 'Posizione orizzontale (px)' });
   const savePosition = page.getByRole('button', { name: 'Salva modifiche' });
@@ -277,8 +283,8 @@ try {
   const picker = page.getByRole('dialog', { name: 'Mese di arrivo' });
   const year = picker.locator('strong');
   const currentYear = 2026;
-  assert.equal(await page.locator('time#canvas-sim-start').getAttribute('datetime'), '2026-06');
-  assert.equal(await page.locator('#canvas-sim-start-picker').count(), 0);
+  assert.equal(await page.locator('#canvas-sim-start').inputValue(), '2026-06');
+  assert.equal(await page.locator('#canvas-sim-start-picker').count(), 1);
   assert.equal(await arrival.evaluate((element) => element === element.ownerDocument.activeElement), true);
   await arrival.press('Enter');
   await picker.waitFor();
