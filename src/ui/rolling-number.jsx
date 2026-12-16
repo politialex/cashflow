@@ -41,9 +41,10 @@ export function RollingNumber({ value, resetKey, accent = false, receipt, previo
     roll = true;
   }
   if (receipt) roll = !receipt.reduced && !reduced && previousAmount !== text;
-  const source = previousAmount == null ? previous.current
-    : previousAmount.replace(/\/[my]$/, '') + (text.match(/\/[my]$/)?.[0] ?? '');
-  const [from, to] = align(source, text);
+  const [from, to] = align(previousAmount ?? previous.current, text);
+  // Roll the whole label if individual digits would temporarily acquire
+  // the wrong sign, grouping separator or unit.
+  const wholeLabel = receipt && roll && from.replace(/\d/g, '#') !== to.replace(/\d/g, '#');
   const digitIndexes = [];
   for (let index = 0; index < to.length; index += 1) {
     if (/\d/.test(to[index])) digitIndexes.push(index);
@@ -59,7 +60,9 @@ export function RollingNumber({ value, resetKey, accent = false, receipt, previo
     return () => flash.stop();
   }, [accent, roll, text, receipt]);
   const arrival = receipt && roll ? duration.fast + duration.slow : 0;
-  const digits = to.split('').map((glyph, index) => {
+  const digits = wholeLabel
+    ? h(Digit, { next: text, previous: previousAmount, delay: arrival, roll })
+    : to.split('').map((glyph, index) => {
     if (!/\d/.test(glyph)) return h('span', { key: 's' + index, className: 'rolling-fixed' }, glyph);
     const order = digitIndexes.indexOf(index);
     const delay = roll ? ((digitIndexes.length - 1 - order) / span) * STAGGER : 0;

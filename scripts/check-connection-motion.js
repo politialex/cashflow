@@ -39,12 +39,13 @@ export async function checkConnectionMotion(browser, url) {
       };
       sample();
     });
+    const original = await cash.locator('.rolling-number').textContent();
     await connect(cash, bills);
     const id = await page.locator('.edge-group:has(.flow-pulse)').getAttribute('data-id');
     const edge = page.locator('#edge-' + id);
     assert.equal(await bills.locator('.flow-arrival').count(), 1);
     assert.equal(await page.locator('.flow-receipt').count(), 1);
-    assert.ok(await cash.locator('.flow-receipt .rolling-strip').count());
+    assert.equal(await cash.locator('.flow-receipt .rolling-strip > span:first-child').textContent(), original);
     await settle();
     const frames = await page.evaluate(() => globalThis.framesSeen);
     const travel = frames.findIndex((f) => f.head > .2 && f.offset < 0 && f.offset > -.98);
