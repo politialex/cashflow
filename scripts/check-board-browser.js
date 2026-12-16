@@ -235,7 +235,10 @@ try {
   const arrival = page.getByRole('button', { name: /^Mese di arrivo(?:$|:)/ });
   const picker = page.getByRole('dialog', { name: 'Mese di arrivo' });
   const year = picker.locator('strong');
-  const currentYear = Number((await page.locator('#canvas-sim-start').inputValue()).slice(0, 4));
+  const currentYear = 2026;
+  assert.equal(await page.locator('time#canvas-sim-start').getAttribute('datetime'), '2026-06');
+  assert.equal(await page.locator('#canvas-sim-start-picker').count(), 0);
+  assert.equal(await arrival.evaluate((element) => element === element.ownerDocument.activeElement), true);
   await arrival.press('Enter');
   await picker.waitFor();
   assert.equal(Number(await year.textContent()), currentYear);
@@ -252,6 +255,13 @@ try {
   await picker.waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#canvas-target-0').inputValue(), (currentYear + 1) + '-01');
   assert.equal(await arrival.evaluate((element) => element === element.ownerDocument.activeElement), true);
+  await page.locator('#canvas-sim-options summary').press('Enter');
+  await page.locator('#simulation-details').press('Enter');
+  assert.equal(await page.locator('#projection-length').inputValue(), '8');
+  assert.equal(await page.locator('#projection-month').inputValue(), '8');
+  assert.match(await page.locator('#sim-panel-summary').textContent(), /^8 mesi/);
+  await page.locator('#close-simulation').press('Enter');
+  await page.locator('#close-simulation').waitFor({ state: 'hidden' });
   await arrival.press('Escape');
   await simulate.waitFor();
 
@@ -425,10 +435,10 @@ try {
   assert.equal(await labeledEdge.locator('.edge-label').textContent(), '••••');
   assert.equal(await labeledEdge.and(page.getByRole('button', { name: route + ' ••••', exact: true })).count(), 1);
   await page.locator('#toggle-privacy').press('Enter');
-  await page.locator('label[for="projection-start-picker"]').click();
-  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor();
-  await page.keyboard.press('Escape');
-  await page.getByRole('dialog', { name: 'Mese iniziale' }).waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('time#projection-start').getAttribute('datetime'), '2026-06');
+  assert.equal(await page.locator('#projection-start-picker').count(), 0);
+  await page.locator('#projection-length').press('Enter');
+  assert.equal(await page.locator('time#projection-start').getAttribute('datetime'), '2026-06');
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
     const animated = await page.evaluate(async () => {
