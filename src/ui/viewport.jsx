@@ -43,6 +43,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
     enteringEdges: snap.enterEdges,
   });
   useEffect(() => { if (gesturing) setHoveredId(null); }, [gesturing]);
+  const selected = edgeModel.edges.find((edge) => edge.selected);
   function onPort(event, id, side) {
     const node = board.nodes.find((item) => item.id === id);
     viewportRef.current.setPointerCapture(event.pointerId);
@@ -53,6 +54,8 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
       edges: edgeModel.edges,
       intro: cardRanks,
       previewPath: edgeModel.previewPath,
+      previewArrow: edgeModel.previewArrow,
+      movingId: snap.connection?.transferId,
       hoveredId: gesturing ? null : hoveredId,
       privacy: snap.privacy,
       onEdgePointerDown: (event) => event.stopPropagation(),
@@ -71,10 +74,29 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
         store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
       },
     }),
+    selected && !snap.editor && ['from', 'to'].map((endpoint) => {
+      const active = snap.connection?.endpoint === endpoint;
+      const anchor = endpoint === 'from' ? selected.start : selected.end;
+      const side = selected[endpoint + 'Side'];
+      const point = active ? snap.connection.point : anchor;
+      return h('span', {
+        key: endpoint, 'aria-hidden': true, 'data-endpoint': endpoint,
+        className: 'edge-grip ' + (active ? 'active' : side),
+        title: endpoint === 'from' ? 'Cambia partenza' : 'Cambia arrivo',
+        style: { left: point.x, top: point.y },
+        onPointerDown: (event) => {
+          if (event.button !== 0 || !event.isPrimary) return;
+          event.stopPropagation();
+          event.preventDefault();
+          viewportRef.current.setPointerCapture(event.pointerId);
+          store.beginReconnect(selected.id, endpoint, event);
+        },
+      });
+    }),
     board.boardTexts?.map(note => note.id !== snap.textDraft?.id && <BoardText key={note.id} note={note} store={store} />),
     h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
       h(BoardNodes, {
-        cards,
+        cards: snap.connection?.targets ? cards.map((card) => ({ ...card, compatible: snap.connection.targets.has(card.id) })) : cards,
         intro: cardRanks,
         privacy: snap.privacy,
         connectTargetId: snap.connection?.targetId,
@@ -356,6 +378,7 @@ export function BoardViewport({ store, snap }) {
       return;
     }
     if (snap.connection) {
+      if (event.pointerId !== snap.connection.pointerId) return;
       const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('.board-node');
       const targetId = hit?.dataset.id;
       store.previewConnection(event.clientX, event.clientY, targetId && targetId !== snap.connection.from ? targetId : null);
@@ -383,6 +406,7 @@ export function BoardViewport({ store, snap }) {
       return;
     }
     if (snap.connection) {
+      if (event.pointerId !== snap.connection.pointerId) return;
       const hit = document.elementFromPoint(event.clientX, event.clientY);
       const card = hit?.closest('.board-node');
       const onBoard = Boolean(hit?.closest('#board-viewport')) && !hit?.closest('.edge-group');

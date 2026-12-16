@@ -41,6 +41,7 @@ export function BoardNode({ card, intro, privacy = false, connectTarget = false,
   const props = {
     id: 'node-' + card.id,
     className: 'board-node ' + (card.account ? 'account-node' : 'compact-node') + (connectTarget ? ' is-connect-target' : ''),
+    'data-compatible': card.compatible || undefined,
     'data-type': card.type,
     'data-flow-intro': entryDelay === undefined ? undefined : '',
     'data-id': card.id,
@@ -98,7 +99,7 @@ function EdgeShape({ edge, intro, privacy, amountRef, bindEdge, onEdgeKeyDown, o
   const reduced = prefersReducedMotion();
   const groupProps = {
     id: 'edge-' + edge.id,
-    className: 'edge-group' + (edge.selected ? ' is-selected' : '') + (edge.linked ? ' is-linked' : ''),
+    className: 'edge-group' + (edge.moving ? ' is-moving' : '') + (edge.selected ? ' is-selected' : '') + (edge.linked ? ' is-linked' : ''),
     'data-id': edge.id,
     'data-flow-intro': entryDelay === undefined ? undefined : '',
     style: { '--flow-delay': entryDelay },
@@ -151,15 +152,16 @@ function EdgeShape({ edge, intro, privacy, amountRef, bindEdge, onEdgeKeyDown, o
   }, body);
 }
 
-export function BoardEdges({ edges, intro, previewPath, hoveredId, privacy = false, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
+export function BoardEdges({ edges, intro, previewPath, previewArrow, movingId, hoveredId, privacy = false, amountRef, bindEdge, onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown }) {
   return h('svg', { id: 'board-edges', 'aria-label': 'Collegamenti', xmlns: 'http://www.w3.org/2000/svg' },
     h(AnimatePresence, null, edges.map((edge) => h(EdgeShape, {
       key: edge.id,
-      edge: { ...edge, linked: Boolean(hoveredId && (edge.from === hoveredId || edge.to === hoveredId)) },
+      edge: { ...edge, moving: edge.id === movingId, linked: Boolean(hoveredId && (edge.from === hoveredId || edge.to === hoveredId)) },
       intro: introDelay(intro?.get(edge.from), intro?.size),
       privacy, amountRef, bindEdge,
       onEdgeKeyDown, onEdgeClick, onEdgeDoubleClick, onEdgePointerDown,
     }))),
+    previewArrow && h('polygon', { points: previewArrow, fill: 'var(--accent)', pointerEvents: 'none' }),
     previewPath && h('path', { className: 'board-edge is-drawing', d: previewPath }));
 }
 

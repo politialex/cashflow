@@ -2,8 +2,8 @@ import { validateTransferOverrides } from '../public/board-model.js';
 import { dateParts, readSchedule } from '../public/flow-calendar.js';
 import { sharedExpenseShareCents } from '../public/board-model.js';
 import {
-  WORLD, accountTypes, allowsTransferDates, applySignedFlow, canConnect, linkedFlowNode,
-  nodeIsAccount, nodeSize, parseDecimal, parseObservedMovements, providerName, signedFlow,
+  WORLD, accountTypes, allowsTransferDates, applySignedFlow, canReconnect, linkedFlowNode,
+  nodeSize, parseDecimal, parseObservedMovements, providerName, signedFlow,
   syncFlowTransfer, toCents, transferLabel,
 } from './board-geometry.js';
 
@@ -123,17 +123,24 @@ export function applyQuickEdit(board, target, fields) {
     } else {
       const editableDates = allowsTransferDates(current, board.nodes);
       const shared = board.nodes.find((node) => node.id === current.to && node.sharedExpense);
-      if (!editableDates && (current.schedule || shared)) return { unchanged: true };
+      const from = fields['quick-transfer-from'] ?? current.from;
+      const to = fields['quick-transfer-to'] ?? current.to;
+      const moved = from !== current.from || to !== current.to;
+      if (moved && !canReconnect(board, current, from, to)) {
+        read('quick-transfer-to', () => { throw new RangeError('Scegli due conti diversi.'); });
+      }
+      // An endpoint-only edit must not round values or rebuild a schedule.
+      const draft = editorDraft(board, target).fields;
+      const routeOnly = Object.keys(draft).every((key) =>
+        key === 'quick-transfer-from' || key === 'quick-transfer-to' || fields[key] === draft[key]);
+      if (routeOnly || (!editableDates && (current.schedule || shared))) {
+        if (!moved) return { unchanged: true };
+        return { board: { ...board, transfers: transfers.map((item) =>
+          item === current ? { ...current, from, to } : item) } };
+      }
       const mode = read('quick-transfer-mode');
       const frequency = read('quick-transfer-frequency');
       const value = read('quick-transfer-value', (raw) => parseDecimal(raw, 'Valore', 0, mode === 'fixed' ? 9_999_999.99 : 100));
-      const from = editableDates ? read('quick-transfer-from') : current.from;
-      const to = editableDates ? read('quick-transfer-to', (destination) => {
-        if (!canConnect(board, from, destination, target.id)) {
-          throw new RangeError('Scegli due conti diversi.');
-        }
-        return destination;
-      }) : current.to;
       updated = {
         ...current, from, to, mode, frequency,
         amountCents: mode === 'fixed' ? Math.round(value * 100) : 0,
@@ -249,7 +256,7 @@ export function editorDraft(board, target) {
     route: name(transfer.from) + ' → ' + name(transfer.to),
     editableDates: allowsTransferDates(transfer, board.nodes),
     linked: Boolean(!allowsTransferDates(transfer, board.nodes) && (transfer.schedule || shared)),
-    accounts: board.nodes.filter(nodeIsAccount).map((node) => ({ id: node.id, name: node.name })),
+
     fields: {
       'quick-transfer-label': transferLabel(transfer),
       'quick-transfer-mode': shared ? 'fixed' : transfer.mode,

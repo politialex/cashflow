@@ -195,10 +195,8 @@ try {
   const depositId = await depositEdge.getAttribute('data-id');
   const depositAmount = await depositEdge.locator('.edge-label').textContent();
   await depositEdge.press('Enter');
-  const endpoint = page.getByLabel('Conto di destinazione', { exact: true });
-  await endpoint.selectOption({ label: 'Conto principale' });
-  await page.locator('#close-quick-editor').click();
-  assert.equal(await endpoint.getAttribute('aria-invalid'), 'true');
+  const endpoint = page.getByLabel('Cambia arrivo', { exact: true });
+  assert.equal(await endpoint.locator('option').filter({ hasText: 'Conto principale' }).count(), 0);
   await endpoint.selectOption({ label: 'Contanti' });
   await page.locator('#close-quick-editor').click();
   const reconnected = page.getByRole('button', { name: /^Conto principale verso Contanti / });

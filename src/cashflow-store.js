@@ -5,7 +5,7 @@ import { isCurrencyDirty, validateScenarioName } from '../public/anchored-popove
 import { clampPanelHeight, initialPanel, panelReducer, resizeByKey } from '../public/sim-panel.js';
 import { EditError, applyQuickEdit, editorDraft } from './quick-edit.js';
 import {
-  GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, textPosition, canConnect, duplicateBoard,
+  GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, textPosition, canConnect, canReconnect, duplicateBoard,
   makeDemoBoard, makeFlowCopy, makeNode, makeTransfer, moveNodes, nodeSelection, nodeSize,
   parseDecimal, screenToWorld, selectionForMove, snap,
 } from './board-geometry.js';
@@ -651,13 +651,25 @@ export function createCashflowStore(session) {
   function previewConnection(clientX, clientY, targetId) {
     if (!state.connection) return;
     const point = worldFrom(clientX, clientY);
-    const accepted = targetId && canConnect(session.board, state.connection.from, targetId) ? targetId : null;
+    const valid = state.connection.targets?.has(targetId) ?? canConnect(session.board, state.connection.from, targetId);
+    const accepted = valid ? targetId : null;
     state.connection = { ...state.connection, point, targetId: accepted };
     publish();
   }
 
   function finishConnection(clientX, clientY, targetId, onBoard) {
     if (!state.connection) return;
+    const { transferId, endpoint, targets } = state.connection;
+    if (transferId) {
+      state.connection = null;
+      const transfer = session.board.transfers.find(({ id }) => id === transferId);
+      if (!transfer || !targets.has(targetId)) return publish();
+      const next = { ...transfer, [endpoint]: targetId };
+      if (!canReconnect(session.board, transfer, next.from, next.to)) return publish();
+      const transfers = session.board.transfers.map((item) => item === transfer ? next : item);
+      commit({ ...session.board, transfers }, { kind: 'transfer', id: transferId }, 'Collegamento aggiornato.');
+      return;
+    }
     const origin = session.board.nodes.find(({ id }) => id === state.connection.from);
     state.connection = null;
     setConnectMode(false);
@@ -1069,6 +1081,16 @@ export function createCashflowStore(session) {
     updateNodeDrag,
     endNodeDrag,
     cancelGesture,
+    beginReconnect(transferId, endpoint, event) {
+      const transfer = session.board.transfers.find(({ id }) => id === transferId);
+      if (!transfer || drag || state.connection || session.readOnly) return;
+      const fixed = endpoint === 'from' ? transfer.to : transfer.from;
+      const targets = new Set(session.board.nodes.filter(({ id }) => id !== transfer[endpoint]
+        && canReconnect(session.board, transfer, endpoint === 'from' ? id : fixed, endpoint === 'to' ? id : fixed))
+        .map(({ id }) => id));
+      state.connection = { transferId, endpoint, targets, pointerId: event.pointerId };
+      previewConnection(event.clientX, event.clientY, null);
+    },
     beginConnection,
     previewConnection,
     finishConnection,

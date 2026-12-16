@@ -47,6 +47,13 @@ export function CashflowApp({ store, session }) {
     const onKey = (event) => {
       const current = store.getSnapshot();
       if (!matchMedia('(min-width: 1024px)').matches) return;
+      if (current.connection?.transferId) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          store.cancelGesture();
+        }
+        return;
+      }
       if (current.editor || current.newNode || current.backupOpen || current.currencyOpen || current.scenarioEditor || current.canvas.open) return;
       if (event.target.matches('input, select, textarea')) return;
       if (store.dragging?.kind === 'node' && event.key !== 'Escape') return;
