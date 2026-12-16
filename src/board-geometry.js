@@ -53,7 +53,11 @@ export function parseDecimal(raw, label, minimum, maximum, digits = 2) {
 }
 
 export function toCents(raw, label, signed = false) {
-  return Math.round(parseDecimal(raw, label, signed ? -9_999_999.99 : 0, 9_999_999.99) * 100);
+  // A lone group such as 1.234 could also be a decimal with too many digits.
+  const text = String(raw ?? '').trim().replace(/\s*€$/, '');
+  const grouped = /^[+-]?[1-9]\d{0,2}(?:\.\d{3})+,\d{1,2}$/.test(text);
+  const amount = grouped ? text.replaceAll('.', '') : text;
+  return Math.round(parseDecimal(amount, label, signed ? -9_999_999.99 : 0, 9_999_999.99) * 100);
 }
 
 export function applySignedFlow(target, cents) {
