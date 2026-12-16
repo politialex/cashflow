@@ -4,7 +4,7 @@ import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState,
 import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID, textPosition } from '../board-geometry.js';
 import { flowOrder } from '../../public/board-model.js';
-import { prefersReducedMotion } from '../motion-tokens.js';
+import { duration, prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
 
@@ -54,6 +54,48 @@ function edgeAtPointer({ clientX, clientY }) {
   return best;
 }
 
+// Consume the one-render connection marker once. Saving and focus changes can
+// publish again while the same stroke is travelling.
+function useConnectionFeedback(snap, month, cards, gesturing) {
+  const context = [snap.activeId, snap.privacy, snap.currencyCode, snap.currencyRate,
+    snap.canvas.open, snap.canvas.start, snap.canvas.index, snap.projectionStart].join('|');
+  const previous = useRef(null);
+  const sequence = useRef(0);
+  const [feedback, setFeedback] = useState(null);
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { board: snap.board, context, month, cards };
+    if (!last || last.board === snap.board || !snap.enterEdges.size || last.context !== context || gesturing) return;
+    const link = snap.board.transfers.find(({ id }) => snap.enterEdges.has(id));
+    if (!link) return;
+    const changed = new Map();
+    if (!snap.privacy) {
+      const oldBalances = new Map(last.month.nodes.map((node) => [node.id, node.balance]));
+      const oldLabels = new Map(last.cards.filter((card) => card.account).map((card) => [card.id, card.balance]));
+      for (const node of month.nodes) {
+        if (oldLabels.has(node.id) && oldBalances.get(node.id) !== node.balance) {
+          changed.set(node.id, oldLabels.get(node.id));
+        }
+      }
+    }
+    setFeedback({ context, board: snap.board, link, changed, key: ++sequence.current, reduced: prefersReducedMotion() });
+  });
+  const active = feedback && feedback.context === context && feedback.board === snap.board && !gesturing;
+  useLayoutEffect(() => {
+    if (!feedback) return;
+    const clear = () => setFeedback(null);
+    if (!active) return clear();
+    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    preference.addEventListener('change', clear);
+    const timeout = setTimeout(clear, (duration.fast + 2 * duration.slow + duration.base) * 1000);
+    return () => {
+      clearTimeout(timeout);
+      preference.removeEventListener('change', clear);
+    };
+  }, [feedback, active]);
+  return active ? feedback : null;
+}
+
 const BoardScene = memo(function BoardScene({ store, snap, viewportRef, edgePress, intro }) {
   const [hoveredId, setHoveredId] = useState(null);
   const board = snap.board;
@@ -70,6 +112,13 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, edgePres
     projected: Boolean(projection.projection), positions, enteringNodes: snap.enterNodes,
     settle, settleToken: snap.settleToken,
   }) : [];
+  const feedback = useConnectionFeedback(snap, month, cards, gesturing);
+  if (feedback) {
+    for (const card of cards) {
+      if (card.id === feedback.link.to) card.arrival = feedback;
+      if (!snap.privacy && feedback.changed.has(card.id)) card.receipt = feedback;
+    }
+  }
   const cardRanks = intro ? intro.ranks : null;
   const edgeModel = describeEdges({
     board, month, selection: snap.selection, money, positions,
@@ -86,6 +135,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, edgePres
   return h('div', { className: 'board-scene' },
     h(BoardEdges, {
       edges: edgeModel.edges,
+      feedback,
       intro: cardRanks,
       previewPath: edgeModel.previewPath,
       previewArrow: edgeModel.previewArrow,
