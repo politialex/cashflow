@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
-import { GRID, WORLD } from '../board-geometry.js';
+import { GRID, textPosition } from '../board-geometry.js';
 import { flowOrder } from '../../public/board-model.js';
 import { prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
@@ -447,10 +447,6 @@ export function BoardViewport({ store, snap }) {
     h(EmptyState, { title: 'Costruisci il tuo flusso', description: 'Doppio click qui oppure usa Aggiungi.' })));
 }
 
-function textPosition(x, y) {
-  return { x: Math.max(0, Math.min(x, WORLD.width - 320)), y: Math.max(0, Math.min(y, WORLD.height - 84)) };
-}
-
 function BoardText({ note, store }) {
   const drag = useRef(null);
   const moved = useRef(false);
@@ -547,9 +543,13 @@ function TextEditor({ note, store }) {
   const active = key => draft[key] ?? (key === 'bold' && draft.style !== 'body');
   function keys(event) {
     event.stopPropagation();
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') return palette ? setPalette(false) : close();
     if (event.ctrlKey || event.metaKey) {
-      if (event.key === 'Enter') return save();
+      if (event.key === 'Enter' || event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        return save();
+      }
       const mark = marks.find(([, , letter]) => letter === event.key.toUpperCase());
       if (mark) {
         event.preventDefault();
@@ -560,7 +560,7 @@ function TextEditor({ note, store }) {
   const stop = event => event.stopPropagation();
   return <>
     <textarea ref={input} className={'board-text text-' + draft.style} rows={1}
-      style={noteStyle(draft)} aria-label="Testo" placeholder="Scrivi…" maxLength={1000}
+      style={noteStyle(draft)} aria-label="Testo" placeholder="Scrivi…" aria-keyshortcuts="Control+Enter Meta+Enter Control+S Meta+S" maxLength={1000}
       value={draft.text} onChange={event => change({ text: event.target.value })}
       onPointerDown={stop} onDoubleClick={stop} onKeyDown={keys} />
     {createPortal(<div ref={bar} className="text-tools" role="group" aria-label="Formato testo"
@@ -584,7 +584,7 @@ function TextEditor({ note, store }) {
         <option value="left">Sinistra</option><option value="center">Centro</option><option value="right">Destra</option>
       </select>
       {note.id && <button aria-label="Elimina" title="Elimina" onClick={() => store.saveText(note, true)}>×</button>}
-      <button aria-label="Salva" title="Salva" onClick={save}>✓</button>
+      <button aria-label="Salva" title="Salva (Ctrl/⌘ + Invio)" onClick={save}>✓</button>
       {palette && <div className="text-colors">
         {Object.entries(textColors).map(([color, label]) => <button key={color} title={label} aria-label={label}
           aria-pressed={color === (draft.color ?? (draft.style === 'body' ? 'muted' : 'text'))}

@@ -18,7 +18,14 @@ export const snap = (value) => Math.round(value / GRID) * GRID;
 export const newId = () => crypto.randomUUID();
 
 export function boundPosition(type, x, y, snapToGrid = false) {
-  const { width, height } = nodeSize({ type });
+  return boundBox(nodeSize({ type }), x, y, snapToGrid);
+}
+
+export function textPosition(x, y) {
+  return boundBox({ width: 320, height: 84 }, x, y, true);
+}
+
+function boundBox({ width, height }, x, y, snapToGrid) {
   const limit = (value, max) => Math.max(0, Math.min(
     snapToGrid ? snap(value) : value,
     snapToGrid ? Math.floor(max / GRID) * GRID : max,
