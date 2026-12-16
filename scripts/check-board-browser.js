@@ -383,7 +383,9 @@ try {
   assert.equal(await observedMovements.inputValue(), movements.replace('+50,00', '50,00'));
   const forecastAtSnapshot = page.locator('#quick-reconciliation-forecast');
   await forecastAtSnapshot.waitFor();
-  assert.equal(await forecastAtSnapshot.textContent(), forecast);
+  const datedAmount = await forecastAtSnapshot.textContent();
+  assert.doesNotMatch(datedAmount, /\/[my]/);
+  assert.equal(forecast, datedAmount + '/m');
   assert.match(await page.locator('#quick-reconciliation-difference').textContent(), /84,56/);
   await page.locator('#quick-observed-date').fill('2026-05-15');
   await page.locator('#quick-observed-date').dispatchEvent('change');
