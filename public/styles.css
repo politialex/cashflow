@@ -1226,3 +1226,22 @@ textarea.board-text {
 .quick-heading h2 { min-width: 0; overflow-wrap: anywhere; }
 .quick-heading > .icon-button { flex: none; }
 #quick-form :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+
+.conflict-notice {
+  position: fixed;
+  z-index: 9;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(660px, 90vw);
+  padding: 12px 16px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+.conflict-notice button { flex: none; }

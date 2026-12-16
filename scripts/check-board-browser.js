@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { checkFlowUI } from './check-flow-ui.js';
 import { checkDuplicateFlows } from './check-duplicate-flows.js';
 import { checkParallelTransfers } from './check-parallel-transfers.js';
@@ -20,6 +21,7 @@ try {
     once(server, 'exit').then(([code]) => { throw new Error('Cashflow server exited: ' + code); }),
   ]);
   browser = await chromium.launch();
+  await checkTabConflict(browser, 'http://127.0.0.1:' + port);
   await checkParallelTransfers(browser, 'http://127.0.0.1:' + port);
   await checkDuplicateFlows(browser, 'http://127.0.0.1:' + port);
   await checkFlowUI(browser, 'http://127.0.0.1:' + port);
@@ -733,4 +735,48 @@ try {
 } finally {
   await browser?.close();
   server.kill();
+}
+
+async function checkTabConflict(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  context.setDefaultTimeout(8000);
+  try {
+    const first = await context.newPage();
+    await first.goto(url);
+    await first.getByRole('tab', { name: 'Demo', exact: true }).click();
+    const card = (page) => page.locator('.board-node').first();
+    const position = (page) => card(page).evaluate((node) => parseFloat(node.style.left));
+    await card(first).waitFor();
+    const second = await context.newPage();
+    await second.goto(url);
+    const start = await position(second);
+    await card(first).press('ArrowRight');
+    await first.locator('#storage-state').getByText('Salvato nel browser').waitFor();
+    const saved = await position(first);
+    assert.notEqual(saved, start);
+
+    await card(second).press('ArrowLeft');
+    const notice = second.locator('.conflict-notice');
+    await notice.waitFor();
+    assert.match(await notice.innerText(), /altra scheda/);
+    await card(second).press('ArrowLeft');
+    const local = await position(second);
+    assert.notEqual(local, saved);
+    const download = second.waitForEvent('download');
+    await notice.getByRole('button', { name: 'Scarica copia' }).press('Enter');
+    const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+    const id = await card(second).getAttribute('data-id');
+    assert.equal(backup.board.nodes.find((node) => node.id === id).x, local);
+    await first.reload();
+    assert.equal(await position(first), saved);
+    const dialog = second.waitForEvent('dialog');
+    await second.close({ runBeforeUnload: true });
+    const warning = await dialog;
+    assert.equal(warning.type(), 'beforeunload');
+    await warning.dismiss();
+    assert.equal(await position(second), local);
+    await notice.waitFor();
+  } finally {
+    await context.close();
+  }
 }

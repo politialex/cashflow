@@ -104,9 +104,11 @@ function transact(database, mode, run) {
   });
 }
 
+export class ScenarioConflictError extends Error {}
+
 function assertRevision(record, expectedRevision) {
   if (record?.savedAt !== expectedRevision) {
-    throw new Error('Gli scenari sono cambiati in un’altra scheda. Ricarica la pagina.');
+    throw new ScenarioConflictError('Gli scenari sono cambiati in un’altra scheda. Operazione non salvata.');
   }
 }
 
