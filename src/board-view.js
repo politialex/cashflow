@@ -83,9 +83,10 @@ export function describeEdges({ board, month, selection, money, positions, previ
     const lane = group.index++ - (group.count - 1) / 2;
     const spacing = Math.min(20, 52 / Math.max(1, group.count - 1));
     const offset = lane * spacing;
+    const start = connectionAnchor(from, fromSide, offset);
+    const end = connectionAnchor(to, toSide, offset);
     const geometry = flowArrowGeometry(
-      connectionAnchor(from, fromSide, offset),
-      connectionAnchor(to, toSide, offset),
+      start, end,
       fromSide, lane * (44 - spacing) / .75,
     );
     const name = transferLabel(transfer);
@@ -107,10 +108,17 @@ export function describeEdges({ board, month, selection, money, positions, previ
       caption: name.length > 23 ? name.slice(0, 22) + '…' : name,
       selected: selection?.kind === 'transfer' && selection.id === transfer.id,
       entering: Boolean(enteringEdges?.has(transfer.id)),
-      ...geometry,
+      ...geometry, start, end, fromSide, toSide,
       label,
     };
   });
+  if (preview?.transferId) {
+    const edge = edges.find(({ id }) => id === preview.transferId);
+    if (!edge) return { edges, previewPath: null };
+    const tail = preview.endpoint === 'from';
+    const curve = flowArrowGeometry(tail ? preview.point : edge.start, tail ? edge.end : preview.point, edge.fromSide);
+    return { edges, previewPath: curve.strokePath, previewArrow: curve.arrowPoints };
+  }
   const previewPath = preview
     ? edgePath(connectionAnchor(nodeById.get(preview.from), preview.side), preview.point, preview.side)
     : null;

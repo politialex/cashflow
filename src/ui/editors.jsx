@@ -1,3 +1,4 @@
+import { canReconnect } from '../board-geometry.js';
 import { autoUpdate } from '@floating-ui/dom';
 import { Fragment, createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -268,18 +269,23 @@ export function QuickEditor({ store, snap }) {
   h('div', { id: 'quick-transfer-fields', hidden: node },
     h('p', { id: 'quick-transfer-route', className: 'connection-summary' }, editor.route),
     editor.editableDates && field('quick-transfer-label', 'Nome del movimento (facoltativo)', { name: 'transferLabel', maxLength: 60 }),
-    h('fieldset', { id: 'quick-transfer-endpoints', hidden: !editor.editableDates },
+    !node && h('fieldset', { id: 'quick-transfer-endpoints' },
       h('legend', null, 'Estremi del collegamento'),
-      h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-from' }, 'Conto di origine'),
-        h('select', { id: 'quick-transfer-from', name: 'transferFrom', value: fields['quick-transfer-from'] ?? '', onChange: (event) => setField('quick-transfer-from', event.target.value) },
-          (editor.accounts ?? []).map((accountNode) => h('option', { key: accountNode.id, value: accountNode.id }, accountNode.name)))),
-      h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-to' }, 'Conto di destinazione'),
-        h('select', {
-          id: 'quick-transfer-to', name: 'transferTo', value: fields['quick-transfer-to'] ?? '',
-          'aria-invalid': invalid === 'quick-transfer-to' || undefined,
-          'aria-describedby': invalid === 'quick-transfer-to' ? 'quick-error' : undefined,
-          onChange: (event) => setField('quick-transfer-to', event.target.value),
-        }, (editor.accounts ?? []).map((accountNode) => h('option', { key: accountNode.id, value: accountNode.id }, accountNode.name))))),
+      ['from', 'to'].map((end) => {
+        const id = 'quick-transfer-' + end;
+        const transfer = snap.board.transfers.find((item) => item.id === editor.id);
+        const choices = snap.board.nodes.filter((item) => transfer && canReconnect(snap.board, transfer,
+          end === 'from' ? item.id : fields['quick-transfer-from'],
+          end === 'to' ? item.id : fields['quick-transfer-to']));
+        return h('div', { key: end, className: 'field' },
+          h('label', { htmlFor: id }, end === 'from' ? 'Cambia partenza' : 'Cambia arrivo'),
+          h('select', {
+            id, name: end === 'from' ? 'transferFrom' : 'transferTo', value: fields[id],
+            disabled: choices.length < 2, 'aria-invalid': invalid === id || undefined,
+            'aria-describedby': invalid === id ? 'quick-error' : undefined,
+            onChange: (event) => setField(id, event.target.value),
+          }, choices.map((item) => h('option', { key: item.id, value: item.id }, item.name))));
+      })),
     h('p', { id: 'quick-linked-flow', className: 'field-help', hidden: !editor.linked }, 'Importo e cadenza seguono il nodo collegato. Modificali nel nodo.'),
     h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-mode' }, 'Movimento'),
       h('select', { id: 'quick-transfer-mode', name: 'mode', value: transferMode ?? 'fixed', disabled: editor.linked, onChange: (event) => setField('quick-transfer-mode', event.target.value) },

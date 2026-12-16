@@ -1226,3 +1226,25 @@ textarea.board-text {
 .quick-heading h2 { min-width: 0; overflow-wrap: anywhere; }
 .quick-heading > .icon-button { flex: none; }
 #quick-form :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+
+.edge-group.is-moving { opacity: .25; }
+.edge-grip {
+  position: absolute;
+  z-index: 4;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: var(--canvas);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+.edge-grip::before { content: ""; position: absolute; inset: -8px; }
+.edge-grip.left { margin-left: -16px; }
+.edge-grip.right { margin-left: 16px; }
+.edge-grip.top { margin-top: -16px; }
+.edge-grip.bottom { margin-top: 16px; }
+.edge-grip.active { background: var(--accent); pointer-events: none; }
+.board-node[data-compatible] { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.board-node[data-compatible].is-connect-target { outline-style: solid; }

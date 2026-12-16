@@ -144,6 +144,20 @@ export function canConnect(board, from, to, exceptId) {
     transfer.id !== exceptId && transfer.from === from && transfer.to === to);
 }
 
+// Keep the role of each endpoint and any schedule owned by a linked flow.
+export function canReconnect(board, transfer, from, to) {
+  if (!canConnect(board, from, to, transfer.id)) return false;
+  const node = (id) => board.nodes.find((item) => item.id === id);
+  return ['from', 'to'].every((end) => {
+    const original = node(transfer[end]);
+    const next = node(end === 'from' ? from : to);
+    if (original === next) return true;
+    if (nodeIsAccount(original)) return nodeIsAccount(next);
+    return original.type === next.type && !original.sharedExpense && !next.sharedExpense
+      && !original.schedule && !next.schedule;
+  });
+}
+
 export function transferLabel(transfer) {
   return typeof transfer?.label === 'string' ? transfer.label.trim().slice(0, 60) : '';
 }
