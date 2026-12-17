@@ -2,9 +2,9 @@
 
 La pagina `?feedback` funziona solo come bozza in memoria. Confermare copia il testo negli appunti. La pagina non inizializza la board e non apre servizi esterni.
 
-## Prima opzione da verificare
+## Limiti del piano Free
 
-[Linear Email intake](https://linear.app/docs/creating-issues) permette di ricevere posta da esterni tramite un modello di team. Prima di abilitarlo verificare che sia disponibile su Free e che il modello BIT fissi progetto Cashflow Studio e stato Triage, senza assegnatario, regole AI o notifiche indesiderate. Non esporre sul sito un indirizzo di ingresso riservato. La posta rivela il mittente e può includere firme e allegati. Un eventuale passaggio al client di posta richiede avviso e conferma espliciti e non prova la consegna.
+[Linear Email intake](https://linear.app/docs/creating-issues) permette di ricevere posta da esterni tramite un modello di team. Il [confronto dei piani](https://linear.app/pricing) esclude Email intake da Free e Basic. I [Web Forms](https://linear.app/docs/linear-asks-web-forms) richiedono Enterprise. Con un piano compatibile servirebbe un modello BIT che fissi progetto Cashflow Studio e stato Triage, senza assegnatario, regole AI o notifiche indesiderate. Non esporre sul sito un indirizzo di ingresso riservato. La posta rivela il mittente e può includere firme e allegati. Un eventuale passaggio al client di posta richiede avviso e conferma espliciti e non prova la consegna.
 
 ## Contratto alternativo da validare prima di attivare l’invio
 
