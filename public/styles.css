@@ -1279,3 +1279,4 @@ body > .feedback-page { visibility: visible; height: 100dvh; overflow: auto; bac
 .feedback-page :is(input, select, textarea, button) { min-height: 44px; font-size: 16px; }
 .feedback-page textarea { resize: vertical; }
 .feedback-page button { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.feedback-page fieldset { display: grid; gap: 12px; border: 0; padding: 0; min-width: 0; }
