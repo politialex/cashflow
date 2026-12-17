@@ -101,9 +101,9 @@ export function BoardHeader({ store, snap, session }) {
   const active = snap.scenarios.scenarios.find((item) => item.id === snap.scenarios.activeId);
   const optionsLabel = 'Azioni per ' + (active?.name ?? 'scenario');
   return h('header', { id: 'board-header', className: 'site-header' },
-    h('div', { className: 'brand-links' }, h('a', { className: 'brand', href: '#board-viewport', 'aria-label': 'Cashflow Studio' },
+    h('a', { className: 'brand', href: '#board-viewport', 'aria-label': 'Cashflow Studio' },
       h('span', { className: 'brand-mark', 'aria-hidden': true }, h('i'), h('i'), h('i')),
-      h('span', null, 'Cashflow ', h('span', null, 'Studio'))), h(FeedbackLink)),
+      h('span', null, 'Cashflow ', h('span', null, 'Studio'))),
     h('span', {
       id: 'storage-state', className: 'save-mark', role: 'status',
       'data-save': snap.saveStatus === 'Salvato nel browser' ? 'ok' : snap.saveStatus === 'Salvataggio…' || !snap.ready ? 'pending' : 'attention',
@@ -187,6 +187,7 @@ export function BoardHeader({ store, snap, session }) {
           else store.openScenarioEditor('create', event.currentTarget);
         },
       }, h(Icon, { name: 'plus' }))),
+    h(FeedbackLink),
     h('div', {
       id: 'scenario-actions', ref: actionsRef, popover: 'auto', role: 'group', 'aria-label': 'Azioni per lo scenario',
     },

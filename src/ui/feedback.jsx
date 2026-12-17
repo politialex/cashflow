@@ -1,9 +1,16 @@
 import { useRef, useState } from 'react';
 
+import { TapButton } from './press.jsx';
+
 export function FeedbackLink() {
-  return <a className="feedback-link" href="?feedback" target="_blank" rel="noopener noreferrer">
-    Invia feedback<span className="visually-hidden"> (nuova scheda)</span>
-  </a>;
+  return <TapButton type="button" className="icon-button feedback-link"
+    aria-label="Invia feedback" title="Invia feedback"
+    onClick={event => {
+      event.currentTarget.focus({ preventScroll: true });
+      window.open('?feedback', '_blank', 'noopener,noreferrer');
+    }}>
+    <span className="cf-icon cf-icon-message-circle" aria-hidden="true" />
+  </TapButton>;
 }
 
 export function Feedback() {

@@ -18,7 +18,12 @@ export async function checkFeedback(browser, url) {
       }, width === 375);
       await page.goto(url);
       await page.locator('#root:not([inert]) .feedback-link:visible, #desktop-required .feedback-link:visible').waitFor();
-      const link = page.locator('.feedback-link:visible');
+      const link = page.getByRole('button', { name: 'Invia feedback', exact: true });
+      assert.equal(await link.count(), 1);
+      assert.equal(await link.getAttribute('title'), 'Invia feedback');
+      const box = await link.boundingBox();
+      assert.ok(box.y < 40 && box.x + box.width <= width && box.x > width - 90);
+      assert.ok(await link.locator('.cf-icon-message-circle').isVisible());
       const popup = page.waitForEvent('popup', { timeout: 5000 });
       if (width === 375) await link.click();
       else await link.press('Enter');
@@ -46,6 +51,8 @@ export async function checkFeedback(browser, url) {
       assert.equal(await form.locator('[readonly]').count(), 0);
       assert.equal(await form.evaluate(() => globalThis.document.body.scrollWidth <= globalThis.innerWidth), true);
       assert.deepEqual(requests, []);
+      await form.close();
+      assert.ok(await link.evaluate(button => button === button.ownerDocument.activeElement));
     } finally {
       await context.close();
     }
