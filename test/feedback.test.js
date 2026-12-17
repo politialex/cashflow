@@ -54,3 +54,15 @@ test('never confirm a wrong destination, GraphQL error or uncertain delivery', a
     assert.equal((await post(env, success, sample, id)).status, 409);
   }
 });
+
+test('accept the configured lowercase secret and fail closed without credentials', async () => {
+  const env = fixture();
+  delete env.LINEAR_KEY;
+  assert.equal((await post(env, success)).status, 503);
+  env.linear_key = 'synthetic';
+  const response = await post(env, (url, options) => {
+    assert.equal(options.headers.Authorization, 'synthetic');
+    return success();
+  });
+  assert.equal(response.status, 201);
+});

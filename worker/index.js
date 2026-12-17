@@ -25,15 +25,16 @@ async function readFeedback(request) {
 
 async function submit(request, env, upstream) {
   const id = request.headers.get('Idempotency-Key');
+  const linearKey = env.LINEAR_KEY || env.linear_key;
   const ip = request.headers.get('CF-Connecting-IP');
-  if (!ip || !env.LINEAR_KEY || !env.TEAM || !env.PROJECT || !env.TRIAGE || !env.DB) return 503;
+  if (!ip || !linearKey || !env.TEAM || !env.PROJECT || !env.TRIAGE || !env.DB) return 503;
   if (!/^application\/json$/i.test(request.headers.get('Content-Type'))
       || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)) return 400;
   const data = await readFeedback(request).catch(() => null);
   if (!data) return 400;
 
   const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', encoder.encode(env.LINEAR_KEY),
+  const key = await crypto.subtle.importKey('raw', encoder.encode(linearKey),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   async function fingerprint(value) {
     const bytes = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
@@ -62,7 +63,7 @@ async function submit(request, env, upstream) {
   };
   const result = await upstream('https://api.linear.app/graphql', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
-    headers: { Authorization: env.LINEAR_KEY, 'Content-Type': 'application/json' },
+    headers: { Authorization: linearKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: mutation, variables: { input } }),
   });
   if (!result.ok) return 502;
