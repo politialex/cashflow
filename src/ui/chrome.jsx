@@ -1,5 +1,6 @@
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { FeedbackLink } from './feedback.jsx';
 import { ScenarioTabs } from '../scenario-tabs.js';
 import { TapButton } from './press.jsx';
 import { RollingNumber } from './rolling-number.jsx';
@@ -100,9 +101,9 @@ export function BoardHeader({ store, snap, session }) {
   const active = snap.scenarios.scenarios.find((item) => item.id === snap.scenarios.activeId);
   const optionsLabel = 'Azioni per ' + (active?.name ?? 'scenario');
   return h('header', { id: 'board-header', className: 'site-header' },
-    h('a', { className: 'brand', href: '#board-viewport', 'aria-label': 'Cashflow Studio' },
+    h('div', { className: 'brand-links' }, h('a', { className: 'brand', href: '#board-viewport', 'aria-label': 'Cashflow Studio' },
       h('span', { className: 'brand-mark', 'aria-hidden': true }, h('i'), h('i'), h('i')),
-      h('span', null, 'Cashflow ', h('span', null, 'Studio'))),
+      h('span', null, 'Cashflow ', h('span', null, 'Studio'))), h(FeedbackLink)),
     h('span', {
       id: 'storage-state', className: 'save-mark', role: 'status',
       'data-save': snap.saveStatus === 'Salvato nel browser' ? 'ok' : snap.saveStatus === 'Salvataggio…' || !snap.ready ? 'pending' : 'attention',

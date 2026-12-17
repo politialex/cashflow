@@ -682,7 +682,7 @@ input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(
 #desktop-required { display: none; }
 
 @media (width < 1024px) {
-  body > :not(#desktop-required) { visibility: hidden; }
+  body > :not(#desktop-required, .feedback-page) { visibility: hidden; }
   #desktop-required {
     display: grid;
     place-items: center;
@@ -1267,3 +1267,15 @@ textarea.board-text {
 .flow-receipt-flash { position: absolute; inset: 0; pointer-events: none; background: var(--flow-balance-flash); border-radius: var(--radius-sm); }
 .edge-group[data-flow-confirmed] .board-edge { stroke: var(--accent); stroke-width: 3; }
 .edge-group[data-flow-confirmed] .edge-arrow { fill: var(--accent); }
+
+.brand-links { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.feedback-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-size: var(--font-sm); text-underline-offset: 4px; }
+body:has(.feedback-page) #desktop-required { display: none; }
+body > .feedback-page { visibility: visible; height: 100dvh; overflow: auto; background: var(--canvas); color: var(--text); }
+.feedback-page main { max-width: 36rem; margin: auto; padding: 32px 20px; }
+.feedback-page main, .feedback-page form, .feedback-page label { display: grid; gap: 12px; min-width: 0; }
+.feedback-page label { gap: 6px; }
+.feedback-page p { color: var(--muted); line-height: 1.5; }
+.feedback-page :is(input, select, textarea, button) { min-height: 44px; font-size: 16px; }
+.feedback-page textarea { resize: vertical; }
+.feedback-page button { background: var(--accent); color: var(--accent-ink); font-weight: 650; }

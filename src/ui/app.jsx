@@ -7,6 +7,7 @@ import { baseBoardMonth, canvasProjectionState, describeNodeList } from '../boar
 import { BoardHeader, BoardToolbar, MapControls, NodePanel } from './chrome.jsx';
 import { BackupPopover, CurrencyPopover, NewNodeDialog, QuickEditor, ScenarioEditor } from './editors.jsx';
 import { CanvasSimulation, SimulationButton, SimulationDock } from './simulation.jsx';
+import { FeedbackLink } from './feedback.jsx';
 import { BoardViewport } from './viewport.jsx';
 
 const theme = createTheme({
@@ -88,7 +89,7 @@ export function CashflowApp({ store, session }) {
   return h(MotionConfig, { reducedMotion: 'user' }, h(MantineProvider, { theme, forceColorScheme: 'dark', withCssVariables: false },
     createPortal(h(Surface, { className: 'desktop-required-card cf-desktop-message' },
       h('h2', { id: 'desktop-required-title' }, 'Apri Cashflow su uno schermo più grande'),
-      h('p', { id: 'desktop-required-help' }, 'La board richiede una finestra larga almeno 1024 pixel.')), document.getElementById('desktop-required')),
+      h('p', { id: 'desktop-required-help' }, 'La board richiede una finestra larga almeno 1024 pixel.'), h(FeedbackLink)), document.getElementById('desktop-required')),
     h('div', { id: 'cashflow-app' },
       h('a', { className: 'skip-link', href: '#board-viewport' }, 'Vai alla board'),
       h(BoardHeader, { store, snap, session }),
