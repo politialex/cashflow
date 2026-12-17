@@ -2,8 +2,8 @@ import { validateTransferOverrides } from '../public/board-model.js';
 import { dateParts, readSchedule } from '../public/flow-calendar.js';
 import { sharedExpenseShareCents } from '../public/board-model.js';
 import {
-  WORLD, accountTypes, allowsTransferDates, applySignedFlow, canConnect, linkedFlowNode,
-  nodeIsAccount, nodeSize, parseDecimal, parseObservedMovements, providerName, signedFlow,
+  WORLD, accountTypes, allowsTransferDates, applySignedFlow, canReconnect, linkedFlowNode,
+  nodeSize, parseDecimal, parseObservedMovements, providerName, signedFlow,
   syncFlowTransfer, toCents, transferLabel,
 } from './board-geometry.js';
 
@@ -43,6 +43,8 @@ export function applyQuickEdit(board, target, fields) {
       const provider = read('quick-provider').trim();
       const type = read('quick-type');
       const account = accountTypes.has(type);
+      const isFlow = ['source', 'expense'].includes(current.type) && ['source', 'expense'].includes(type);
+      const draft = isFlow ? editorDraft(board, target).fields : null;
       const readPosition = (axis, limit) => read('quick-position-' + axis, (value) => {
         if (String(value) === String(current[axis])) return current[axis];
         const position = Number(value);
@@ -65,39 +67,54 @@ export function applyQuickEdit(board, target, fields) {
       } else {
         flow = read('quick-flow', (value) => toCents(value, 'Flusso', true));
       }
-      updated = applySignedFlow({
-        ...current, name, type, x, y,
-        openingCents: account ? read('quick-opening', (value) => toCents(value, 'Saldo iniziale', true)) : 0,
-        annualRate: account ? read('quick-rate', (value) => parseDecimal(value, 'Rendimento', -100, 100, 4)) : 0,
-      }, flow);
-      const observedDate = fields['quick-observed-date'];
-      const observedBalance = fields['quick-observed-balance'];
-      if (account && (observedDate || String(observedBalance ?? '').trim())) {
-        const date = read('quick-observed-date', (value) => {
-          dateParts(value);
-          return value;
-        });
-        const balanceCents = read('quick-observed-balance', (value) => toCents(value, 'Saldo rilevato', true));
-        if (date !== current.balanceSnapshot?.date || balanceCents !== current.balanceSnapshot?.balanceCents) {
-          updated.balanceSnapshot = { date, balanceCents };
+      if (isFlow) {
+        if (!sharing && (fields['quick-flow'] !== draft['quick-flow'] || type !== current.type)) {
+          flow = Math.abs(flow) * (type === 'expense' ? -1 : 1);
         }
+        // Preserve hidden amounts and metadata, even in imported mixed flows.
+        updated = { ...current, name, type, x, y };
+        if (flow !== signedFlow(current) || type !== current.type) updated = applySignedFlow(updated, flow);
       } else {
-        delete updated.balanceSnapshot;
+        updated = applySignedFlow({
+          ...current, name, type, x, y,
+          openingCents: account ? read('quick-opening', (value) => toCents(value, 'Saldo iniziale', true)) : 0,
+          annualRate: account ? read('quick-rate', (value) => parseDecimal(value, 'Rendimento', -100, 100, 4)) : 0,
+        }, flow);
+        const observedDate = fields['quick-observed-date'];
+        const observedBalance = fields['quick-observed-balance'];
+        if (account && (observedDate || String(observedBalance ?? '').trim())) {
+          const date = read('quick-observed-date', (value) => {
+            dateParts(value);
+            return value;
+          });
+          const balanceCents = read('quick-observed-balance', (value) => toCents(value, 'Saldo rilevato', true));
+          if (date !== current.balanceSnapshot?.date || balanceCents !== current.balanceSnapshot?.balanceCents) {
+            updated.balanceSnapshot = { date, balanceCents };
+          }
+        } else {
+          delete updated.balanceSnapshot;
+        }
+        const movements = account ? read('quick-observed-movements', parseObservedMovements) : [];
+        if (!movements.length) delete updated.observedMovements;
+        else if (JSON.stringify(movements) !== JSON.stringify(current.observedMovements)) updated.observedMovements = movements;
       }
-      const movements = account ? read('quick-observed-movements', parseObservedMovements) : [];
-      if (!movements.length) delete updated.observedMovements;
-      else if (JSON.stringify(movements) !== JSON.stringify(current.observedMovements)) updated.observedMovements = movements;
       if (sharing !== current.sharedExpense) updated.sharedExpense = sharing;
       if (provider !== providerName(current)) updated.provider = provider;
       const scheduleMode = read('quick-schedule');
       let schedule;
-      if (scheduleMode) {
+      if (isFlow && ['quick-schedule', 'quick-schedule-start', 'quick-schedule-interval']
+        .every((key) => fields[key] === draft[key])) {
+        schedule = current.schedule;
+      } else if (isFlow && scheduleMode === 'annual' && !current.schedule?.startDate && !fields['quick-schedule-start']) {
+        schedule = { frequency: 'annual', anchor: 'simulation' };
+      } else if (scheduleMode) {
         const date = read('quick-schedule-start');
         if (!date) throw new RangeError('Seleziona la data del flusso.');
         let startDate = date;
-        if (date.length === 7) startDate = current.schedule?.startDate.startsWith(date) ? current.schedule.startDate : date + '-01';
+        if (date.length === 7) startDate = current.schedule?.startDate?.startsWith(date) ? current.schedule.startDate : date + '-01';
         const frequency = scheduleMode === 'installments' ? 'annual' : scheduleMode;
         schedule = { ...current.schedule, frequency, startDate };
+        delete schedule.anchor;
         if (scheduleMode === 'installments') schedule.annualDistribution = 'installments';
         else delete schedule.annualDistribution;
         if (scheduleMode === 'interval') schedule.intervalMonths = read('quick-schedule-interval', Number);
@@ -123,20 +140,28 @@ export function applyQuickEdit(board, target, fields) {
     } else {
       const editableDates = allowsTransferDates(current, board.nodes);
       const shared = board.nodes.find((node) => node.id === current.to && node.sharedExpense);
-      if (!editableDates && (current.schedule || shared)) return { unchanged: true };
+      const from = fields['quick-transfer-from'] ?? current.from;
+      const to = fields['quick-transfer-to'] ?? current.to;
+      const moved = from !== current.from || to !== current.to;
+      if (moved && !canReconnect(board, current, from, to)) {
+        read('quick-transfer-to', () => { throw new RangeError('Scegli due conti diversi.'); });
+      }
+      // An endpoint-only edit must not round values or rebuild a schedule.
+      const draft = editorDraft(board, target).fields;
+      const routeOnly = Object.keys(draft).every((key) =>
+        key === 'quick-transfer-from' || key === 'quick-transfer-to' || fields[key] === draft[key]);
+      if (routeOnly || (!editableDates && (current.schedule || shared))) {
+        if (!moved) return { unchanged: true };
+        return { board: { ...board, transfers: transfers.map((item) =>
+          item === current ? { ...current, from, to } : item) } };
+      }
       const mode = read('quick-transfer-mode');
       const frequency = read('quick-transfer-frequency');
-      const value = read('quick-transfer-value', (raw) => parseDecimal(raw, 'Valore', 0, mode === 'fixed' ? 9_999_999.99 : 100));
-      const from = editableDates ? read('quick-transfer-from') : current.from;
-      const to = editableDates ? read('quick-transfer-to', (destination) => {
-        if (!canConnect(board, from, destination, target.id)) {
-          throw new RangeError('Scegli due conti diversi.');
-        }
-        return destination;
-      }) : current.to;
+      const value = read('quick-transfer-value', (raw) =>
+        mode === 'fixed' ? toCents(raw, 'Valore') : parseDecimal(raw, 'Valore', 0, 100));
       updated = {
         ...current, from, to, mode, frequency,
-        amountCents: mode === 'fixed' ? Math.round(value * 100) : 0,
+        amountCents: mode === 'fixed' ? value : 0,
         percent: mode === 'percent' ? value : 0,
       };
       if (editableDates) {
@@ -217,6 +242,7 @@ export function editorDraft(board, target) {
       kind: 'node',
       title: 'Modifica ' + node.name,
       canDuplicate: ['source', 'expense'].includes(node.type),
+      typeLocked: Boolean(node.sharedExpense || board.transfers.some((link) => link.from === node.id || link.to === node.id)),
       fields: {
         'quick-name': node.name,
         'quick-provider': providerName(node),
@@ -249,7 +275,7 @@ export function editorDraft(board, target) {
     route: name(transfer.from) + ' → ' + name(transfer.to),
     editableDates: allowsTransferDates(transfer, board.nodes),
     linked: Boolean(!allowsTransferDates(transfer, board.nodes) && (transfer.schedule || shared)),
-    accounts: board.nodes.filter(nodeIsAccount).map((node) => ({ id: node.id, name: node.name })),
+
     fields: {
       'quick-transfer-label': transferLabel(transfer),
       'quick-transfer-mode': shared ? 'fixed' : transfer.mode,

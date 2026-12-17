@@ -53,7 +53,11 @@ export function parseDecimal(raw, label, minimum, maximum, digits = 2) {
 }
 
 export function toCents(raw, label, signed = false) {
-  return Math.round(parseDecimal(raw, label, signed ? -9_999_999.99 : 0, 9_999_999.99) * 100);
+  // A lone group such as 1.234 could also be a decimal with too many digits.
+  const text = String(raw ?? '').trim().replace(/\s*€$/, '');
+  const grouped = /^[+-]?[1-9]\d{0,2}(?:\.\d{3})+,\d{1,2}$/.test(text);
+  const amount = grouped ? text.replaceAll('.', '') : text;
+  return Math.round(parseDecimal(amount, label, signed ? -9_999_999.99 : 0, 9_999_999.99) * 100);
 }
 
 export function applySignedFlow(target, cents) {
@@ -142,6 +146,20 @@ export function canConnect(board, from, to, exceptId) {
   if (nodeIsAccount(source) && nodeIsAccount(target)) return true;
   return !board.transfers.some((transfer) =>
     transfer.id !== exceptId && transfer.from === from && transfer.to === to);
+}
+
+// Keep the role of each endpoint and any schedule owned by a linked flow.
+export function canReconnect(board, transfer, from, to) {
+  if (!canConnect(board, from, to, transfer.id)) return false;
+  const node = (id) => board.nodes.find((item) => item.id === id);
+  return ['from', 'to'].every((end) => {
+    const original = node(transfer[end]);
+    const next = node(end === 'from' ? from : to);
+    if (original === next) return true;
+    if (nodeIsAccount(original)) return nodeIsAccount(next);
+    return original.type === next.type && !original.sharedExpense && !next.sharedExpense
+      && !original.schedule && !next.schedule;
+  });
 }
 
 export function transferLabel(transfer) {

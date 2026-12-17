@@ -1,3 +1,6 @@
+import { checkConnectionMotion } from './check-connection-motion.js';
+import { checkCompactFlows } from './check-compact-flows.js';
+import { checkEdgeThirds } from './check-edge-thirds.js';
 import { readFile } from 'node:fs/promises';
 import { checkFlowUI } from './check-flow-ui.js';
 import { checkDuplicateFlows } from './check-duplicate-flows.js';
@@ -21,6 +24,9 @@ try {
     once(server, 'exit').then(([code]) => { throw new Error('Cashflow server exited: ' + code); }),
   ]);
   browser = await chromium.launch();
+  await checkConnectionMotion(browser, 'http://127.0.0.1:' + port);
+  await checkCompactFlows(browser, 'http://127.0.0.1:' + port);
+  await checkEdgeThirds(browser, 'http://127.0.0.1:' + port);
   await checkTabConflict(browser, 'http://127.0.0.1:' + port);
   await checkParallelTransfers(browser, 'http://127.0.0.1:' + port);
   await checkDuplicateFlows(browser, 'http://127.0.0.1:' + port);
@@ -180,6 +186,10 @@ try {
 
   await movedCard.dblclick();
   await audit('#quick-editor');
+  if (await page.locator('#flow-options').count()) {
+    await page.keyboard.press('Escape');
+    await movedCard.press('Alt+Enter');
+  }
   await page.getByText('Posizione sulla board', { exact: true }).click();
   const horizontal = page.getByRole('spinbutton', { name: 'Posizione orizzontale (px)' });
   const savePosition = page.getByRole('button', { name: 'Salva modifiche' });
@@ -197,10 +207,8 @@ try {
   const depositId = await depositEdge.getAttribute('data-id');
   const depositAmount = await depositEdge.locator('.edge-label').textContent();
   await depositEdge.press('Enter');
-  const endpoint = page.getByLabel('Conto di destinazione', { exact: true });
-  await endpoint.selectOption({ label: 'Conto principale' });
-  await page.locator('#close-quick-editor').click();
-  assert.equal(await endpoint.getAttribute('aria-invalid'), 'true');
+  const endpoint = page.getByLabel('Cambia arrivo', { exact: true });
+  assert.equal(await endpoint.locator('option').filter({ hasText: 'Conto principale' }).count(), 0);
   await endpoint.selectOption({ label: 'Contanti' });
   await page.locator('#close-quick-editor').click();
   const reconnected = page.getByRole('button', { name: /^Conto principale verso Contanti / });
@@ -279,8 +287,8 @@ try {
   const picker = page.getByRole('dialog', { name: 'Mese di arrivo' });
   const year = picker.locator('strong');
   const currentYear = 2026;
-  assert.equal(await page.locator('time#canvas-sim-start').getAttribute('datetime'), '2026-06');
-  assert.equal(await page.locator('#canvas-sim-start-picker').count(), 0);
+  assert.equal(await page.locator('#canvas-sim-start').inputValue(), '2026-06');
+  assert.equal(await page.locator('#canvas-sim-start-picker').count(), 1);
   assert.equal(await arrival.evaluate((element) => element === element.ownerDocument.activeElement), true);
   await arrival.press('Enter');
   await picker.waitFor();
@@ -379,7 +387,9 @@ try {
   assert.equal(await observedMovements.inputValue(), movements.replace('+50,00', '50,00'));
   const forecastAtSnapshot = page.locator('#quick-reconciliation-forecast');
   await forecastAtSnapshot.waitFor();
-  assert.equal(await forecastAtSnapshot.textContent(), forecast);
+  const datedAmount = await forecastAtSnapshot.textContent();
+  assert.doesNotMatch(datedAmount, /\/[my]/);
+  assert.equal(forecast, datedAmount + '/m');
   assert.match(await page.locator('#quick-reconciliation-difference').textContent(), /84,56/);
   await page.locator('#quick-observed-date').fill('2026-05-15');
   await page.locator('#quick-observed-date').dispatchEvent('change');

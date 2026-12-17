@@ -4,7 +4,7 @@ import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState,
 import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID, textPosition } from '../board-geometry.js';
 import { flowOrder } from '../../public/board-model.js';
-import { prefersReducedMotion } from '../motion-tokens.js';
+import { duration, prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
 
@@ -20,7 +20,83 @@ function useDocumentTheme() {
   );
 }
 
-const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro }) {
+// Measure only at press time. Wide hit strokes can overlap on parallel lanes.
+// Sample by SVG arc length, then refine the closest interval in screen space.
+function edgeAtPointer({ clientX, clientY }) {
+  let best = null;
+  for (const path of document.elementsFromPoint(clientX, clientY)) {
+    if (!path.matches('.edge-hit')) continue;
+    const matrix = path.getScreenCTM();
+    const length = path.getTotalLength();
+    if (!matrix || !length) continue;
+    const steps = Math.min(96, Math.max(12, Math.ceil(length * matrix.a / 8)));
+    let distance = Infinity;
+    let fraction = 0;
+    function sample(t) {
+      const point = path.getPointAtLength(t * length).matrixTransform(matrix);
+      const d = Math.hypot(point.x - clientX, point.y - clientY);
+      if (d < distance) {
+        distance = d;
+        fraction = t;
+      }
+    }
+    for (let i = 0; i <= steps; i++) sample(i / steps);
+    for (let step = 0.5 / steps; step > 0.0001; step /= 2) {
+      const center = fraction;
+      sample(Math.max(0, center - step));
+      sample(Math.min(1, center + step));
+    }
+    if (!best || distance < best.distance) {
+      const endpoint = fraction < 1 / 3 ? 'from' : fraction > 2 / 3 ? 'to' : null;
+      best = { id: path.closest('.edge-group').dataset.id, endpoint, distance };
+    }
+  }
+  return best;
+}
+
+// Consume the one-render connection marker once. Saving and focus changes can
+// publish again while the same stroke is travelling.
+function useConnectionFeedback(snap, month, cards, gesturing) {
+  const context = [snap.activeId, snap.privacy, snap.currencyCode, snap.currencyRate,
+    snap.canvas.open, snap.canvas.start, snap.canvas.index, snap.projectionStart].join('|');
+  const previous = useRef(null);
+  const sequence = useRef(0);
+  const [feedback, setFeedback] = useState(null);
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { board: snap.board, context, month, cards };
+    if (!last || last.board === snap.board || !snap.enterEdges.size || last.context !== context || gesturing) return;
+    const link = snap.board.transfers.find(({ id }) => snap.enterEdges.has(id));
+    if (!link) return;
+    const changed = new Map();
+    if (!snap.privacy) {
+      const oldBalances = new Map(last.month.nodes.map((node) => [node.id, node.balance]));
+      const oldLabels = new Map(last.cards.filter((card) => card.account).map((card) => [card.id, card.balance]));
+      for (const node of month.nodes) {
+        if (oldLabels.has(node.id) && oldBalances.get(node.id) !== node.balance) {
+          changed.set(node.id, oldLabels.get(node.id));
+        }
+      }
+    }
+    setFeedback({ context, board: snap.board, link, changed, key: ++sequence.current, reduced: prefersReducedMotion() });
+  });
+  const active = feedback && feedback.context === context && feedback.board === snap.board && !gesturing;
+  useLayoutEffect(() => {
+    if (!feedback) return;
+    const clear = () => setFeedback(null);
+    if (!active) return clear();
+    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    preference.addEventListener('change', clear);
+    const timeout = setTimeout(clear, (duration.fast + 2 * duration.slow + duration.base) * 1000);
+    return () => {
+      clearTimeout(timeout);
+      preference.removeEventListener('change', clear);
+    };
+  }, [feedback, active]);
+  return active ? feedback : null;
+}
+
+const BoardScene = memo(function BoardScene({ store, snap, viewportRef, edgePress, intro }) {
   const [hoveredId, setHoveredId] = useState(null);
   const board = snap.board;
   const gesturing = Boolean(snap.previewNodes || snap.panning || snap.connection);
@@ -36,6 +112,13 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
     projected: Boolean(projection.projection), positions, enteringNodes: snap.enterNodes,
     settle, settleToken: snap.settleToken,
   }) : [];
+  const feedback = useConnectionFeedback(snap, month, cards, gesturing);
+  if (feedback) {
+    for (const card of cards) {
+      if (card.id === feedback.link.to) card.arrival = feedback;
+      if (!snap.privacy && feedback.changed.has(card.id)) card.receipt = feedback;
+    }
+  }
   const cardRanks = intro ? intro.ranks : null;
   const edgeModel = describeEdges({
     board, month, selection: snap.selection, money, positions,
@@ -43,6 +126,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
     enteringEdges: snap.enterEdges,
   });
   useEffect(() => { if (gesturing) setHoveredId(null); }, [gesturing]);
+  const selected = edgeModel.edges.find((edge) => edge.selected);
   function onPort(event, id, side) {
     const node = board.nodes.find((item) => item.id === id);
     viewportRef.current.setPointerCapture(event.pointerId);
@@ -51,15 +135,28 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
   return h('div', { className: 'board-scene' },
     h(BoardEdges, {
       edges: edgeModel.edges,
+      feedback,
       intro: cardRanks,
       previewPath: edgeModel.previewPath,
+      previewArrow: edgeModel.previewArrow,
+      movingId: snap.connection?.transferId,
       hoveredId: gesturing ? null : hoveredId,
       privacy: snap.privacy,
-      onEdgePointerDown: (event) => event.stopPropagation(),
+      onEdgePointerDown: (event) => {
+        event.stopPropagation();
+        if (!event.isPrimary || event.button !== 0 || store.dragging || snap.connection) return;
+        const hit = edgeAtPointer(event);
+        if (!hit) return;
+        event.preventDefault();
+        document.getElementById('edge-' + hit.id)?.focus({ preventScroll: true });
+        event.currentTarget.setPointerCapture(event.pointerId);
+        edgePress.current = { ...hit, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      },
       onEdgeClick: (event, edge) => {
         event.stopPropagation();
-        if (event.pointerType === 'touch') store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
-        else store.selectTransfer(edge.id);
+        const id = edgeAtPointer(event)?.id ?? edge.id;
+        if (event.pointerType === 'touch') store.openEditor('transfer', id, { x: event.clientX, y: event.clientY });
+        else store.selectTransfer(id);
       },
       onEdgeKeyDown: (event, edge) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -68,13 +165,33 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
       },
       onEdgeDoubleClick: (event, edge) => {
         event.stopPropagation();
-        store.openEditor('transfer', edge.id, { x: event.clientX, y: event.clientY });
+        store.openEditor('transfer', edgeAtPointer(event)?.id ?? edge.id, { x: event.clientX, y: event.clientY });
       },
+    }),
+    selected && !snap.editor && ['from', 'to'].map((endpoint) => {
+      const active = snap.connection?.endpoint === endpoint;
+      const anchor = endpoint === 'from' ? selected.start : selected.end;
+      const side = selected[endpoint + 'Side'];
+      const point = active ? snap.connection.point : anchor;
+      const short = Math.hypot(selected.end.x - selected.start.x, selected.end.y - selected.start.y) < 90;
+      return h('span', {
+        key: endpoint, 'aria-hidden': true, 'data-endpoint': endpoint,
+        className: 'edge-grip ' + (active ? 'active' : short ? 'compact' : side),
+        title: endpoint === 'from' ? 'Cambia partenza' : 'Cambia arrivo',
+        style: { left: point.x, top: point.y },
+        onPointerDown: (event) => {
+          if (event.button !== 0 || !event.isPrimary) return;
+          event.stopPropagation();
+          event.preventDefault();
+          viewportRef.current.setPointerCapture(event.pointerId);
+          store.beginReconnect(selected.id, endpoint, event);
+        },
+      });
     }),
     board.boardTexts?.map(note => note.id !== snap.textDraft?.id && <BoardText key={note.id} note={note} store={store} />),
     h('div', { id: 'board-nodes', role: 'group', 'aria-label': 'Nodi' },
       h(BoardNodes, {
-        cards,
+        cards: snap.connection?.targets ? cards.map((card) => ({ ...card, compatible: snap.connection.targets.has(card.id) })) : cards,
         intro: cardRanks,
         privacy: snap.privacy,
         connectTargetId: snap.connection?.targetId,
@@ -133,7 +250,7 @@ const BoardScene = memo(function BoardScene({ store, snap, viewportRef, intro })
             if (event.repeat) return;
             if (store.getSnapshot().connectMode) store.chooseConnectionNode(node);
             else if (event.shiftKey) store.toggleNode(node);
-            else store.openEditor('node', node.id);
+            else store.openEditor('node', node.id, null, event.altKey && ['expense', 'source'].includes(node.type));
             return;
           }
           const direction = { ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID] }[event.key];
@@ -158,6 +275,7 @@ export function measureViewport(element) {
 
 export function BoardViewport({ store, snap }) {
   const ref = useRef(null);
+  const edgePress = useRef(null);
   const camera = useSyncExternalStore(store.subscribeCamera, store.getCamera, store.getCamera);
   const themeName = useDocumentTheme();
   const planeKey = (snap.activeId || 'board') + '/' + themeName;
@@ -344,6 +462,14 @@ export function BoardViewport({ store, snap }) {
   }
 
   function onPointerMove(event) {
+    const press = edgePress.current;
+    if (press?.pointerId === event.pointerId) {
+      if (!press.endpoint || Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) return;
+      edgePress.current = null;
+      ref.current.setPointerCapture(event.pointerId);
+      store.beginReconnect(press.id, press.endpoint, event);
+      return;
+    }
     if (store.dragging?.kind === 'selection' && store.dragging.pointerId === event.pointerId) {
       const rect = ref.current.getBoundingClientRect();
       const x = Math.min(rect.right, Math.max(rect.left, event.clientX));
@@ -356,6 +482,7 @@ export function BoardViewport({ store, snap }) {
       return;
     }
     if (snap.connection) {
+      if (event.pointerId !== snap.connection.pointerId) return;
       const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('.board-node');
       const targetId = hit?.dataset.id;
       store.previewConnection(event.clientX, event.clientY, targetId && targetId !== snap.connection.from ? targetId : null);
@@ -365,6 +492,10 @@ export function BoardViewport({ store, snap }) {
   }
 
   function onPointerUp(event) {
+    if (edgePress.current?.pointerId === event.pointerId) {
+      edgePress.current = null;
+      return;
+    }
     if (store.dragging?.kind === 'selection' && store.dragging.pointerId === event.pointerId) {
       const rect = ref.current.getBoundingClientRect();
       const x = Math.min(rect.right, Math.max(rect.left, event.clientX));
@@ -383,6 +514,7 @@ export function BoardViewport({ store, snap }) {
       return;
     }
     if (snap.connection) {
+      if (event.pointerId !== snap.connection.pointerId) return;
       const hit = document.elementFromPoint(event.clientX, event.clientY);
       const card = hit?.closest('.board-node');
       const onBoard = Boolean(hit?.closest('#board-viewport')) && !hit?.closest('.edge-group');
@@ -404,7 +536,16 @@ export function BoardViewport({ store, snap }) {
     onPointerDown,
     onPointerMove,
     onPointerUp,
-    onPointerCancel: () => store.cancelGesture(),
+    onKeyDownCapture: (event) => {
+      if (event.key === 'Escape') edgePress.current = null;
+    },
+    onLostPointerCapture: (event) => {
+      if (edgePress.current?.pointerId === event.pointerId) edgePress.current = null;
+    },
+    onPointerCancel: () => {
+      edgePress.current = null;
+      store.cancelGesture();
+    },
     onKeyDown: (event) => {
       if (event.target !== event.currentTarget) return;
       if (event.key === 'Enter' || event.key === ' ') {
@@ -435,9 +576,9 @@ export function BoardViewport({ store, snap }) {
   h('div', { className: 'board-plane', ref: planeRef },
   h('div', {
     id: 'board-canvas', className: 'board-canvas',
-    style: { zoom: String(camera.zoom), transform: 'translate3d(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px,0)' },
+    style: { '--board-zoom': camera.zoom, zoom: String(camera.zoom), transform: 'translate3d(' + Math.round(camera.x) / camera.zoom + 'px,' + Math.round(camera.y) / camera.zoom + 'px,0)' },
   },
-  snap.ready && h(BoardScene, { store, snap, viewportRef: ref, intro }),
+  snap.ready && h(BoardScene, { store, snap, viewportRef: ref, edgePress, intro }),
   snap.textDraft && <TextEditor key={snap.textDraft.id ?? 'new'} store={store} note={snap.textDraft} />)),
   h('div', {
     id: 'board-selection-box', className: 'selection-box', 'aria-hidden': true, hidden: !snap.marquee,

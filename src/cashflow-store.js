@@ -5,7 +5,7 @@ import { isCurrencyDirty, validateScenarioName } from '../public/anchored-popove
 import { clampPanelHeight, initialPanel, panelReducer, resizeByKey } from '../public/sim-panel.js';
 import { EditError, applyQuickEdit, editorDraft } from './quick-edit.js';
 import {
-  GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, textPosition, canConnect, duplicateBoard,
+  GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, textPosition, canConnect, canReconnect, duplicateBoard,
   makeDemoBoard, makeFlowCopy, makeNode, makeTransfer, moveNodes, nodeSelection, nodeSize,
   parseDecimal, screenToWorld, selectionForMove, snap,
 } from './board-geometry.js';
@@ -96,6 +96,7 @@ export function createCashflowStore(session) {
     if (canvas) {
       if (paintedZoom !== zoom) {
         canvas.style.zoom = zoom;
+        canvas.style.setProperty('--board-zoom', zoom);
         paintedZoom = zoom;
       }
       const transform = 'translate3d(' + (Math.round(camera.x) / camera.zoom) + 'px,' + (Math.round(camera.y) / camera.zoom) + 'px,0)';
@@ -224,6 +225,14 @@ export function createCashflowStore(session) {
       history.push(structuredClone(session.board));
       if (history.length > 60) history.shift();
       future = [];
+    }
+    // Covers both pointer drops and endpoint edits made with the keyboard.
+    if (nextSelection?.kind === 'transfer') {
+      const before = session.board.transfers.find(({ id }) => id === nextSelection.id);
+      const after = next.transfers.find(({ id }) => id === nextSelection.id);
+      if (before && after && (before.from !== after.from || before.to !== after.to)) {
+        markEntering({ transfers: [after.id] });
+      }
     }
     state.status = message;
     state.previewNodes = null;
@@ -426,12 +435,12 @@ export function createCashflowStore(session) {
     } else clearEntering(marked);
   }
 
-  function openEditor(kind, id, point = null) {
+  function openEditor(kind, id, point = null, options = false) {
     if (state.editor && !applyEditor(false)) return false;
     const draft = editorDraft(session.board, { kind, id });
     if (!draft) return false;
     state.newNode = null;
-    state.editor = { ...draft, id, point, nonce: ++editorNonce, error: '', invalidField: null, section: null };
+    state.editor = { ...draft, id, point, options, nonce: ++editorNonce, error: '', invalidField: null, section: null };
     session.selected = kind === 'node' ? { kind: 'node', id } : { kind: 'transfer', id };
     publish();
     return true;
@@ -651,13 +660,25 @@ export function createCashflowStore(session) {
   function previewConnection(clientX, clientY, targetId) {
     if (!state.connection) return;
     const point = worldFrom(clientX, clientY);
-    const accepted = targetId && canConnect(session.board, state.connection.from, targetId) ? targetId : null;
+    const valid = state.connection.targets?.has(targetId) ?? canConnect(session.board, state.connection.from, targetId);
+    const accepted = valid ? targetId : null;
     state.connection = { ...state.connection, point, targetId: accepted };
     publish();
   }
 
   function finishConnection(clientX, clientY, targetId, onBoard) {
     if (!state.connection) return;
+    const { transferId, endpoint, targets } = state.connection;
+    if (transferId) {
+      state.connection = null;
+      const transfer = session.board.transfers.find(({ id }) => id === transferId);
+      if (!transfer || !targets.has(targetId)) return publish();
+      const next = { ...transfer, [endpoint]: targetId };
+      if (!canReconnect(session.board, transfer, next.from, next.to)) return publish();
+      const transfers = session.board.transfers.map((item) => item === transfer ? next : item);
+      commit({ ...session.board, transfers }, { kind: 'transfer', id: transferId }, 'Collegamento aggiornato.');
+      return;
+    }
     const origin = session.board.nodes.find(({ id }) => id === state.connection.from);
     state.connection = null;
     setConnectMode(false);
@@ -1069,6 +1090,17 @@ export function createCashflowStore(session) {
     updateNodeDrag,
     endNodeDrag,
     cancelGesture,
+    beginReconnect(transferId, endpoint, event) {
+      const transfer = session.board.transfers.find(({ id }) => id === transferId);
+      if (!transfer || drag || state.connection || session.readOnly) return;
+      const fixed = endpoint === 'from' ? transfer.to : transfer.from;
+      const targets = new Set(session.board.nodes.filter(({ id }) => id !== transfer[endpoint]
+        && canReconnect(session.board, transfer, endpoint === 'from' ? id : fixed, endpoint === 'to' ? id : fixed))
+        .map(({ id }) => id));
+      session.selected = { kind: 'transfer', id: transferId };
+      state.connection = { transferId, endpoint, targets, pointerId: event.pointerId };
+      previewConnection(event.clientX, event.clientY, null);
+    },
     beginConnection,
     previewConnection,
     finishConnection,
@@ -1227,12 +1259,28 @@ export function createCashflowStore(session) {
         publish();
         return;
       }
-      state.canvas = { open: true, start: currentMonth(), targets: [''], index: 0 };
+      state.canvas = { open: true, start: state.projectionStart, targets: [''], index: 0 };
       requestFocus('canvas-target-0-picker');
       publish();
     },
     closeCanvas() {
       state.canvas = { ...state.canvas, open: false };
+      publish();
+    },
+    setCanvasStart(start) {
+      const first = monthIndex(start);
+      const targets = state.canvas.targets.map((target) => {
+        if (!target) return '';
+        const offset = monthIndex(target) - first;
+        return offset < 0 || offset >= 120 ? '' : target;
+      });
+      state.canvas = { ...state.canvas, start, targets };
+      state.projectionStart = start;
+      const target = targets[state.canvas.index];
+      if (target) {
+        state.horizon = monthIndex(target) - first + 1;
+        state.periodChoice = String(state.horizon);
+      }
       publish();
     },
     setCanvasTarget(index, value) {

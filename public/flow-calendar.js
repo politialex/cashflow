@@ -35,10 +35,18 @@ export function dateParts(value) {
   return { month, day };
 }
 
-export function readSchedule(value) {
+export function readSchedule(value, simulationStart) {
   if (value === undefined) return null;
   if (!value || typeof value !== 'object' || !FREQUENCIES.has(value.frequency)) {
     throw new RangeError('Frequenza del flusso non valida.');
+  }
+  // Relative rules are resolved per run. Never persist a guessed calendar date.
+  if (value.anchor === 'simulation') {
+    if (value.frequency !== 'annual' || !Number.isInteger(simulationStart)
+        || Object.keys(value).some((key) => !['frequency', 'anchor'].includes(key))) {
+      throw new RangeError('Cadenza annuale relativa non valida.');
+    }
+    return readSchedule({ frequency: 'annual', startDate: formatMonth(simulationStart) + '-01' });
   }
   const start = dateParts(value.startDate);
   if (value.endDate !== undefined) {

@@ -4,8 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { duration, prefersReducedMotion, transition } from '../motion-tokens.js';
 import { forecastBalanceOnDate, sharedExpenseShareCents } from '../../public/board-model.js';
 import { placePopover } from '../../public/anchored-popover.js';
-import { accountTypes, placeContextPopover } from '../board-geometry.js';
-import { parseObservedMovements } from '../board-geometry.js';
+import { accountTypes, canReconnect, parseObservedMovements, placeContextPopover, toCents } from '../board-geometry.js';
 
 function Icon({ name }) {
   return h('span', { className: 'cf-icon cf-icon-' + name, 'aria-hidden': true });
@@ -100,7 +99,7 @@ export function QuickEditor({ store, snap }) {
       placeContextPopover(pop, rect);
       setMotionOrigin(pop, rect);
     }
-    const input = document.getElementById(editor.kind === 'node' ? 'quick-name' : 'quick-transfer-value');
+    const input = document.getElementById(editor.options ? 'quick-provider' : editor.kind === 'node' ? 'quick-name' : 'quick-transfer-value');
     const focusTarget = !input || input.hidden || input.disabled ? document.getElementById('close-quick-editor') : input;
     focusTarget?.focus({ preventScroll: true });
     if (focusTarget === input) input.select();
@@ -134,9 +133,15 @@ export function QuickEditor({ store, snap }) {
   const expense = type === 'expense';
   const share = expense && fields['quick-share-enabled'];
   const mode = fields['quick-schedule'];
+  const compact = node && editor.canDuplicate && !editor.options;
+  const special = { once: 'Una tantum', interval: 'Ogni ' + fields['quick-schedule-interval'] + ' mesi', installments: 'Annuale in 12 quote' }[mode];
   const transferMode = fields['quick-transfer-mode'];
   const setField = (id, value) => {
     const patch = { [id]: value };
+    if (compact && id === 'quick-type') {
+      const amount = fields['quick-flow'].replace(/^[+-]/, '');
+      patch['quick-flow'] = (value === 'expense' ? '-' : '+') + amount;
+    }
     if (id === 'quick-schedule') {
       const previous = fields['quick-schedule-start'] ?? '';
       if (previous) patch['quick-schedule-start'] = value === 'once' ? previous.slice(0, 7) : previous.length === 7 ? previous + '-01' : previous;
@@ -146,7 +151,7 @@ export function QuickEditor({ store, snap }) {
   let quote = '—';
   if (share) {
     try {
-      quote = store.money(sharedExpenseShareCents(Math.round(Number(String(fields['quick-share-total']).replace(',', '.')) * 100), Number(fields['quick-share-people'])));
+      quote = store.money(sharedExpenseShareCents(toCents(fields['quick-share-total'], 'Totale della spesa'), Number(fields['quick-share-people'])));
     } catch {
       quote = '—';
     }
@@ -163,7 +168,7 @@ export function QuickEditor({ store, snap }) {
   let reconciliation = null;
   if (node && account && fields['quick-observed-date'] && String(fields['quick-observed-balance'] ?? '').trim()) {
     try {
-      const amount = Math.round(Number(String(fields['quick-observed-balance']).replace(',', '.')) * 100);
+      const amount = toCents(fields['quick-observed-balance'], 'Saldo rilevato', true);
       const forecast = forecastBalanceOnDate(snap.board, editor.id, fields['quick-observed-date'], snap.projectionStart, snap.horizon);
       reconciliation = forecast === null ? { outside: true } : { forecast: store.money(forecast), difference: store.money(amount - forecast) };
     } catch {
@@ -177,7 +182,7 @@ export function QuickEditor({ store, snap }) {
       id, name: props.name, value: fields[id] ?? '', hidden: privacy && props.priv,
       'aria-invalid': invalid === id || undefined,
       'aria-describedby': describedBy(id, help, invalid === id),
-      inputMode: props.inputMode, type: props.type, min: props.min, step: props.step, maxLength: props.maxLength,
+      readOnly: props.readOnly, inputMode: props.inputMode, type: props.type, min: props.min, step: props.step, maxLength: props.maxLength,
       onChange: (event) => setField(id, event.target.value),
     }),
     privacy && props.priv && h('span', { className: 'private-amount-placeholder' }, 'Valore nascosto'),
@@ -203,13 +208,25 @@ export function QuickEditor({ store, snap }) {
     },
   },
   h('div', { className: 'quick-heading' },
-    h('h2', { id: 'quick-title' }, editor.title),
+    h('h2', { id: 'quick-title' }, editor.options ? 'Opzioni del flusso' : editor.title),
     h('button', { id: 'close-quick-editor', 'data-popover-close': '', className: 'icon-button', type: 'button', 'aria-label': 'Chiudi editor', onClick: () => editor.copy ? store.cancelFlowCopy() : store.applyEditor() }, h(Icon, { name: 'xmark' }))),
   h('div', { id: 'quick-node-fields', hidden: !node },
     editor.copy && h('p', { className: 'field-help' }, 'I collegamenti non vengono copiati. L’originale non cambia.'),
-    field('quick-name', 'Nome', { name: 'name', maxLength: 60 }),
+    !editor.options && field('quick-name', 'Nome', { name: 'name', maxLength: 60 }),
+    compact && h(Fragment, null,
+      h('div', { className: 'field' }, h('label', { htmlFor: 'quick-type' }, 'Tipo'),
+        h('select', { id: 'quick-type', value: type, disabled: Boolean(editor.copy || editor.typeLocked),
+          onChange: (event) => setField('quick-type', event.target.value) },
+        h('option', { value: 'source' }, 'Entrata'), h('option', { value: 'expense' }, 'Spesa'))),
+      field('quick-flow', 'Importo (€)', { inputMode: 'decimal', priv: true, readOnly: share }),
+      h('div', { className: 'field' }, h('label', { htmlFor: 'quick-schedule' }, 'Cadenza'),
+        special ? h('input', { id: 'quick-schedule', value: special, readOnly: true })
+          : h('select', { id: 'quick-schedule', value: mode || 'monthly',
+            onChange: (event) => setField('quick-schedule', event.target.value === 'monthly' && !fields['quick-schedule-start'] ? '' : event.target.value) },
+          h('option', { value: 'monthly' }, 'Mensile'), h('option', { value: 'annual' }, 'Annuale')))),
+    !compact && h(Fragment, null,
     field('quick-provider', 'Fornitore', { name: 'provider', maxLength: 60 }),
-    h('div', { className: 'field' }, h('label', { htmlFor: 'quick-type' }, 'Tipo'),
+    !editor.options && h('div', { className: 'field' }, h('label', { htmlFor: 'quick-type' }, 'Tipo'),
       h('select', { id: 'quick-type', name: 'type', disabled: Boolean(editor.copy), value: type ?? 'bank', onChange: (event) => setField('quick-type', event.target.value) },
         Object.entries({ bank: 'Conto bancario', deposit: 'Conto deposito', investment: 'Investimento', savings: 'Risparmio', cash: 'Liquidità', source: 'Entrata', expense: 'Spesa', other: 'Altro' }).map(([value, label]) => h('option', { key: value, value }, label)))),
     h('div', { className: 'quick-account-field field', hidden: !account }, field('quick-opening', 'Saldo iniziale (€)', { name: 'opening', inputMode: 'decimal', priv: true })),
@@ -234,7 +251,7 @@ export function QuickEditor({ store, snap }) {
         h('p', { id: 'quick-observed-movements-help', className: 'field-help' }, 'Una riga per movimento: AAAA-MM-GG; importo con segno; descrizione facoltativa. Il salvataggio sostituisce l’elenco di questo conto. I dati restano nel browser e non modificano la previsione.'),
         h('output', { id: 'quick-observed-movements-count', className: 'field-help', htmlFor: 'quick-observed-movements' }, movementCount)),
       h('button', { type: 'submit' }, 'Salva saldo e movimenti')),
-    h('div', { id: 'quick-flow-field', className: 'field', hidden: share },
+    h('div', { id: 'quick-flow-field', className: 'field', hidden: share || editor.options },
       field('quick-flow', 'Importo del flusso (€)', { name: 'flow', inputMode: 'decimal', priv: true, help: '+ entrata, − uscita' }, 'quick-flow-help')),
     h('label', { id: 'quick-share-toggle-field', htmlFor: 'quick-share-enabled', hidden: !expense },
       h('input', { id: 'quick-share-enabled', type: 'checkbox', checked: Boolean(fields['quick-share-enabled']), onChange: (event) => setField('quick-share-enabled', event.target.checked) }),
@@ -247,12 +264,12 @@ export function QuickEditor({ store, snap }) {
     h('div', { className: 'field' }, h('label', { htmlFor: 'quick-schedule' }, 'Cadenza del flusso'),
       h('select', { id: 'quick-schedule', name: 'schedule', value: mode ?? '', onChange: (event) => setField('quick-schedule', event.target.value) },
         h('option', { value: '' }, 'Mensile, dal mese iniziale'),
-        h('option', { value: 'monthly' }, 'Mensile con data'),
+        (!editor.options || mode === 'monthly') && h('option', { value: 'monthly' }, 'Mensile con data'),
         h('option', { value: 'annual' }, 'Annuale, importo intero'),
         h('option', { value: 'installments' }, 'Annuale, in 12 quote'),
         h('option', { value: 'once' }, 'Una tantum'),
         h('option', { value: 'interval' }, 'Ogni N mesi'))),
-    h('div', { id: 'quick-schedule-fields', className: 'field', hidden: !mode },
+    h('div', { id: 'quick-schedule-fields', className: 'field', hidden: !mode || (editor.options && mode === 'annual' && !fields['quick-schedule-start']) },
       h('label', { htmlFor: 'quick-schedule-start' }, mode === 'once' ? 'Mese della spesa o entrata' : 'Data di partenza'),
       h('input', { id: 'quick-schedule-start', name: 'scheduleStart', type: mode === 'once' ? 'month' : 'date', value: fields['quick-schedule-start'] ?? '', onChange: (event) => setField('quick-schedule-start', event.target.value) }),
       h('div', { id: 'quick-schedule-interval-field', className: 'field', hidden: mode !== 'interval' },
@@ -264,22 +281,27 @@ export function QuickEditor({ store, snap }) {
       field('quick-position-x', 'Posizione orizzontale (px)', { name: 'positionX', type: 'number', min: 0, step: 1 }),
       field('quick-position-y', 'Posizione verticale (px)', { name: 'positionY', type: 'number', min: 0, step: 1 }),
       !editor.copy && h('button', { type: 'submit', formNoValidate: true }, 'Salva modifiche')),
-    h('details', { className: 'summary' }, h('summary', null, 'Riepilogo del mese 1'), h('div', { id: 'quick-node-summary', className: 'form-summary' }))),
+    !editor.options && h('details', { className: 'summary' }, h('summary', null, 'Riepilogo del mese 1'), h('div', { id: 'quick-node-summary', className: 'form-summary' })))),
   h('div', { id: 'quick-transfer-fields', hidden: node },
     h('p', { id: 'quick-transfer-route', className: 'connection-summary' }, editor.route),
     editor.editableDates && field('quick-transfer-label', 'Nome del movimento (facoltativo)', { name: 'transferLabel', maxLength: 60 }),
-    h('fieldset', { id: 'quick-transfer-endpoints', hidden: !editor.editableDates },
+    !node && h('fieldset', { id: 'quick-transfer-endpoints' },
       h('legend', null, 'Estremi del collegamento'),
-      h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-from' }, 'Conto di origine'),
-        h('select', { id: 'quick-transfer-from', name: 'transferFrom', value: fields['quick-transfer-from'] ?? '', onChange: (event) => setField('quick-transfer-from', event.target.value) },
-          (editor.accounts ?? []).map((accountNode) => h('option', { key: accountNode.id, value: accountNode.id }, accountNode.name)))),
-      h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-to' }, 'Conto di destinazione'),
-        h('select', {
-          id: 'quick-transfer-to', name: 'transferTo', value: fields['quick-transfer-to'] ?? '',
-          'aria-invalid': invalid === 'quick-transfer-to' || undefined,
-          'aria-describedby': invalid === 'quick-transfer-to' ? 'quick-error' : undefined,
-          onChange: (event) => setField('quick-transfer-to', event.target.value),
-        }, (editor.accounts ?? []).map((accountNode) => h('option', { key: accountNode.id, value: accountNode.id }, accountNode.name))))),
+      ['from', 'to'].map((end) => {
+        const id = 'quick-transfer-' + end;
+        const transfer = snap.board.transfers.find((item) => item.id === editor.id);
+        const choices = snap.board.nodes.filter((item) => transfer && canReconnect(snap.board, transfer,
+          end === 'from' ? item.id : fields['quick-transfer-from'],
+          end === 'to' ? item.id : fields['quick-transfer-to']));
+        return h('div', { key: end, className: 'field' },
+          h('label', { htmlFor: id }, end === 'from' ? 'Cambia partenza' : 'Cambia arrivo'),
+          h('select', {
+            id, name: end === 'from' ? 'transferFrom' : 'transferTo', value: fields[id],
+            disabled: choices.length < 2, 'aria-invalid': invalid === id || undefined,
+            'aria-describedby': invalid === id ? 'quick-error' : undefined,
+            onChange: (event) => setField(id, event.target.value),
+          }, choices.map((item) => h('option', { key: item.id, value: item.id }, item.name))));
+      })),
     h('p', { id: 'quick-linked-flow', className: 'field-help', hidden: !editor.linked }, 'Importo e cadenza seguono il nodo collegato. Modificali nel nodo.'),
     h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-mode' }, 'Movimento'),
       h('select', { id: 'quick-transfer-mode', name: 'mode', value: transferMode ?? 'fixed', disabled: editor.linked, onChange: (event) => setField('quick-transfer-mode', event.target.value) },
@@ -320,17 +342,17 @@ export function QuickEditor({ store, snap }) {
         }),
         privacy && h('span', { className: 'private-amount-placeholder' }, 'Valore nascosto'),
         h('p', { id: 'quick-transfer-overrides-help', className: 'field-help' }, 'Una riga per occorrenza, ad esempio 2026-07-15 = 150,00.')))),
-  h('p', { id: 'quick-error', role: 'alert' }, editor.error),
+  h('p', { id: 'quick-error', role: 'alert' }, editor.error)),
   h('div', { className: 'quick-actions' },
     editor.copy ? h(Fragment, null,
-      h('button', { type: 'submit', className: 'primary-button', formNoValidate: true }, 'Aggiungi copia'),
+      h('button', { type: 'submit', form: 'quick-form', className: 'primary-button', formNoValidate: true }, 'Aggiungi copia'),
       h('button', { type: 'button', onClick: () => store.cancelFlowCopy() }, 'Annulla'))
-      : editor.canDuplicate && ['source', 'expense'].includes(type) && !snap.readOnly
+      : !editor.options && editor.canDuplicate && ['source', 'expense'].includes(type) && !snap.readOnly
         && h('button', { id: 'quick-duplicate', type: 'button', onClick: () => store.duplicateFlow() }, 'Duplica'),
-    !editor.copy && h('button', {
+    !editor.options && !editor.copy && h('button', {
     id: 'quick-delete', className: 'danger-button flow-hold-cue', type: 'button',
     onClick: () => { if (store.deleteSelection({ kind: editor.kind, id: editor.id })) store.closeEditor(); },
-    }, 'Elimina'))));
+    }, 'Elimina')));
 }
 
 export function NewNodeDialog({ store, snap }) {
@@ -375,7 +397,7 @@ export function NewNodeDialog({ store, snap }) {
   if (!draft) return null;
   const types = [
     ['source', '+', 'Entrata', 'Stipendio o altra fonte'],
-    ['expense', '−', 'Spesa', 'Uscita mensile'],
+    ['expense', '−', 'Spesa', 'Uscita ricorrente'],
     ['bank', '▤', 'Conto', 'Saldo e movimenti'],
     ['deposit', '▣', 'Deposito', 'Saldo e rendimento'],
     ['investment', '↗', 'Investimento', 'Capitale e rendimento'],

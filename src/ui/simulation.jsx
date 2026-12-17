@@ -77,7 +77,8 @@ export function CanvasSimulation({ store, snap }) {
       })))),
   h('div', { className: 'simulation-range' },
     h('span', { className: 'cf-icon cf-icon-calendar-days', 'aria-hidden': true }),
-    h(StartMonth, { id: 'canvas-sim-start', month: canvas.start }),
+    h(MonthControl, { id: 'canvas-sim-start', label: 'Mese di partenza', value: canvas.start,
+      max: '9990-01', onChange: (value) => store.setCanvasStart(value) }),
     h('span', { className: 'simulation-arrow', 'aria-hidden': true }, '→'),
     h('div', { id: 'canvas-sim-targets' },
       h(MonthControl, {
@@ -216,7 +217,7 @@ export function SimulationDock({ store, snap }) {
       },
     },
     h('div', { className: 'field' },
-      h('span', null, 'Mese corrente'),
+      h('span', null, 'Mese di partenza'),
       h(StartMonth, { id: 'projection-start', month: snap.projectionStart })),
     h('div', { className: 'field' },
       h('label', { htmlFor: 'projection-length' }, 'Orizzonte in mesi'),

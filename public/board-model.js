@@ -219,7 +219,7 @@ export function simulateBoard(board, months, startMonth = null) {
   }) => ({
     id, type, openingCents, annualRate, monthlyInCents, sharedExpense,
     monthlyOutCents: sharedExpense ? sharedExpenseShareCents(sharedExpense.totalCents, sharedExpense.participants) : monthlyOutCents,
-    schedule: readSchedule(schedule),
+    schedule: readSchedule(schedule, first),
   }));
   const financialNodesById = new Map(financialNodes.map((node) => [node.id, node]));
   const linkedSharedExpenses = new Set();
@@ -233,7 +233,7 @@ export function simulateBoard(board, months, startMonth = null) {
       linkedSharedExpenses.add(to.id);
       return { ...transfer, mode: 'fixed', amountCents: to.monthlyOutCents, frequency: 'monthly', schedule: to.schedule };
     }
-    const schedule = readSchedule(transfer.schedule);
+    const schedule = readSchedule(transfer.schedule, first);
     if (schedule?.installments && transfer.mode === 'percent') {
       throw new RangeError('Le rate annuali richiedono un bonifico di importo fisso.');
     }
