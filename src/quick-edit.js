@@ -157,10 +157,11 @@ export function applyQuickEdit(board, target, fields) {
       }
       const mode = read('quick-transfer-mode');
       const frequency = read('quick-transfer-frequency');
-      const value = read('quick-transfer-value', (raw) => parseDecimal(raw, 'Valore', 0, mode === 'fixed' ? 9_999_999.99 : 100));
+      const value = read('quick-transfer-value', (raw) =>
+        mode === 'fixed' ? toCents(raw, 'Valore') : parseDecimal(raw, 'Valore', 0, 100));
       updated = {
         ...current, from, to, mode, frequency,
-        amountCents: mode === 'fixed' ? Math.round(value * 100) : 0,
+        amountCents: mode === 'fixed' ? value : 0,
         percent: mode === 'percent' ? value : 0,
       };
       if (editableDates) {

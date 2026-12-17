@@ -16,7 +16,7 @@ export async function checkCompactFlows(browser, url) {
     const cost = page.locator('.board-node[data-type="expense"]');
     const bank = page.locator('.board-node[data-type="bank"]');
     await add('bank');
-    await page.locator('#quick-opening').fill('3000');
+    await page.locator('#quick-opening').fill('3.000,00 €');
     await press('#quick-opening');
     assert.match(await bank.locator('.node-caption').innerText(), /Saldo iniziale/);
     assert.doesNotMatch(await bank.locator('.node-balance').textContent(), /\/[my]/);
