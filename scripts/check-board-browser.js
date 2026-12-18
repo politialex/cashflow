@@ -1,3 +1,4 @@
+import { checkFeedbackEntry } from './check-feedback-entry.js';
 import { checkConnectionMotion } from './check-connection-motion.js';
 import { checkCompactFlows } from './check-compact-flows.js';
 import { checkEdgeThirds } from './check-edge-thirds.js';
@@ -24,6 +25,7 @@ try {
     once(server, 'exit').then(([code]) => { throw new Error('Cashflow server exited: ' + code); }),
   ]);
   browser = await chromium.launch();
+  await checkFeedbackEntry(browser, 'http://127.0.0.1:' + port);
   await checkConnectionMotion(browser, 'http://127.0.0.1:' + port);
   await checkCompactFlows(browser, 'http://127.0.0.1:' + port);
   await checkEdgeThirds(browser, 'http://127.0.0.1:' + port);

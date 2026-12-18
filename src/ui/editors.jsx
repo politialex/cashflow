@@ -607,6 +607,7 @@ export function ScenarioEditor({ store, snap }) {
       event.preventDefault();
       event.stopPropagation();
       store.closeScenarioEditor();
+      document.getElementById(editor.action === 'copy' ? 'scenario-options' : 'scenario-create')?.focus({ preventScroll: true });
     };
     document.addEventListener('pointerdown', onPointer, true);
     document.addEventListener('keydown', onKey, true);
