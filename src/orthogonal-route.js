@@ -157,6 +157,9 @@ export function shortestRoute(fromPorts, toPorts, rects, fromRect, toRect) {
   };
   const shortest = solve([2, .5, .125]);
   if (!shortest || shortest.turns === 0) return shortest;
+  const points = shortest.points;
+  if (distance(points[0], points[1]) >= preferredClearances[0]
+    && distance(points.at(-2), points.at(-1)) >= preferredClearances[0]) return shortest;
   // First make room without adding length or extra turns.
   for (const clearance of preferredClearances) {
     const route = solve([clearance], shortest.length);
