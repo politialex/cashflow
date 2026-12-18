@@ -209,6 +209,7 @@ try {
   const depositId = await depositEdge.getAttribute('data-id');
   const depositAmount = await depositEdge.locator('.edge-label').textContent();
   await depositEdge.press('Enter');
+  await page.locator('#quick-transfer-options summary').click();
   const endpoint = page.getByLabel('Cambia arrivo', { exact: true });
   assert.equal(await endpoint.locator('option').filter({ hasText: 'Conto principale' }).count(), 0);
   await endpoint.selectOption({ label: 'Contanti' });
@@ -222,6 +223,7 @@ try {
   await depositEdge.waitFor();
 
   await depositEdge.press('Enter');
+  await page.locator('#quick-transfer-options summary').click();
   await page.locator('#quick-delete').click();
   await depositEdge.waitFor({ state: 'detached' });
   await page.locator('#board-undo').click();
