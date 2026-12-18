@@ -1,19 +1,68 @@
-import { useRef, useState } from 'react';
+import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { TapButton } from './press.jsx';
 
 export function FeedbackLink() {
-  return <TapButton type="button" className="icon-button feedback-link"
-    aria-label="Invia feedback" title="Invia feedback"
-    onClick={event => {
-      event.currentTarget.focus({ preventScroll: true });
-      window.open('?feedback', '_blank', 'noopener,noreferrer');
-    }}>
-    <span className="cf-icon cf-icon-message-circle" aria-hidden="true" />
-  </TapButton>;
+  const panelId = useId();
+  const headingId = useId();
+  const trigger = useRef(null);
+  const panel = useRef(null);
+  const title = useRef(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const anchor = trigger.current;
+    const popup = panel.current;
+    let active = true;
+    const cleanup = autoUpdate(anchor, popup, async () => {
+      if (!popup.matches(':popover-open')) return;
+      if (!anchor.getClientRects().length || getComputedStyle(anchor).visibility !== 'visible') {
+        popup.hidePopover();
+        return;
+      }
+      const { x, y } = await computePosition(anchor, popup, {
+        placement: 'bottom-end', strategy: 'fixed', middleware: [offset(8), flip({ padding: 12 }), shift({ padding: 12 })],
+      });
+      if (active) Object.assign(popup.style, { left: x + 'px', top: y + 'px' });
+    });
+    title.current?.focus({ preventScroll: true });
+    return () => { active = false; cleanup(); };
+  }, [open]);
+
+  function close() {
+    panel.current.hidePopover();
+    trigger.current.focus({ preventScroll: true });
+  }
+
+  return <>
+    <TapButton ref={trigger} type="button" className="icon-button feedback-link"
+      aria-label="Invia feedback" title="Invia feedback"
+      aria-haspopup="dialog" aria-controls={panelId} aria-expanded={open} popoverTarget={panelId}>
+      <span className="cf-icon cf-icon-message-circle" aria-hidden="true" />
+    </TapButton>
+    <section ref={panel} id={panelId} className="anchored-popover feedback-popover" popover="auto"
+      role="dialog" aria-labelledby={headingId}
+      onToggle={event => setOpen(event.currentTarget.matches(':popover-open'))}
+      onKeyDown={event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}>
+      <div className="dialog-heading">
+        <h2 id={headingId} tabIndex={-1} ref={title}>Feedback</h2>
+        <TapButton type="button" className="icon-button" aria-label="Chiudi feedback" onClick={close}>
+          <span className="cf-icon cf-icon-xmark" aria-hidden="true" />
+        </TapButton>
+      </div>
+      <Feedback />
+    </section>
+  </>;
 }
 
-export function Feedback() {
+function Feedback() {
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState('');
   const preview = useRef(null);
@@ -70,26 +119,26 @@ export function Feedback() {
     }
   }
 
-  return <main>
-    <p>Cashflow Studio</p>
-    <h1>Prepara il feedback</h1>
+  useEffect(() => { if (draft) preview.current?.focus({ preventScroll: true }); }, [draft]);
+
+  return <>
     <p>{active ? 'Confermando invii solo tipo, titolo e messaggio al Triage di Cashflow Studio su Linear.'
-        : 'L’invio è disattivato. Puoi copiare la bozza prima di chiudere questa scheda.'}
-      Evita dati personali e importi reali. La board resta privata.</p>
+        : 'Per ora puoi copiare la bozza, non inviarla.'}
+      Non includere dati personali o importi reali.</p>
     <form autoComplete="off" onSubmit={review} onChange={() => { setDraft(''); setStatus(''); }}>
       <fieldset disabled={phase !== 'edit'}>
       <label>Tipo<select name="kind"><option>Bug</option><option>Idea</option></select></label>
       <label>Titolo<input name="title" required maxLength={120} /></label>
-      <label>Messaggio<textarea name="message" required maxLength={2000} rows={5} /></label>
+      <label>Messaggio<textarea name="message" required maxLength={2000} rows={3} /></label>
       <button type="submit">Controlla bozza</button>
       </fieldset>
     </form>
     {draft && <>
-      <label>Anteprima<textarea autoFocus ref={preview} readOnly value={'[Cashflow · ' + draft.data.kind + '] ' + draft.data.title + '\n\n' + draft.data.message} rows={6} /></label>
+      <label>Anteprima<textarea ref={preview} readOnly value={'[Cashflow · ' + draft.data.kind + '] ' + draft.data.title + '\n\n' + draft.data.message} rows={3} /></label>
       <button type="button" disabled={phase !== 'edit'} onClick={active ? send : copy}>
         {active ? 'Conferma e invia' : 'Conferma e copia'}
       </button>
     </>}
     <p role="status">{status}</p>
-  </main>;
+  </>;
 }

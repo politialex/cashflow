@@ -682,7 +682,7 @@ input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(
 #desktop-required { display: none; }
 
 @media (width < 1024px) {
-  body > :not(#desktop-required, .feedback-page) { visibility: hidden; }
+  body > :not(#desktop-required) { visibility: hidden; }
   #desktop-required {
     display: grid;
     place-items: center;
@@ -1276,16 +1276,25 @@ textarea.board-text {
   width: 44px;
   height: 44px;
 }
-body:has(.feedback-page) #desktop-required { display: none; }
-body > .feedback-page { visibility: visible; height: 100dvh; overflow: auto; background: var(--canvas); color: var(--text); }
-.feedback-page main { max-width: 36rem; margin: auto; padding: 32px 20px; }
-.feedback-page main, .feedback-page form, .feedback-page label { display: grid; gap: 12px; min-width: 0; }
-.feedback-page label { gap: 6px; }
-.feedback-page p { color: var(--muted); line-height: 1.5; }
-.feedback-page :is(input, select, textarea, button) { min-height: 44px; font-size: 16px; }
-.feedback-page textarea { resize: vertical; }
-.feedback-page button { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
-.feedback-page fieldset { display: grid; gap: 12px; border: 0; padding: 0; min-width: 0; }
+.feedback-popover {
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(560px, calc(100dvh - 72px));
+  overflow: auto;
+  inset: auto;
+  margin: 0;
+  padding: 12px;
+}
+.feedback-popover:popover-open, .feedback-popover form, .feedback-popover fieldset, .feedback-popover label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.feedback-popover h2, .feedback-popover p { margin: 0; }
+.feedback-popover p { color: var(--muted); line-height: 1.4; font-size: var(--font-sm); }
+.feedback-popover fieldset { border: 0; padding: 0; margin: 0; }
+.feedback-popover :is(input, select, textarea) { width: 100%; }
+.feedback-popover :is(input, select, textarea, button) { min-height: 36px; }
+.feedback-popover textarea { resize: vertical; }
 .conflict-notice {
   position: fixed;
   z-index: 9;
