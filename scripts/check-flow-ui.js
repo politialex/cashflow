@@ -62,6 +62,46 @@ export async function checkFlowUI(browser, url) {
       });
     });
     for (const [actual, token] of flowColors) assert.equal(actual, token);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const edgeColorsMatch = (highContrast = false) => page.waitForFunction((highContrast) => {
+      const doc = globalThis.document;
+      const style = doc.defaultView.getComputedStyle;
+      return [['source', '--source-ink', '48%'], ['expense', '--expense-ink', '68%'], [null, '--edge', '52%']].every(([type, ink, mix]) => {
+        const edge = doc.querySelector(type ? '.edge-group[data-flow-type="' + type + '"]' : '.edge-group:not([data-flow-type])');
+        const stroke = style(edge.querySelector('.board-edge')).stroke;
+        const fill = style(edge.querySelector('.edge-arrow')).fill;
+        const probe = doc.createElement('span');
+        const strength = highContrast && type ? '100%' : mix;
+        probe.style.color = 'color-mix(in srgb, var(' + ink + ') ' + strength + ', var(--canvas))';
+        doc.body.append(probe);
+        const expected = style(probe).color;
+        probe.remove();
+        return stroke === expected && fill === expected;
+      });
+    }, highContrast);
+    await edgeColorsMatch();
+    await page.emulateMedia({ contrast: 'more', reducedMotion: 'reduce' });
+    await edgeColorsMatch(true);
+    assert.equal(await page.locator('.edge-group[data-flow-type="source"]').evaluate((node) =>
+      node.ownerDocument.defaultView.getComputedStyle(node).getPropertyValue('--flow-a11y-strength').trim()), '100%');
+    await page.emulateMedia({ contrast: 'no-preference', reducedMotion: 'reduce' });
+    const incoming = page.locator('.edge-group[data-flow-type="source"]').first();
+    await incoming.press('Enter');
+    await page.locator('#quick-editor').waitFor();
+    await page.waitForFunction(() => {
+      const node = globalThis.document.querySelector('.edge-group[data-flow-type="source"].is-selected');
+      if (!node) return false;
+      const style = node.ownerDocument.defaultView.getComputedStyle(node);
+      const probe = node.ownerDocument.createElement('span');
+      probe.style.color = 'var(--text)';
+      node.ownerDocument.body.append(probe);
+      const match = style.color === node.ownerDocument.defaultView.getComputedStyle(probe).color;
+      probe.remove();
+      return match && node.classList.contains('is-selected');
+    });
+    await page.keyboard.press('Escape');
+    await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     await page.locator('#open-table').click();
     await page.waitForFunction(() => {

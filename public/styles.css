@@ -353,6 +353,16 @@ h3 { font-size: var(--font-sm); }
 #board-nodes { pointer-events: none; }
 
 .edge-group { color: var(--edge); cursor: pointer; outline: none; transition: color 120ms cubic-bezier(0.2, 0, 0, 1); }
+/* Muted flow inks stay opaque to avoid compounding with interaction opacity.
+   Expense and light-mode inks need a stronger mix for 3:1 canvas contrast. */
+.edge-group[data-flow-type] { color: color-mix(in srgb, var(--flow-ink) var(--flow-a11y-strength, var(--flow-strength)), var(--canvas)); }
+.edge-group[data-flow-type="source"] { --flow-ink: var(--source-ink); --flow-strength: 48%; }
+.edge-group[data-flow-type="expense"] { --flow-ink: var(--expense-ink); --flow-strength: 68%; }
+:root[data-theme="light"] .edge-group[data-flow-type="source"] { --flow-strength: 66%; }
+:root[data-theme="contrast"] { --flow-a11y-strength: 100%; }
+@media (prefers-contrast: more) {
+  :root { --flow-a11y-strength: 100%; }
+}
 .edge-hit { fill: none; stroke: transparent; stroke-width: calc(28px / var(--board-zoom, 1)); pointer-events: stroke; }
 .board-edge { fill: none; stroke: currentColor; stroke-width: 2; pointer-events: none; }
 .edge-group.is-selected { color: var(--accent); }
@@ -847,7 +857,7 @@ body { --panel-width: 200px; }
 :root[data-theme="dark"] .board-tools [aria-pressed="true"] { background: var(--control-hover); }
 :root[data-theme="dark"] .board-node { background: var(--card); border-color: var(--border-strong); }
 :root[data-theme="dark"] .board-node[data-selected="true"] { border-color: var(--text); }
-:root[data-theme="dark"] .edge-group { color: color-mix(in srgb, var(--edge) 52%, var(--canvas)); }
+:root[data-theme="dark"] .edge-group:where(:not([data-flow-type])) { color: color-mix(in srgb, var(--edge) 52%, var(--canvas)); }
 :root[data-theme="dark"] .edge-group:is(:focus-visible, .is-selected) { color: var(--text); }
 :root[data-theme="dark"] .board-node[data-type] { border-left-style: solid; border-left-width: 2px; }
 .board-node:not([data-show-period]) .node-caption { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
