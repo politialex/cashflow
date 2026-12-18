@@ -66,6 +66,7 @@ export async function checkConnectionMotion(browser, url) {
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await edge.press('Enter');
+    await page.locator('#quick-transfer-options summary').click();
     await page.locator('#quick-transfer-from').selectOption({ label: 'Contanti' });
     await page.locator('#close-quick-editor').press('Enter');
     await page.locator('[data-flow-confirmed]').waitFor({ state: 'attached' });
@@ -75,9 +76,12 @@ export async function checkConnectionMotion(browser, url) {
     await settle();
 
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await connect(cash, node('Conto principale'));
+    await page.locator('#add-transfer').press('Enter');
+    await cash.press('Enter');
+    await node('Conto principale').press('Enter');
+    await page.locator('#quick-transfer-value').waitFor();
     assert.equal(await page.locator('.flow-receipt').count(), 0);
-    await settle();
+    await page.locator('#quick-transfer-value').press('Escape');
     await page.locator('#toggle-privacy').press('Enter');
     await connect(node('Stipendio'), cash);
     assert.equal(await page.locator('.flow-pulse').count(), 1);

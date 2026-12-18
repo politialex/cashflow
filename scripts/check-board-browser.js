@@ -431,6 +431,7 @@ try {
 
   const depositTransfer = page.getByRole('button', { name: /^Conto principale verso Conto deposito / });
   await depositTransfer.press('Enter');
+  await page.locator('#quick-transfer-options summary').click();
   await page.locator('#quick-transfer-start').fill('2026-07-15');
   await page.locator('#quick-transfer-end').fill('2026-06-15');
   await page.locator('#close-quick-editor').click();
