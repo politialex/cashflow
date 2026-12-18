@@ -3,7 +3,7 @@ import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/d
 import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { baseBoardMonth, canvasProjectionState, describeCards, describeEdges } from '../board-view.js';
 import { GRID, textPosition } from '../board-geometry.js';
-import { flowOrder } from '../../public/board-model.js';
+import { accountTypes, flowOrder, isZeroFixedTransfer } from '../../public/board-model.js';
 import { duration, prefersReducedMotion } from '../motion-tokens.js';
 import { BoardEdges, BoardNodes } from './scene.jsx';
 import { EmptyState } from '../ui-lab-primitives.js';
@@ -67,7 +67,8 @@ function useConnectionFeedback(snap, month, cards, gesturing) {
     previous.current = { board: snap.board, context, month, cards };
     if (!last || last.board === snap.board || !snap.enterEdges.size || last.context !== context || gesturing) return;
     const link = snap.board.transfers.find(({ id }) => snap.enterEdges.has(id));
-    if (!link) return;
+    if (!link || (isZeroFixedTransfer(link) && [link.from, link.to].every((id) =>
+      accountTypes.has(snap.board.nodes.find((node) => node.id === id)?.type)))) return;
     const changed = new Map();
     if (!snap.privacy) {
       const oldBalances = new Map(last.month.nodes.map((node) => [node.id, node.balance]));

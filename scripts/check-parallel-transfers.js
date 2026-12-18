@@ -25,9 +25,11 @@ export async function checkParallelTransfers(browser, url) {
     assert.equal(await second.count(), 0);
     assert.equal(await amount.inputValue(), '');
     assert.equal(await amount.getAttribute('required'), '');
-    await amount.fill('0');
     await amount.press('Enter');
-    assert.match(await page.locator('#quick-error').innerText(), /maggiore di zero/);
+    assert.match(await page.locator('#quick-error').innerText(), /Inserisci un importo/);
+    await amount.fill('-1');
+    await amount.press('Enter');
+    assert.match(await page.locator('#quick-error').innerText(), /compreso tra 0/);
     assert.equal(await second.count(), 0);
     await amount.press('Escape');
     await page.locator('#quick-editor').waitFor({ state: 'hidden' });
@@ -141,6 +143,38 @@ export async function checkParallelTransfers(browser, url) {
     assert.equal((await transfers()).find((transfer) => transfer.label === 'Quota privata')?.amountCents, 5823);
     await privateLink.press('Enter');
     await amount.waitFor({ state: 'hidden' });
+    await page.locator('#close-quick-editor').press('Enter');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const beforeZero = await transfers();
+    await page.evaluate(() => {
+      const root = globalThis.document.querySelector('#root');
+      globalThis.zeroTransferPulses = 0;
+      const observer = new globalThis.MutationObserver((changes) => {
+        for (const change of changes) for (const node of change.addedNodes) {
+          if (node.matches?.('.flow-pulse, .is-flow-arrival') || node.querySelector?.('.flow-pulse, .is-flow-arrival')) globalThis.zeroTransferPulses++;
+        }
+      });
+      observer.observe(root, { subtree: true, childList: true });
+    });
+    await page.locator('#add-transfer').press('Enter');
+    await origin.press('Enter');
+    await destination.press('Enter');
+    await amount.waitFor({ state: 'visible' });
+    assert.equal(await amount.getAttribute('type'), 'password');
+    await page.locator('#quick-transfer-label').fill('Collegamento a zero');
+    await amount.fill('0');
+    await amount.press('Enter');
+    const zeroLink = page.getByRole('button', { name: /^Collegamento a zero: Conto principale verso Conto deposito / });
+    await zeroLink.waitFor();
+    assert.equal(await page.evaluate(() => globalThis.zeroTransferPulses), 0);
+    assert.equal(await privacy.getAttribute('aria-pressed'), 'true');
+    assert.equal((await transfers()).length, beforeZero.length + 1);
+    assert.equal((await transfers()).find((transfer) => transfer.label === 'Collegamento a zero')?.amountCents, 0);
+    await page.waitForFunction(() => globalThis.document.body.textContent.includes('Salvato nel browser'));
+    await page.reload();
+    await zeroLink.waitFor();
+    assert.equal((await transfers()).find((transfer) => transfer.label === 'Collegamento a zero')?.amountCents, 0);
+    assert.equal(await privacy.getAttribute('aria-pressed'), 'true');
     console.log('Chromium: parallel arrows, saved values masked, and new mandatory amount editable in privacy mode.');
   } finally {
     await page.close();

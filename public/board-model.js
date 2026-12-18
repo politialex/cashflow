@@ -164,6 +164,12 @@ function transferOccurs(frequency, month) {
     || (frequency === 'once' && month === 1);
 }
 
+// A zero-valued fixed rule with no positive dated overrides is just a link.
+export function isZeroFixedTransfer(transfer) {
+  return transfer.mode === 'fixed' && transfer.amountCents === 0
+    && !Object.values(transfer.amountOverrides ?? {}).some((amount) => amount > 0);
+}
+
 export function flowOrder({ nodes, transfers }) {
   const incoming = new Map(nodes.map(({ id }) => [id, 0]));
   const outgoing = new Map(nodes.map(({ id }) => [id, []]));
@@ -231,7 +237,10 @@ export function simulateBoard(board, months, startMonth = null) {
   }));
   const financialNodesById = new Map(financialNodes.map((node) => [node.id, node]));
   const linkedSharedExpenses = new Set();
-  const orderedTransfers = transfersInFlowOrder(financialNodes, board.transfers).map((transfer) => {
+  const activeTransfers = board.transfers.filter((transfer) => !(isZeroFixedTransfer(transfer)
+    && accountTypes.has(financialNodesById.get(transfer.from)?.type)
+    && accountTypes.has(financialNodesById.get(transfer.to)?.type)));
+  const orderedTransfers = transfersInFlowOrder(financialNodes, activeTransfers).map((transfer) => {
     const from = financialNodesById.get(transfer.from);
     const to = financialNodesById.get(transfer.to);
     if (from.sharedExpense || (to.sharedExpense && (!accountTypes.has(from.type) || linkedSharedExpenses.has(to.id)))) {

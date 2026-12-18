@@ -521,10 +521,13 @@ export function createCashflowStore(session) {
         ...session.board, nodes: node ? [...session.board.nodes, node] : session.board.nodes,
         transfers: pendingTransfer ? [...session.board.transfers, pendingTransfer] : session.board.transfers,
       };
+      if (pendingTransfer && !String(fields['quick-transfer-value'] ?? '').trim()) {
+        throw new EditError('Inserisci un importo. Puoi usare 0 per salvare il collegamento senza spostare denaro.', 'quick-transfer-value');
+      }
       const result = applyQuickEdit(board, { kind, id }, fields);
       if (pendingTransfer) {
         const saved = (result.board ?? board).transfers.find(item => item.id === id);
-        if (!(saved.mode === 'fixed' ? saved.amountCents > 0 : saved.percent > 0)) {
+        if (saved.mode === 'percent' && !(saved.percent > 0)) {
           throw new EditError('Inserisci un valore maggiore di zero.', 'quick-transfer-value');
         }
       }
