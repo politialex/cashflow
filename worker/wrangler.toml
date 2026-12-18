@@ -1,0 +1,15 @@
+name = "cashflow-feedback"
+main = "index.js"
+compatibility_date = "2026-01-01"
+preview_urls = false
+
+[vars]
+ORIGIN = "https://politialex.github.io"
+TEAM = "7100c77f-e978-435e-9454-dafe39709e6a"
+PROJECT = "bd2fddd3-95cc-48d8-951a-f3b371d0d583"
+TRIAGE = "b52d3cf5-0e9e-4a2d-a1cc-2fe0415719c5"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cashflow-feedback"
+database_id = "REPLACE_WITH_D1_ID"
