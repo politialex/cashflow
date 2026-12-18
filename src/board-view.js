@@ -1,10 +1,11 @@
 import { compareAccountBalances, flowOrder, simulateBoard } from '../public/board-model.js';
 import { formatMonth, monthIndex } from '../public/flow-calendar.js';
 import {
-  bestSides, connectionAnchor, edgePath, flowArrowGeometry, linkedFlowNode, nodeIsAccount,
+  bestSides, connectionAnchor, edgePath, flowArrowGeometry, linkedFlowNode, nodeIsAccount, nodeSize,
   selectedIdSet, signedFlow, transferLabel,
 } from './board-geometry.js';
 import { NODE_TYPES } from './board-geometry.js';
+import { renderRoute, shortestRoute } from './orthogonal-route.js';
 
 function averagedFlow(transfer, nodes) {
   const { schedule } = transfer;
@@ -115,9 +116,41 @@ export function describeCards({ board, month, selection, money, percent, project
   });
 }
 
+const routeCache = new WeakMap();
+const sides = ['right', 'left', 'bottom', 'top'];
+
+function routeBoard(nodes) {
+  const boxes = new Map(nodes.map((node) => {
+    const { width, height } = nodeSize(node);
+    return [node.id, { left: node.x, right: node.x + width, top: node.y, bottom: node.y + height }];
+  }));
+  return { boxes, rects: [...boxes.values()], links: new Map() };
+}
+
+function routeTransfer(router, from, to, offset) {
+  const key = JSON.stringify([from.id, to.id, offset]);
+  if (router.links.has(key)) return router.links.get(key);
+  const ports = (node) => sides.map((side) => {
+    const { width, height } = nodeSize(node);
+    const limit = (side === 'top' || side === 'bottom' ? width : height) / 2 - 7;
+    return { side, point: connectionAnchor(node, side, Math.max(-limit, Math.min(limit, offset))) };
+  });
+  const { boxes, rects } = router;
+  const route = shortestRoute(ports(from), ports(to), rects, boxes.get(from.id), boxes.get(to.id));
+  const result = route && {
+    ...renderRoute(route, rects),
+    start: route.from.point, end: route.to.point,
+    fromSide: route.from.side, toSide: route.to.side,
+  };
+  router.links.set(key, result);
+  return result;
+}
+
 export function describeEdges({ board, month, selection, money, positions, preview, enteringEdges }) {
   const nodes = board.nodes.map((node) => positions?.has(node.id) ? { ...node, ...positions.get(node.id) } : node);
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const router = (!positions && routeCache.get(board)) || routeBoard(nodes);
+  if (!positions) routeCache.set(board, router);
   const groups = new Map();
   const laneKey = ({ from, to }) => JSON.stringify([from, to]);
   for (const transfer of board.transfers) {
@@ -128,17 +161,18 @@ export function describeEdges({ board, month, selection, money, positions, previ
   const edges = board.transfers.map((transfer) => {
     const from = nodeById.get(transfer.from);
     const to = nodeById.get(transfer.to);
-    const [fromSide, toSide] = bestSides(from, to);
     const group = groups.get(laneKey(transfer));
     const lane = group.index++ - (group.count - 1) / 2;
-    const spacing = Math.min(20, 52 / Math.max(1, group.count - 1));
+    const spacing = Math.min(40, 44 / Math.max(1, group.count - 1));
     const offset = lane * spacing;
-    const start = connectionAnchor(from, fromSide, offset);
-    const end = connectionAnchor(to, toSide, offset);
-    const geometry = flowArrowGeometry(
-      start, end,
-      fromSide, lane * (44 - spacing) / .75,
-    );
+    let geometry = routeTransfer(router, from, to, offset);
+    // During a drag, cards can completely overlap; keep the transfer selectable.
+    if (!geometry) {
+      const [fromSide, toSide] = bestSides(from, to);
+      const start = connectionAnchor(from, fromSide, offset);
+      const end = connectionAnchor(to, toSide, offset);
+      geometry = { ...flowArrowGeometry(start, end, fromSide, lane * (44 - spacing) / .75), start, end, fromSide, toSide };
+    }
     const name = transferLabel(transfer);
     const flow = linkedFlowNode(from, to);
     const followsFlow = flow && (transfer.schedule || (transfer.frequency === 'monthly'
@@ -158,7 +192,7 @@ export function describeEdges({ board, month, selection, money, positions, previ
       caption: name.length > 23 ? name.slice(0, 22) + '…' : name,
       selected: selection?.kind === 'transfer' && selection.id === transfer.id,
       entering: Boolean(enteringEdges?.has(transfer.id)),
-      ...geometry, start, end, fromSide, toSide,
+      ...geometry,
       label,
     };
   });
@@ -166,7 +200,7 @@ export function describeEdges({ board, month, selection, money, positions, previ
     const edge = edges.find(({ id }) => id === preview.transferId);
     if (!edge) return { edges, previewPath: null };
     const tail = preview.endpoint === 'from';
-    const curve = flowArrowGeometry(tail ? preview.point : edge.start, tail ? edge.end : preview.point, edge.fromSide);
+    const curve = flowArrowGeometry(tail ? preview.point : edge.start, tail ? edge.end : preview.point, tail ? { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }[edge.toSide] : edge.fromSide);
     return { edges, previewPath: curve.strokePath, previewArrow: curve.arrowPoints };
   }
   const previewPath = preview
