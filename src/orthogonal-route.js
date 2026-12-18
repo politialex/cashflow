@@ -2,6 +2,8 @@
 const same = (a, b) => a.x === b.x && a.y === b.y;
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const axis = (a, b) => a.x === b.x ? 2 : 1;
+const direction = (a, b) => Math.sign(b.x - a.x) || 2 * Math.sign(b.y - a.y);
+const preferredClearances = [24, 16, 8];
 const vector = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
 const ordered = (a, b) => a.length - b.length || a.turns - b.turns;
 
@@ -21,13 +23,13 @@ function compact(points) {
   return result;
 }
 
-function terminal(port, rects, ownRect) {
+function terminal(port, rects, ownRect, clearances) {
   const [dx, dy] = vector[port.side];
   // Small exits keep the attachment on the face even on a tightly spaced board.
-  for (const gap of [2, .5, .125]) {
+  for (const gap of clearances) {
     const exit = { x: port.point.x + dx * gap, y: port.point.y + dy * gap };
     if (clear(port.point, exit, rects.filter((r) => r !== ownRect))) {
-      return { ...port, exit, gap, axis: dx ? 1 : 2 };
+      return { ...port, exit, gap, dir: dx || 2 * dy };
     }
   }
   return null;
@@ -38,21 +40,25 @@ function measure(points, from, to) {
 }
 
 // First test the direct corridor and its two elbow orders (no grid for common cases).
-function direct(starts, ends, rects) {
+function direct(starts, ends, rects, limit) {
   let best;
   let lower = Infinity;
   for (const from of starts) for (const to of ends) {
     const a = from.exit;
     const b = to.exit;
-    lower = Math.min(lower, distance(a, b) + from.gap + to.gap);
+    const estimate = distance(a, b) + from.gap + to.gap;
+    lower = Math.min(lower, estimate);
+    if (estimate > limit) continue;
     const midX = (a.x + b.x) / 2;
     const midY = (a.y + b.y) / 2;
     for (const between of [
-      [{ x: b.x, y: a.y }], [{ x: a.x, y: b.y }],
       [{ x: midX, y: a.y }, { x: midX, y: b.y }],
       [{ x: a.x, y: midY }, { x: b.x, y: midY }],
+      [{ x: b.x, y: a.y }], [{ x: a.x, y: b.y }],
     ]) {
       const corridor = [a, ...between, b].filter((p, i, ps) => !i || !same(p, ps[i - 1]));
+      if (corridor.length > 1 && (direction(a, corridor[1]) === -from.dir
+        || direction(corridor.at(-2), b) === to.dir)) continue;
       if (corridor.slice(1).some((p, i) => !clear(corridor[i], p, rects))) continue;
       const candidate = measure(compact([from.point, ...corridor, to.point]), from, to);
       if (!best || ordered(candidate, best) < 0) best = candidate;
@@ -92,7 +98,7 @@ class Queue {
   }
 }
 
-function search(starts, ends, rects, incumbent) {
+function search(starts, ends, rects, incumbent, limit) {
   const tracks = (values) => [...new Set(values)].sort((a, b) => a - b);
   const exits = [...starts, ...ends].map(({ exit }) => exit);
   const xs = tracks([...exits.map(p => p.x), ...rects.flatMap(r => [r.left - 2, r.right + 2])]);
@@ -102,49 +108,70 @@ function search(starts, ends, rects, incumbent) {
   const scores = new Map();
   const goals = new Map();
   const queue = new Queue();
-  const key = (entry) => entry.cell * 3 + entry.axis;
+  const key = (entry) => entry.cell * 5 + entry.dir + 2;
   const enqueue = (entry) => {
     const previous = scores.get(key(entry));
     if (previous && ordered(previous, entry) <= 0) return;
     scores.set(key(entry), entry);
     queue.push(entry);
   };
-  for (const from of starts) enqueue({ cell: cell(from.exit), point: from.exit, axis: from.axis, length: from.gap, turns: 0, from });
+  for (const from of starts) enqueue({ cell: cell(from.exit), point: from.exit, dir: from.dir, length: from.gap, turns: 0, from });
   for (const to of ends) goals.set(cell(to.exit), [...(goals.get(cell(to.exit)) ?? []), to]);
   let best = incumbent;
   while (queue.items.length) {
     const entry = queue.pop();
     if (scores.get(key(entry)) !== entry) continue;
-    if (best && entry.length >= best.length) break;
+    if (entry.length >= Math.min(limit, best?.length ?? Infinity)) break;
     for (const to of goals.get(entry.cell) ?? []) {
-      const score = { length: entry.length + to.gap, turns: entry.turns + Number(entry.axis !== to.axis) };
+      if (entry.dir === to.dir || entry.length + to.gap > limit) continue;
+      const score = { length: entry.length + to.gap, turns: entry.turns + Number(Math.abs(entry.dir) !== Math.abs(to.dir)) };
       if (best && ordered(score, best) >= 0) continue;
       const points = [to.point];
       for (let cursor = entry; cursor; cursor = cursor.previous) points.push(cursor.point);
       points.push(entry.from.point);
       best = { ...score, points: compact(points.reverse()), from: entry.from, to };
     }
-    if (best && entry.length + Math.min(...ends.map(to => distance(entry.point, to.exit) + to.gap)) > best.length) continue;
+    if (entry.length + Math.min(...ends.map(to => distance(entry.point, to.exit) + to.gap)) > Math.min(limit, best?.length ?? Infinity)) continue;
     const x = entry.cell % width;
     const y = Math.floor(entry.cell / width);
     for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
       if (nx < 0 || nx >= width || ny < 0 || ny >= ys.length) continue;
       const point = { x: xs[nx], y: ys[ny] };
       if (!clear(entry.point, point, rects)) continue;
-      const nextAxis = axis(entry.point, point);
-      enqueue({ cell: ny * width + nx, point, axis: nextAxis, length: entry.length + distance(entry.point, point),
-        turns: entry.turns + Number(entry.axis !== nextAxis), from: entry.from, previous: entry });
+      const dir = direction(entry.point, point);
+      if (dir === -entry.dir) continue;
+      enqueue({ cell: ny * width + nx, point, dir, length: entry.length + distance(entry.point, point),
+        turns: entry.turns + Number(Math.abs(dir) !== Math.abs(entry.dir)), from: entry.from, previous: entry });
     }
   }
   return best;
 }
 
 export function shortestRoute(fromPorts, toPorts, rects, fromRect, toRect) {
-  const starts = fromPorts.map(p => terminal(p, rects, fromRect)).filter(Boolean);
-  const ends = toPorts.map(p => terminal(p, rects, toRect)).filter(Boolean);
-  if (!starts.length || !ends.length) return null;
-  const { best, optimal } = direct(starts, ends, rects);
-  return optimal ? best : search(starts, ends, rects, best);
+  const solve = (clearances, limit = Infinity) => {
+    const starts = fromPorts.map(p => terminal(p, rects, fromRect, clearances)).filter(Boolean);
+    const ends = toPorts.map(p => terminal(p, rects, toRect, clearances)).filter(Boolean);
+    if (!starts.length || !ends.length) return null;
+    const { best, optimal } = direct(starts, ends, rects, limit);
+    return optimal ? best : search(starts, ends, rects, best, limit);
+  };
+  const shortest = solve([2, .5, .125]);
+  if (!shortest || shortest.turns === 0) return shortest;
+  const points = shortest.points;
+  if (distance(points[0], points[1]) >= preferredClearances[0]
+    && distance(points.at(-2), points.at(-1)) >= preferredClearances[0]) return shortest;
+  // First make room without adding length or extra turns.
+  for (const clearance of preferredClearances) {
+    const route = solve([clearance], shortest.length);
+    if (route && route.turns <= shortest.turns) return route;
+  }
+  // Same-side turns sometimes need a small extra offset to clear the card.
+  // Never take a large detour just for a cosmetic clearance.
+  for (const [clearance, budget] of [[16, 28], [8, 12]]) {
+    const route = solve([clearance], shortest.length + budget);
+    if (route && route.turns <= shortest.turns) return route;
+  }
+  return shortest;
 }
 
 function toward(a, b, step) {
