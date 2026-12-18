@@ -10,6 +10,21 @@ import { CanvasSimulation, SimulationButton, SimulationDock } from './simulation
 import { FeedbackLink } from './feedback.jsx';
 import { BoardViewport } from './viewport.jsx';
 
+function ConflictNotice({ store }) {
+  useEffect(() => {
+    function warn(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
+  return h('div', { className: 'conflict-notice', role: 'alert' },
+    h('span', null, 'Un’altra scheda ha aggiornato gli scenari. Qui il salvataggio è sospeso. Prima di ricaricare, scarica una copia dello scenario aperto per conservare le tue modifiche.'),
+    h('button', { type: 'button', className: 'primary-button', onClick: store.downloadBackup }, 'Scarica copia'));
+}
+
 const theme = createTheme({
   fontFamily: 'var(--cf-font)',
   fontSizes: { sm: 'var(--cf-font-sm)', md: 'var(--cf-font-md)' },
@@ -93,6 +108,7 @@ export function CashflowApp({ store, session }) {
     h('div', { id: 'cashflow-app' },
       h('a', { className: 'skip-link', href: '#board-viewport' }, 'Vai alla board'),
       h(BoardHeader, { store, snap, session }),
+      session.conflict && h(ConflictNotice, { store }),
       h('main', null,
         h('h1', { className: 'visually-hidden' }, 'Cashflow Studio: board dei flussi'),
         h('section', {

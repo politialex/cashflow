@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { duration, prefersReducedMotion, transition } from '../motion-tokens.js';
 import { forecastBalanceOnDate, sharedExpenseShareCents } from '../../public/board-model.js';
 import { placePopover } from '../../public/anchored-popover.js';
-import { accountTypes, canReconnect, parseObservedMovements, placeContextPopover } from '../board-geometry.js';
+import { accountTypes, canReconnect, parseObservedMovements, placeContextPopover, toCents } from '../board-geometry.js';
 
 function Icon({ name }) {
   return h('span', { className: 'cf-icon cf-icon-' + name, 'aria-hidden': true });
@@ -151,7 +151,7 @@ export function QuickEditor({ store, snap }) {
   let quote = '—';
   if (share) {
     try {
-      quote = store.money(sharedExpenseShareCents(Math.round(Number(String(fields['quick-share-total']).replace(',', '.')) * 100), Number(fields['quick-share-people'])));
+      quote = store.money(sharedExpenseShareCents(toCents(fields['quick-share-total'], 'Totale della spesa'), Number(fields['quick-share-people'])));
     } catch {
       quote = '—';
     }
@@ -168,7 +168,7 @@ export function QuickEditor({ store, snap }) {
   let reconciliation = null;
   if (node && account && fields['quick-observed-date'] && String(fields['quick-observed-balance'] ?? '').trim()) {
     try {
-      const amount = Math.round(Number(String(fields['quick-observed-balance']).replace(',', '.')) * 100);
+      const amount = toCents(fields['quick-observed-balance'], 'Saldo rilevato', true);
       const forecast = forecastBalanceOnDate(snap.board, editor.id, fields['quick-observed-date'], snap.projectionStart, snap.horizon);
       reconciliation = forecast === null ? { outside: true } : { forecast: store.money(forecast), difference: store.money(amount - forecast) };
     } catch {

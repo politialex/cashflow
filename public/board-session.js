@@ -1,4 +1,4 @@
-import { createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
+import { ScenarioConflictError, createBoardBackup, openBoardStorage, readBoardBackup } from './board-storage.js?v=layout-storage';
 
 const privacyKey = 'cashflow-studio.privacy.v1';
 
@@ -31,7 +31,16 @@ export function createBoardSession() {
     notify();
   }
 
+  let conflict = false;
+  function reportConflict(error) {
+    if (!(error instanceof ScenarioConflictError)) return false;
+    conflict = true;
+    publishStatus('Conflitto tra schede');
+    return true;
+  }
+
   async function save(next) {
+    if (conflict) return false;
     const currentRevision = ++revision;
     publishStatus('Salvataggio…');
     try {
@@ -39,7 +48,7 @@ export function createBoardSession() {
       if (currentRevision === revision) publishStatus('Salvato nel browser');
       return true;
     } catch (error) {
-      if (currentRevision === revision) {
+      if (currentRevision === revision && !reportConflict(error)) {
         publishStatus('Salvataggio non riuscito');
         onSaveError(error);
       }
@@ -48,7 +57,12 @@ export function createBoardSession() {
   }
 
   async function runScenario(operation, replaceBoard) {
-    await operation(storage);
+    try {
+      await operation(storage);
+    } catch (error) {
+      reportConflict(error);
+      throw error;
+    }
     if (replaceBoard) {
       board = storage.board;
       selected = null;
@@ -70,6 +84,7 @@ export function createBoardSession() {
     set selected(value) { selected = value; notify(); },
     get scenarioChanging() { return scenarioChanging; },
     set scenarioChanging(value) { scenarioChanging = value; },
+    get conflict() { return conflict; },
     get readOnly() { return storage?.readOnly ?? false; },
     get archive() { return storage.archive; },
     get reference() { return storage.reference; },

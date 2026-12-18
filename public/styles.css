@@ -1286,3 +1286,22 @@ body > .feedback-page { visibility: visible; height: 100dvh; overflow: auto; bac
 .feedback-page textarea { resize: vertical; }
 .feedback-page button { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
 .feedback-page fieldset { display: grid; gap: 12px; border: 0; padding: 0; min-width: 0; }
+.conflict-notice {
+  position: fixed;
+  z-index: 9;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  width: min(660px, 90vw);
+  padding: 12px 16px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+.conflict-notice button { flex: none; }
