@@ -216,6 +216,7 @@ export function describeEdges({ board, month, selection, money, positions, previ
       id: transfer.id,
       from: transfer.from,
       to: transfer.to,
+      flowType: flow?.type,
       name: (name ? name + ': ' : group.count > 1 ? 'Movimento ' + (index + 1) + ': ' : '') + from.name + ' verso ' + to.name,
       caption: name.length > 23 ? name.slice(0, 22) + '…' : name,
       selected: selection?.kind === 'transfer' && selection.id === transfer.id,

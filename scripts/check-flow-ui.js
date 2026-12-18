@@ -62,6 +62,59 @@ export async function checkFlowUI(browser, url) {
       });
     });
     for (const [actual, token] of flowColors) assert.equal(actual, token);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const settleEdgeColors = () => page.locator('.edge-group').evaluateAll(async (edges) => {
+      for (const edge of edges) void edge.ownerDocument.defaultView.getComputedStyle(edge).color;
+      await Promise.allSettled(edges.flatMap((edge) => edge.getAnimations()
+        .filter((anim) => anim.transitionProperty === 'color').map((anim) => anim.finished)));
+    });
+    await settleEdgeColors();
+    const edgeColors = (highContrast = false) => page.evaluate((highContrast) => {
+      const doc = globalThis.document;
+      const group = (type) => doc.querySelector(type ? '.edge-group[data-flow-type="' + type + '"]' : '.edge-group:not([data-flow-type])');
+      return [['source', '--source-ink', '48%'], ['expense', '--expense-ink', '68%'], [null, '--edge', '52%']].map(([type, ink, mix]) => {
+        const edge = group(type);
+        const style = edge.ownerDocument.defaultView.getComputedStyle;
+        const path = style(edge.querySelector('.board-edge'));
+        const fill = style(edge.querySelector('.edge-arrow')).fill;
+        const probe = doc.createElement('span');
+        const strength = highContrast && type ? '100%' : mix;
+        probe.style.color = 'color-mix(in srgb, var(' + ink + ') ' + strength + ', var(--canvas))';
+        doc.body.append(probe);
+        const expected = style(probe).color;
+        probe.remove();
+        return { stroke: path.stroke, fill, expected };
+      });
+    }, highContrast);
+    for (const { stroke, fill, expected } of await edgeColors()) {
+      assert.equal(stroke, expected);
+      assert.equal(fill, expected);
+    }
+    await page.emulateMedia({ contrast: 'more', reducedMotion: 'reduce' });
+    await settleEdgeColors();
+    for (const { stroke, fill, expected } of await edgeColors(true)) {
+      assert.equal(stroke, expected);
+      assert.equal(fill, expected);
+    }
+    assert.equal(await page.locator('.edge-group[data-flow-type="source"]').evaluate((node) =>
+      node.ownerDocument.defaultView.getComputedStyle(node).getPropertyValue('--flow-a11y-strength').trim()), '100%');
+    await page.emulateMedia({ contrast: 'no-preference', reducedMotion: 'reduce' });
+    const incoming = page.locator('.edge-group[data-flow-type="source"]').first();
+    await incoming.press('Enter');
+    await page.locator('#quick-editor').waitFor();
+    await settleEdgeColors();
+    assert.equal(await incoming.evaluate((node) => {
+      const style = node.ownerDocument.defaultView.getComputedStyle(node);
+      const probe = node.ownerDocument.createElement('span');
+      probe.style.color = 'var(--text)';
+      node.ownerDocument.body.append(probe);
+      const match = style.color === node.ownerDocument.defaultView.getComputedStyle(probe).color;
+      probe.remove();
+      return match && node.classList.contains('is-selected');
+    }), true);
+    await page.keyboard.press('Escape');
+    await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     await page.locator('#open-table').click();
     await page.waitForFunction(() => {

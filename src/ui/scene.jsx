@@ -124,6 +124,7 @@ function EdgeShape({ edge, intro, privacy, amountRef, bindEdge, onEdgeKeyDown, o
     id: 'edge-' + edge.id,
     className: 'edge-group' + (edge.moving ? ' is-moving' : '') + (edge.selected ? ' is-selected' : '') + (edge.linked ? ' is-linked' : ''),
     'data-id': edge.id,
+    'data-flow-type': edge.flowType,
     'data-flow-intro': enter || entryDelay === undefined ? undefined : '',
     'data-flow-confirmed': feedback?.reduced ? '' : undefined,
     style: { '--flow-delay': entryDelay },
