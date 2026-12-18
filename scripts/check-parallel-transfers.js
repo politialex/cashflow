@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 export async function checkParallelTransfers(browser, url) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(7500);
   try {
     await page.goto(url);
     const demo = page.getByRole('tab', { name: 'Demo', exact: true });
@@ -12,23 +13,42 @@ export async function checkParallelTransfers(browser, url) {
     const original = page.getByRole('button', { name: /^Conto principale verso Conto deposito / });
     const otherId = await original.getAttribute('data-id');
     await page.locator('#add-transfer').press('Enter');
+    const port = await origin.locator('.port-right').boundingBox();
+    const target = await destination.boundingBox();
+    await page.mouse.move(port.x + port.width / 2, port.y + port.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const second = page.getByRole('button', { name: /^Movimento 2: Conto principale verso Conto deposito / });
+    const amount = page.locator('#quick-transfer-value');
+    await amount.waitFor();
+    assert.equal(await second.count(), 0);
+    assert.equal(await amount.inputValue(), '');
+    assert.equal(await amount.getAttribute('required'), '');
+    await amount.fill('0');
+    await amount.press('Enter');
+    assert.match(await page.locator('#quick-error').innerText(), /maggiore di zero/);
+    assert.equal(await second.count(), 0);
+    await amount.press('Escape');
+    await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+    await page.locator('#add-transfer').press('Enter');
     await origin.press('Enter');
     await destination.press('Enter');
-    const second = page.getByRole('button', { name: /^Movimento 2: Conto principale verso Conto deposito / });
-    await second.waitFor();
-    assert.notEqual(await second.getAttribute('data-id'), otherId);
-    await second.press('Enter');
     await page.locator('#quick-transfer-label').fill('Quota prova');
     await page.locator('#quick-transfer-value').fill('125,00');
+    await page.locator('#quick-transfer-fee').fill('1,25');
+    assert.equal(await page.locator('#quick-transfer-start').isVisible(), false);
+    await page.locator('#quick-transfer-options summary').click();
     await page.locator('#quick-transfer-start').fill('2026-01-17');
-    await page.locator('#close-quick-editor').click();
+    await page.getByRole('button', { name: 'Crea collegamento' }).click();
     const named = page.getByRole('button', { name: /^Quota prova: Conto principale verso Conto deposito / });
     const first = page.getByRole('button', { name: /^Movimento 1: Conto principale verso Conto deposito / });
     await named.waitFor();
+    assert.notEqual(await named.getAttribute('data-id'), otherId);
     assert.notEqual(await named.locator('.edge-hit').getAttribute('d'), await first.locator('.edge-hit').getAttribute('d'));
     await page.waitForFunction(() => {
       const transfer = globalThis.__cashflowStore.getSnapshot().board.transfers.find(({ label }) => label === 'Quota prova');
-      return transfer?.amountCents === 12500 && transfer.schedule?.startDate === '2026-01-17';
+      return transfer?.amountCents === 12500 && transfer.feeCents === 125 && transfer.schedule?.startDate === '2026-01-17';
     });
     await page.waitForFunction(() => globalThis.document.body.textContent.includes('Salvato nel browser'));
     const transfers = () => page.evaluate(() => globalThis.__cashflowStore.getSnapshot().board.transfers);
@@ -79,6 +99,7 @@ export async function checkParallelTransfers(browser, url) {
     const projection = await cash.locator('.node-balance').textContent();
     await rerouted.press('Enter');
     assert.deepEqual(await transfers(), moved('from'));
+    await page.locator('#quick-transfer-options summary').click();
     await page.getByLabel('Cambia partenza').selectOption({ label: 'Conto principale' });
     await page.locator('#close-quick-editor').press('Enter');
     assert.deepEqual(await transfers(), before);
@@ -90,6 +111,7 @@ export async function checkParallelTransfers(browser, url) {
     await named.press('Enter');
     assert.equal(await page.locator('#quick-transfer-label').inputValue(), 'Quota prova');
     assert.equal(await page.locator('#quick-transfer-value').inputValue(), '125,00');
+    assert.equal(await page.locator('#quick-transfer-fee').inputValue(), '1,25');
     assert.equal(await page.locator('#quick-transfer-start').inputValue(), '2026-01-17');
     await page.locator('#quick-delete').click();
     await named.waitFor({ state: 'detached' });
