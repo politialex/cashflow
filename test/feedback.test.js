@@ -66,3 +66,16 @@ test('accept the configured lowercase secret and fail closed without credentials
   });
   assert.equal(response.status, 201);
 });
+
+test('never follows a Linear redirect or confirms delivery', async () => {
+  let calls = 0;
+  const response = await post(fixture(), (url, options) => {
+    calls++;
+    assert.equal(url, 'https://api.linear.app/graphql');
+    assert.equal(options.redirect, 'manual');
+    return Response.redirect('https://other.example/feedback', 307);
+  });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).confirmed, false);
+});

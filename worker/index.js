@@ -71,7 +71,8 @@ async function submit(request, env, upstream) {
   let payload;
   try {
     const result = await upstream('https://api.linear.app/graphql', {
-      method: 'POST', redirect: 'error', signal: controller.signal,
+      // Inspect the status without following redirects or forwarding credentials.
+      method: 'POST', redirect: 'manual', signal: controller.signal,
       headers: { Authorization: linearKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: mutation, variables: { input } }),
     });
