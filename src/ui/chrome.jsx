@@ -1,5 +1,6 @@
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { FeedbackLink } from './feedback.jsx';
 import { ScenarioTabs } from '../scenario-tabs.js';
 import { TapButton } from './press.jsx';
 import { RollingNumber } from './rolling-number.jsx';
@@ -186,6 +187,7 @@ export function BoardHeader({ store, snap, session }) {
           else store.openScenarioEditor('create', event.currentTarget);
         },
       }, h(Icon, { name: 'plus' }))),
+    h(FeedbackLink),
     h('div', {
       id: 'scenario-actions', ref: actionsRef, popover: 'auto', role: 'group', 'aria-label': 'Azioni per lo scenario',
     },
