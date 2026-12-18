@@ -1305,6 +1305,28 @@ textarea.board-text {
 .feedback-popover :is(input, select, textarea) { width: 100%; }
 .feedback-popover :is(input, select, textarea, button) { min-height: 36px; }
 .feedback-popover textarea { resize: vertical; }
+/* Keep the live status mounted, even with no visible confirmation. */
+.feedback-toast {
+  position: fixed;
+  inset: calc(var(--edge-top) + 52px) var(--edge-right) auto auto;
+  z-index: 20;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+}
+.feedback-toast > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 8px 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--cf-shadow-overlay);
+  font-size: var(--font-sm);
+  font-weight: 650;
+}
+
 .conflict-notice {
   position: fixed;
   z-index: 9;

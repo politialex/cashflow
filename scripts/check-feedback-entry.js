@@ -16,9 +16,10 @@ export async function checkFeedbackEntry(browser, url) {
         };
         if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
         posted.push({ data: route.request().postDataJSON(), key: route.request().headers()['idempotency-key'] });
-        const ok = width === 1024 || posted.length > 1;
-        return route.fulfill({ status: ok ? 201 : 503, headers, json: { confirmed: ok } });
+        const ok = posted.length > 1;
+        return route.fulfill({ status: ok || width === 1024 ? 201 : 503, headers, json: { confirmed: ok } });
       });
+      await page.clock.install();
       await page.goto(url);
       await page.locator('#root:not([inert]) .feedback-link:visible, #desktop-required .feedback-link:visible').waitFor();
       const link = page.getByRole('button', { name: 'Invia feedback', exact: true });
@@ -51,22 +52,38 @@ export async function checkFeedbackEntry(browser, url) {
       assert.ok(await link.evaluate(button => button === button.ownerDocument.activeElement));
       await open();
       assert.equal(await feedback.locator('textarea').inputValue(), 'Esempio');
+      const toast = page.locator('.feedback-toast:visible').getByText('Feedback inviato', { exact: true });
       const send = feedback.getByRole('button', { name: 'Invia feedback', exact: true });
       await send.click();
-      if (width === 375) {
-        await feedback.getByRole('status').filter({ hasText: /non confermato/ }).waitFor();
-        assert.equal(await feedback.locator('textarea').inputValue(), 'Esempio');
-        await send.click();
-      }
-      await feedback.getByRole('status').filter({ hasText: /ricevuto nel Triage/ }).waitFor();
-      assert.equal(posted.length, width === 1024 ? 1 : 2);
+      await feedback.getByRole('status').filter({ hasText: /non confermato/ }).waitFor();
+      assert.ok(await feedback.isVisible());
+      assert.equal(await toast.count(), 0);
+      assert.equal(await feedback.locator('input').inputValue(), 'Test sintetico');
+      assert.equal(await feedback.locator('textarea').inputValue(), 'Esempio');
+      await send.click();
+      await feedback.waitFor({ state: 'hidden' });
+      await toast.waitFor();
+      assert.ok(await link.evaluate(button => button === button.ownerDocument.activeElement));
+      assert.equal(posted.length, 2);
       assert.ok(posted[0].key);
       for (const entry of posted) {
         assert.deepEqual(entry.data, { kind: 'Idea', title: 'Test sintetico', message: 'Esempio' });
         assert.equal(entry.key, posted[0].key);
       }
-      await feedback.getByRole('button', { name: 'Chiudi feedback' }).click();
+      await open();
+      assert.equal(await feedback.locator('select').inputValue(), 'Bug');
+      assert.equal(await feedback.locator('input').inputValue(), '');
+      assert.equal(await feedback.locator('textarea').inputValue(), '');
+      await feedback.locator('select').selectOption('Idea');
+      await feedback.locator('input').fill('Test sintetico');
+      await feedback.locator('textarea').fill('Esempio');
+      await send.click();
       await feedback.waitFor({ state: 'hidden' });
+      await toast.waitFor();
+      assert.equal(posted.length, 3);
+      assert.notEqual(posted.at(-1).key, posted[0].key);
+      await page.clock.fastForward(5000);
+      await toast.waitFor({ state: 'hidden' });
       if (activeScenario) assert.equal(await page.locator('#scenario-tabs [aria-selected=true]').getAttribute('id'), activeScenario);
     } finally {
       await context.close();

@@ -10,6 +10,11 @@ export function FeedbackLink() {
   const panel = useRef(null);
   const title = useRef(null);
   const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const noticeSequence = useRef(0);
+  const noticeTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -36,6 +41,14 @@ export function FeedbackLink() {
     trigger.current.focus({ preventScroll: true });
   }
 
+  function confirmSent() {
+    // Don't steal focus if the user closed the popover while the request was in flight.
+    if (panel.current.matches(':popover-open')) close();
+    clearTimeout(noticeTimer.current);
+    setNotice(++noticeSequence.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 4500);
+  }
+
   return <>
     <TapButton ref={trigger} type="button" className="icon-button feedback-link"
       aria-label="Invia feedback" title="Invia feedback"
@@ -57,12 +70,18 @@ export function FeedbackLink() {
           <span className="cf-icon cf-icon-xmark" aria-hidden="true" />
         </TapButton>
       </div>
-      <Feedback />
+      <Feedback onSent={confirmSent} />
     </section>
+    <div className="feedback-toast" role="status" aria-atomic="true">
+      {notice !== null && <span key={notice}>
+        <span className="cf-icon cf-icon-check" aria-hidden="true" />
+        Feedback inviato
+      </span>}
+    </div>
   </>;
 }
 
-function Feedback() {
+function Feedback({ onSent }) {
   const [status, setStatus] = useState('');
   const [phase, setPhase] = useState('edit');
   const current = useRef(null);
@@ -73,7 +92,8 @@ function Feedback() {
   async function send(event) {
     event.preventDefault();
     if (sending.current || !active) return;
-    const { kind, title, message } = event.currentTarget.elements;
+    const form = event.currentTarget;
+    const { kind, title, message } = form.elements;
     if (!title.value.trim() || !message.value.trim()) {
       setStatus('Scrivi un titolo e un messaggio.');
       (!title.value.trim() ? title : message).focus();
@@ -94,13 +114,17 @@ function Feedback() {
       });
       if (response.status === 429) throw new RangeError();
       if (![200, 201].includes(response.status) || (await response.json()).confirmed !== true) throw new Error();
-      setStatus('Feedback ricevuto nel Triage di Cashflow Studio.');
-      setPhase('sent');
+      form.reset();
+      current.current = null;
+      sending.current = false;
+      setStatus('');
+      setPhase('edit');
+      onSent();
     } catch (error) {
       sending.current = false;
       setPhase('edit');
       setStatus(error instanceof RangeError ? 'Troppi invii recenti. Riprova più tardi.'
-        : 'Invio non confermato. Il testo è ancora qui: riprova senza riscriverlo.');
+        : 'Invio non confermato. Riprova.');
     }
   }
 
