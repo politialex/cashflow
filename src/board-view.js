@@ -127,19 +127,19 @@ function routeBoard(nodes) {
   return { boxes, rects: [...boxes.values()], links: new Map() };
 }
 
-function routeTransfer(router, from, to, offset) {
-  const key = JSON.stringify([from.id, to.id, offset]);
+function routeTransfer(router, from, to, fromOffset, toOffset = fromOffset) {
+  const key = JSON.stringify([from.id, to.id, fromOffset, toOffset]);
   if (router.links.has(key)) return router.links.get(key);
-  const ports = (node) => sides.map((side) => {
+  const ports = (node, offset) => sides.map((side) => {
     const { width, height } = nodeSize(node);
     const limit = (side === 'top' || side === 'bottom' ? width : height) / 2 - 7;
     return { side, point: connectionAnchor(node, side, Math.max(-limit, Math.min(limit, offset))) };
   });
   const { boxes, rects } = router;
-  const route = shortestRoute(ports(from), ports(to), rects, boxes.get(from.id), boxes.get(to.id));
+  const route = shortestRoute(ports(from, fromOffset), ports(to, toOffset), rects, boxes.get(from.id), boxes.get(to.id));
   const result = route && {
     ...renderRoute(route, rects),
-    start: route.from.point, end: route.to.point,
+    start: route.from.point, end: route.to.point, straight: route.turns === 0,
     fromSide: route.from.side, toSide: route.to.side,
   };
   router.links.set(key, result);
@@ -158,14 +158,42 @@ export function describeEdges({ board, month, selection, money, positions, previ
     if (!groups.has(key)) groups.set(key, { count: 0, index: 0 });
     groups.get(key).count += 1;
   }
-  const edges = board.transfers.map((transfer) => {
+  const planned = board.transfers.map((transfer) => {
     const from = nodeById.get(transfer.from);
     const to = nodeById.get(transfer.to);
     const group = groups.get(laneKey(transfer));
-    const lane = group.index++ - (group.count - 1) / 2;
+    const index = group.index++;
+    const lane = index - (group.count - 1) / 2;
     const spacing = Math.min(40, 44 / Math.max(1, group.count - 1));
     const offset = lane * spacing;
-    let geometry = routeTransfer(router, from, to, offset);
+    return { transfer, from, to, group, index, lane, spacing, offset, fromOffset: offset, toOffset: offset,
+      geometry: routeTransfer(router, from, to, offset) };
+  });
+  const sharedPorts = new Map();
+  for (const edge of planned) {
+    if (!edge.geometry) continue;
+    for (const [node, side, point, other, field] of [
+      [edge.from, edge.geometry.fromSide, edge.geometry.start, edge.geometry.end, 'fromOffset'],
+      [edge.to, edge.geometry.toSide, edge.geometry.end, edge.geometry.start, 'toOffset'],
+    ]) {
+      const along = side === 'left' || side === 'right' ? 'y' : 'x';
+      const key = JSON.stringify([node.id, side, point[along]]);
+      if (!sharedPorts.has(key)) sharedPorts.set(key, []);
+      sharedPorts.get(key).push({ edge, field, target: other[along] });
+    }
+  }
+  for (const links of sharedPorts.values()) {
+    if (links.length < 2) continue;
+    links.sort((a, b) => a.target - b.target);
+    // Keep an unobstructed straight line straight; spread the other mouths.
+    const center = links.findIndex(({ edge }) => edge.geometry.straight);
+    const anchor = center < 0 ? (links.length - 1) / 2 : center;
+    const step = Math.min(18, 35 / Math.max(1, anchor, links.length - 1 - anchor));
+    links.forEach(({ edge, field }, i) => { edge[field] += (i - anchor) * step; });
+  }
+  const edges = planned.map(({ transfer, from, to, group, index, lane, offset, spacing, fromOffset, toOffset, geometry: initial }) => {
+    let geometry = fromOffset === offset && toOffset === offset ? initial
+      : routeTransfer(router, from, to, fromOffset, toOffset) ?? initial;
     // During a drag, cards can completely overlap; keep the transfer selectable.
     if (!geometry) {
       const [fromSide, toSide] = bestSides(from, to);
@@ -188,7 +216,7 @@ export function describeEdges({ board, month, selection, money, positions, previ
       id: transfer.id,
       from: transfer.from,
       to: transfer.to,
-      name: (name ? name + ': ' : group.count > 1 ? 'Movimento ' + group.index + ': ' : '') + from.name + ' verso ' + to.name,
+      name: (name ? name + ': ' : group.count > 1 ? 'Movimento ' + (index + 1) + ': ' : '') + from.name + ' verso ' + to.name,
       caption: name.length > 23 ? name.slice(0, 22) + '…' : name,
       selected: selection?.kind === 'transfer' && selection.id === transfer.id,
       entering: Boolean(enteringEdges?.has(transfer.id)),
