@@ -343,11 +343,12 @@ export function describeProjection(board, periods, selection) {
       : schedule?.frequency === 'interval' ? 'Ogni ' + schedule.intervalMonths + ' mesi'
       : { monthly: 'Mensile', annual: 'Annuale', once: 'Una tantum' }[schedule?.frequency ?? rule?.frequency ?? 'monthly'];
     const day = date + '-' + String(event.day).padStart(2, '0');
-    const rows = isTransfer ? [[name(event.from), name(event.to), event.amount]]
+    const rows = isTransfer ? [[name(event.from), name(event.to), event.amount, transferLabel(rule)],
+      ...(event.feeCents ? [[name(event.from), 'Esterno', event.feeCents, 'Commissione']] : [])]
       : [['Esterno', name(event.id), event.inflow], [name(event.id), 'Esterno', event.outflow]].filter((item) => item[2]);
-    return rows.map(([from, to, amount], index) => ({
+    return rows.map(([from, to, amount, label], index) => ({
       key: date + '-' + eventIndex + '-' + index,
-      day, from, to, frequency, amount, label: isTransfer ? transferLabel(rule) : '',
+      day, from, to, frequency, amount, label: label ?? '',
     }));
   }));
   return {

@@ -113,12 +113,20 @@ function validateBoard(board, months) {
   }
 
   const transferIds = new Set();
+  const accounts = new Set(board.nodes.filter(node => accountTypes.has(node.type)).map(node => node.id));
   for (const transfer of board.transfers) {
     validateId(transfer, transferIds, 'del bonifico');
     validateTransferOverrides(transfer.amountOverrides, transfer.mode, transfer.schedule);
 
     if (!nodeIds.has(transfer.from) || !nodeIds.has(transfer.to)) {
       throw new RangeError('Il bonifico deve collegare due nodi esistenti.');
+    }
+
+    if (transfer.feeCents !== undefined) {
+      validateCents(transfer.feeCents, 0, 'Commissione del bonifico');
+      if (!accounts.has(transfer.from) || !accounts.has(transfer.to)) {
+        throw new RangeError('La commissione si applica ai trasferimenti tra conti.');
+      }
     }
 
     if (!FREQUENCIES.has(transfer.frequency)) {
@@ -283,10 +291,11 @@ export function simulateBoard(board, months, startMonth = null) {
           const amount = transfer.mode === 'fixed'
             ? transfer.amountOverrides?.[date] ?? occurrenceAmount(transfer.amountCents, event)
             : roundCents(origin.inflow * transfer.percent / 100);
-          origin.outflow = checkedCents(origin.outflow + amount);
+          const feeCents = amount > 0 ? transfer.feeCents ?? 0 : 0;
+          origin.outflow = checkedCents(origin.outflow + amount + feeCents);
           destination.inflow = checkedCents(destination.inflow + amount);
           if (startMonth) timeline.push({ day, kind: 'transfer', id: transfer.id,
-            from: transfer.from, to: transfer.to, amount,
+            from: transfer.from, to: transfer.to, amount, ...(feeCents ? { feeCents } : {}),
             fromBalance: checkedCents(origin.opening + (origin.inflow - origin.outflow)),
             toBalance: checkedCents(destination.opening + (destination.inflow - destination.outflow)) });
         }

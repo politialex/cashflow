@@ -55,29 +55,51 @@ async function submit(request, env, upstream) {
     if (!existing) return 429;
     return existing.digest === digest && existing.confirmed ? 200 : 409;
   }
-  await db.prepare('DELETE FROM submissions WHERE created < unixepoch()-604800').run();
+  // Housekeeping must never block sending a valid new report.
+  try {
+    await db.prepare('DELETE FROM submissions WHERE created < unixepoch()-604800').run();
+  } catch {
+    console.warn('feedback: retention cleanup failed');
+  }
   const input = {
     teamId: env.TEAM, projectId: env.PROJECT, stateId: env.TRIAGE,
     title: '[Cashflow · ' + data.kind + '] ' + data.title.replaceAll('@', '＠'),
     description: '    ' + data.message.replaceAll('@', '＠').replace(/\r\n?|\n/g, '\n    '),
   };
-  const result = await upstream('https://api.linear.app/graphql', {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
-    headers: { Authorization: linearKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: mutation, variables: { input } }),
-  });
-  if (!result.ok) return 502;
-  const payload = await result.json();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  let payload;
+  try {
+    const result = await upstream('https://api.linear.app/graphql', {
+      method: 'POST', redirect: 'error', signal: controller.signal,
+      headers: { Authorization: linearKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: mutation, variables: { input } }),
+    });
+    if (!result.ok) {
+      console.warn('feedback: Linear HTTP status', result.status);
+      return 502;
+    }
+    payload = await result.json();
+  } catch (error) {
+    console.warn('feedback: Linear transport failed', error?.name);
+    return 504;
+  } finally {
+    clearTimeout(timeout);
+  }
   const created = payload.data?.issueCreate;
   const issue = created?.issue;
   if (payload.errors?.length || created?.success !== true || !issue?.id ||
       issue.team?.id !== env.TEAM || issue.project?.id !== env.PROJECT ||
       issue.state?.id !== env.TRIAGE || issue.state?.type !== 'triage') return 502;
-  await db.prepare('UPDATE submissions SET confirmed=1 WHERE id=?').bind(id).run();
+  try {
+    await db.prepare('UPDATE submissions SET confirmed=1 WHERE id=?').bind(id).run();
+  } catch {
+    console.warn('feedback: confirmation persistence failed');
+  }
   return 201;
 }
 
-export async function handle(request, env, upstream = fetch) {
+export async function handle(request, env, upstream = (url, options) => fetch(url, options)) {
   if (new URL(request.url).pathname !== '/feedback' || !env.ORIGIN ||
       request.headers.get('Origin') !== env.ORIGIN) return new Response(null, { status: 403 });
   const headers = {

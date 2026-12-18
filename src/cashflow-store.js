@@ -6,7 +6,7 @@ import { clampPanelHeight, initialPanel, panelReducer, resizeByKey } from '../pu
 import { EditError, applyQuickEdit, editorDraft } from './quick-edit.js';
 import {
   GRID, MAX_ZOOM, MIN_ZOOM, NODE_TYPES, WORLD, boundPosition, textPosition, canConnect, canReconnect, duplicateBoard,
-  makeDemoBoard, makeFlowCopy, makeNode, makeTransfer, moveNodes, nodeSelection, nodeSize,
+  makeDemoBoard, makeFlowCopy, makeNode, makeTransfer, moveNodes, nodeIsAccount, nodeSelection, nodeSize,
   parseDecimal, screenToWorld, selectionForMove, snap,
 } from './board-geometry.js';
 
@@ -414,6 +414,22 @@ export function createCashflowStore(session) {
     setStatus(active ? 'Trascina un nodo sulla destinazione oppure seleziona i due nodi in sequenza.' : 'Modalità collegamento chiusa.');
   }
 
+  function openTransferDraft(transfer, point = null, pendingNode = null) {
+    if (session.readOnly || session.scenarioChanging) return;
+    if (state.editor && !applyEditor(false)) return;
+    const board = {
+      ...session.board, nodes: pendingNode ? [...session.board.nodes, pendingNode] : session.board.nodes,
+      transfers: [...session.board.transfers, transfer],
+    };
+    const draft = editorDraft(board, { kind: 'transfer', id: transfer.id });
+    state.editor = {
+      ...draft, title: 'Nuovo collegamento', pendingTransfer: transfer, pendingNode,
+      id: transfer.id, point, nonce: ++editorNonce, error: '', invalidField: null, section: null,
+      fields: { ...draft.fields, 'quick-transfer-value': '' },
+    };
+    publish();
+  }
+
   function chooseConnectionNode(node) {
     if (!state.connectFrom) {
       state.connectFrom = node;
@@ -425,8 +441,10 @@ export function createCashflowStore(session) {
       setStatus('Scegli un altro nodo. Più movimenti tra gli stessi nodi sono disponibili per i conti.');
       return;
     }
-    const transfer = makeTransfer(state.connectFrom, node);
+    const origin = state.connectFrom;
+    const transfer = makeTransfer(origin, node);
     setConnectMode(false);
+    if (nodeIsAccount(origin) && nodeIsAccount(node)) return openTransferDraft(transfer);
     const marked = { transfers: [transfer.id] };
     markEntering(marked);
     if (commit({ ...session.board, transfers: [...session.board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
@@ -476,9 +494,10 @@ export function createCashflowStore(session) {
   function closeEditor(restoreFocus = true) {
     if (!state.editor) return;
     if (state.editor.copy) return cancelFlowCopy(restoreFocus);
-    const { kind, id } = state.editor;
+    const { kind, id, pendingTransfer } = state.editor;
     state.editor = null;
-    if (restoreFocus) requestFocus(kind === 'node' ? 'node-' + id : 'edge-' + id);
+    if (restoreFocus && pendingTransfer) requestFocus('node-' + pendingTransfer.from);
+    else if (restoreFocus) requestFocus(kind === 'node' ? 'node-' + id : 'edge-' + id);
     publish();
   }
 
@@ -490,20 +509,34 @@ export function createCashflowStore(session) {
 
   function applyEditor(restoreFocus = true) {
     if (!state.editor) return true;
-    const { kind, id, fields, copy } = state.editor;
+    const { kind, id, fields, copy, pendingTransfer, pendingNode } = state.editor;
+    if (pendingTransfer && !restoreFocus) { closeEditor(false); return true; }
     if (copy && !restoreFocus) {
       cancelFlowCopy(false);
       return true;
     }
     try {
-      const board = copy ? { ...session.board, nodes: [...session.board.nodes, copy] } : session.board;
+      const node = copy ?? pendingNode;
+      const board = {
+        ...session.board, nodes: node ? [...session.board.nodes, node] : session.board.nodes,
+        transfers: pendingTransfer ? [...session.board.transfers, pendingTransfer] : session.board.transfers,
+      };
       const result = applyQuickEdit(board, { kind, id }, fields);
-      if (result.unchanged && !copy) {
+      if (pendingTransfer) {
+        const saved = (result.board ?? board).transfers.find(item => item.id === id);
+        if (!(saved.mode === 'fixed' ? saved.amountCents > 0 : saved.percent > 0)) {
+          throw new EditError('Inserisci un valore maggiore di zero.', 'quick-transfer-value');
+        }
+      }
+      if (result.unchanged && !copy && !pendingTransfer) {
         closeEditor(restoreFocus);
         return true;
       }
+      const marked = pendingTransfer ? { nodes: pendingNode ? [pendingNode.id] : [], transfers: [id] } : null;
+      if (marked) markEntering(marked);
       if (!commit(result.board ?? board, { kind, id },
-        copy ? 'Copia aggiunta senza collegamenti.' : kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
+        pendingTransfer ? 'Collegamento creato.' : copy ? 'Copia aggiunta senza collegamenti.' : kind === 'node' ? 'Elemento aggiornato.' : 'Collegamento aggiornato.')) {
+        if (marked) clearEntering(marked);
         state.editor = { ...state.editor, error: state.status, invalidField: null };
         publish();
         return false;
@@ -511,6 +544,10 @@ export function createCashflowStore(session) {
       if (copy) {
         state.editor = null;
         requestFocus('node-' + id);
+        publish();
+      } else if (pendingTransfer) {
+        closeEditor(false);
+        requestFocus('edge-' + id);
         publish();
       } else closeEditor(restoreFocus);
       return true;
@@ -544,6 +581,12 @@ export function createCashflowStore(session) {
     const node = makeNode(type, draft.position.x, draft.position.y);
     const origin = session.board.nodes.find(({ id }) => id === draft.originId);
     const transfer = origin ? makeTransfer(origin, node) : null;
+    if (transfer && nodeIsAccount(origin) && nodeIsAccount(node)) {
+      state.newNode = null;
+      state.connectMode = false;
+      state.connectFrom = null;
+      return openTransferDraft(transfer, draft.anchor, node);
+    }
     const transfers = transfer ? [...session.board.transfers, transfer] : session.board.transfers;
     const marked = { nodes: [node.id], transfers: transfer ? [transfer.id] : [] };
     markEntering(marked);
@@ -694,10 +737,12 @@ export function createCashflowStore(session) {
     }
     const target = session.board.nodes.find(({ id }) => id === targetId);
     const transfer = makeTransfer(origin, target);
+    if (nodeIsAccount(origin) && nodeIsAccount(target)) return openTransferDraft(transfer, { x: clientX, y: clientY });
     const marked = { transfers: [transfer.id] };
     markEntering(marked);
     if (commit({ ...session.board, transfers: [...session.board.transfers, transfer] }, { kind: 'transfer', id: transfer.id }, 'Collegamento creato.')) {
-      openEditor('transfer', transfer.id, { x: clientX, y: clientY });
+      requestFocus('edge-' + transfer.id);
+      publish();
     } else clearEntering(marked);
   }
 

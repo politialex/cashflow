@@ -17,6 +17,7 @@ export class EditError extends Error {
 }
 
 function sectionFor(field) {
+  if (/^quick-transfer-(from|to|mode|start|end|exclusions|overrides)$/.test(field)) return 'transfer';
   if (field === 'quick-position-x' || field === 'quick-position-y') return 'position';
   if (field === 'quick-observed-date' || field === 'quick-observed-balance' || field === 'quick-observed-movements') return 'snapshot';
   return null;
@@ -139,38 +140,43 @@ export function applyQuickEdit(board, target, fields) {
       }
     } else {
       const editableDates = allowsTransferDates(current, board.nodes);
-      const shared = board.nodes.find((node) => node.id === current.to && node.sharedExpense);
+      const accountLink = [current.from, current.to].every((id) =>
+        accountTypes.has(board.nodes.find((node) => node.id === id)?.type));
       const from = fields['quick-transfer-from'] ?? current.from;
       const to = fields['quick-transfer-to'] ?? current.to;
       const moved = from !== current.from || to !== current.to;
       if (moved && !canReconnect(board, current, from, to)) {
         read('quick-transfer-to', () => { throw new RangeError('Scegli due conti diversi.'); });
       }
-      // An endpoint-only edit must not round values or rebuild a schedule.
+      // Simple changes must not rewrite a legacy/hidden recurrence.
       const draft = editorDraft(board, target).fields;
-      const routeOnly = Object.keys(draft).every((key) =>
-        key === 'quick-transfer-from' || key === 'quick-transfer-to' || fields[key] === draft[key]);
-      if (routeOnly || (!editableDates && (current.schedule || shared))) {
-        if (!moved) return { unchanged: true };
-        return { board: { ...board, transfers: transfers.map((item) =>
-          item === current ? { ...current, from, to } : item) } };
+      const label = read('quick-transfer-label', (raw) => {
+        const value = typeof raw === 'string' ? raw.trim() : transferLabel(current);
+        if (value.length > 60 || /[\r\n]/.test(value)) throw new RangeError('Usa un nome di massimo 60 caratteri.');
+        return value;
+      });
+      const feeCents = accountLink ? read('quick-transfer-fee', (raw) =>
+        String(raw ?? '').trim() ? toCents(raw, 'Commissione') : 0) : 0;
+      const simple = { ...current, from, to };
+      if (label || current.label) simple.label = label;
+      if (feeCents) simple.feeCents = feeCents;
+      else delete simple.feeCents;
+      const simpleKeys = new Set(['quick-transfer-from', 'quick-transfer-to', 'quick-transfer-label', 'quick-transfer-fee']);
+      const simpleOnly = Object.keys(draft).every((key) => simpleKeys.has(key) || fields[key] === draft[key]);
+      if (simpleOnly || !accountLink || !editableDates) {
+        if (!moved && simple.label === current.label && simple.feeCents === current.feeCents) return { unchanged: true };
+        return { board: { ...board, transfers: transfers.map((item) => item === current ? simple : item) } };
       }
       const mode = read('quick-transfer-mode');
       const frequency = read('quick-transfer-frequency');
       const value = read('quick-transfer-value', (raw) =>
         mode === 'fixed' ? toCents(raw, 'Valore') : parseDecimal(raw, 'Valore', 0, 100));
       updated = {
-        ...current, from, to, mode, frequency,
+        ...simple, mode, frequency,
         amountCents: mode === 'fixed' ? value : 0,
         percent: mode === 'percent' ? value : 0,
       };
       if (editableDates) {
-        const label = read('quick-transfer-label', (raw) => {
-          const value = typeof raw === 'string' ? raw.trim() : transferLabel(current);
-          if (value.length > 60 || /[\r\n]/.test(value)) throw new RangeError('Usa un nome di massimo 60 caratteri.');
-          return value;
-        });
-        if (label || current.label) updated.label = label;
         const startDate = read('quick-transfer-start', (start) => {
           if (!start && (fields['quick-transfer-end'] || String(fields['quick-transfer-exclusions'] ?? '').trim())) {
             throw new RangeError('Inserisci la data di inizio.');
@@ -268,16 +274,20 @@ export function editorDraft(board, target) {
   const transfer = board.transfers.find(({ id }) => id === target.id);
   if (!transfer) return null;
   const shared = board.nodes.find((node) => node.id === transfer.to && node.sharedExpense);
+  const accountLink = [transfer.from, transfer.to].every((id) =>
+    accountTypes.has(board.nodes.find((node) => node.id === id)?.type));
   const name = (id) => board.nodes.find((node) => node.id === id)?.name ?? 'Elemento';
   return {
     kind: 'transfer',
     title: 'Modifica collegamento',
     route: name(transfer.from) + ' → ' + name(transfer.to),
     editableDates: allowsTransferDates(transfer, board.nodes),
-    linked: Boolean(!allowsTransferDates(transfer, board.nodes) && (transfer.schedule || shared)),
+    linked: !accountLink,
+    canHaveFee: accountLink,
 
     fields: {
       'quick-transfer-label': transferLabel(transfer),
+      'quick-transfer-fee': transfer.feeCents ? money(transfer.feeCents) : '',
       'quick-transfer-mode': shared ? 'fixed' : transfer.mode,
       'quick-transfer-frequency': shared ? 'monthly' : transfer.schedule?.frequency ?? transfer.frequency,
       'quick-transfer-start': transfer.schedule?.startDate ?? '',
