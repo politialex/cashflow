@@ -4,6 +4,6 @@ import globals from 'globals';
 export default [
   { ignores: ['dist/**', 'ui-lab/assets/**', 'public/cashflow.js'] },
   js.configs.recommended,
-  { files: ['public/**/*.js', 'src/**/*.js'], languageOptions: { globals: globals.browser } },
+  { files: ['public/**/*.js', 'src/**/*.js', 'worker/*.js'], languageOptions: { globals: globals.browser } },
   { files: ['*.js', 'scripts/*.js', 'test/*.js'], languageOptions: { globals: globals.node } },
 ];

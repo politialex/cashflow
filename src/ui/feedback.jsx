@@ -63,16 +63,25 @@ export function FeedbackLink() {
 }
 
 function Feedback() {
-  const [draft, setDraft] = useState('');
   const [status, setStatus] = useState('');
-  const preview = useRef(null);
-  const sending = useRef(false);
   const [phase, setPhase] = useState('edit');
+  const current = useRef(null);
+  const sending = useRef(false);
   const endpoint = document.querySelector('meta[name="feedback-endpoint"]')?.content;
   const active = endpoint?.startsWith('https://');
 
-  async function send() {
-    if (sending.current || !active || !draft) return;
+  async function send(event) {
+    event.preventDefault();
+    if (sending.current || !active) return;
+    const { kind, title, message } = event.currentTarget.elements;
+    if (!title.value.trim() || !message.value.trim()) {
+      setStatus('Scrivi un titolo e un messaggio.');
+      (!title.value.trim() ? title : message).focus();
+      return;
+    }
+    const data = { kind: kind.value, title: title.value.trim(), message: message.value.trim() };
+    const fingerprint = JSON.stringify(data);
+    if (current.current?.fingerprint !== fingerprint) current.current = { id: crypto.randomUUID(), fingerprint };
     sending.current = true;
     setPhase('sending');
     setStatus('Invio in corso…');
@@ -80,8 +89,8 @@ function Feedback() {
       const response = await fetch(endpoint, {
         method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
         signal: AbortSignal.timeout(15000),
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': draft.id },
-        body: JSON.stringify(draft.data),
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': current.current.id },
+        body: fingerprint,
       });
       if (response.status === 429) throw new RangeError();
       if (![200, 201].includes(response.status) || (await response.json()).confirmed !== true) throw new Error();
@@ -90,55 +99,22 @@ function Feedback() {
     } catch (error) {
       sending.current = false;
       setPhase('edit');
-      setStatus(error instanceof RangeError ? 'Limite raggiunto o bozza duplicata. Riprova più tardi.'
-        : 'Invio non confermato. La bozza è qui. Riprova senza modificarla per verificare l’esito.');
+      setStatus(error instanceof RangeError ? 'Troppi invii recenti. Riprova più tardi.'
+        : 'Invio non confermato. Il testo è ancora qui: riprova senza riscriverlo.');
     }
   }
-
-  function review(event) {
-    event.preventDefault();
-    const { kind, title, message } = event.currentTarget.elements;
-    if (!title.value.trim() || !message.value.trim()) {
-      setStatus('Scrivi un titolo e un messaggio.');
-      (!title.value.trim() ? title : message).focus();
-      return;
-    }
-    if (!draft) setDraft({
-      id: crypto.randomUUID(),
-      data: { kind: kind.value, title: title.value.trim(), message: message.value.trim() },
-    });
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(preview.current.value);
-      setStatus('Bozza copiata. Nessun invio effettuato.');
-    } catch {
-      preview.current?.select();
-      setStatus('Copia automatica non disponibile. Copia il testo selezionato manualmente.');
-    }
-  }
-
-  useEffect(() => { if (draft) preview.current?.focus({ preventScroll: true }); }, [draft]);
 
   return <>
-    <p>{active ? 'Confermando invii solo tipo, titolo e messaggio al Triage di Cashflow Studio su Linear.'
-        : 'Per ora puoi copiare la bozza, non inviarla.'}
-      Non includere dati personali o importi reali.</p>
-    <form autoComplete="off" onSubmit={review} onChange={() => { setDraft(''); setStatus(''); }}>
+    <p>{active ? 'Non includere dati personali o importi reali.'
+      : 'L’invio non è disponibile. Non verrà inviata nessuna segnalazione.'}</p>
+    <form autoComplete="off" onSubmit={send} onChange={() => setStatus('')}>
       <fieldset disabled={phase !== 'edit'}>
-      <label>Tipo<select name="kind"><option>Bug</option><option>Idea</option></select></label>
-      <label>Titolo<input name="title" required maxLength={120} /></label>
-      <label>Messaggio<textarea name="message" required maxLength={2000} rows={3} /></label>
-      <button type="submit">Controlla bozza</button>
+        <label>Tipo<select name="kind"><option>Bug</option><option>Idea</option></select></label>
+        <label>Titolo<input name="title" required maxLength={120} /></label>
+        <label>Messaggio<textarea name="message" required maxLength={2000} rows={3} /></label>
+        <button className="primary-button" type="submit" disabled={!active}>Invia feedback</button>
       </fieldset>
     </form>
-    {draft && <>
-      <label>Anteprima<textarea ref={preview} readOnly value={'[Cashflow · ' + draft.data.kind + '] ' + draft.data.title + '\n\n' + draft.data.message} rows={3} /></label>
-      <button type="button" disabled={phase !== 'edit'} onClick={active ? send : copy}>
-        {active ? 'Conferma e invia' : 'Conferma e copia'}
-      </button>
-    </>}
     <p role="status">{status}</p>
   </>;
 }
