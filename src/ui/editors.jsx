@@ -180,6 +180,7 @@ export function QuickEditor({ store, snap }) {
     }
   }
   const privacy = snap.privacy;
+  const hideTransferValue = privacy && !editor.pendingTransfer;
   const field = (id, label, props, help) => h('div', { className: 'field' },
     h('label', { htmlFor: id }, label),
     h('input', {
@@ -291,11 +292,15 @@ export function QuickEditor({ store, snap }) {
     h('p', { id: 'quick-linked-flow', className: 'field-help', hidden: !editor.linked }, 'L’importo si imposta nel nodo, non sulla freccia.'),
     editor.editableDates && h('div', { className: 'field' }, h('label', { htmlFor: 'quick-transfer-value' }, transferMode === 'percent' ? 'Percentuale delle entrate (%)' : 'Importo (€)'),
       h('input', {
-        id: 'quick-transfer-value', name: 'value', inputMode: 'decimal', value: fields['quick-transfer-value'] ?? '', disabled: editor.linked, hidden: privacy, required: Boolean(editor.pendingTransfer),
+        id: 'quick-transfer-value', name: 'value', inputMode: 'decimal', value: fields['quick-transfer-value'] ?? '',
+        disabled: editor.linked, hidden: hideTransferValue, required: Boolean(editor.pendingTransfer),
+        type: privacy && editor.pendingTransfer ? 'password' : 'text', autoComplete: 'off',
         'data-private-input': '', 'aria-invalid': invalid === 'quick-transfer-value' || undefined,
+        'aria-describedby': describedBy('quick-transfer-value', privacy && editor.pendingTransfer ? 'quick-new-transfer-privacy' : null, invalid === 'quick-transfer-value'),
         onChange: (event) => setField('quick-transfer-value', event.target.value),
       }),
-      privacy && h('span', { className: 'private-amount-placeholder' }, 'Valore nascosto')),
+      hideTransferValue && h('span', { className: 'private-amount-placeholder' }, 'Valore nascosto'),
+      privacy && editor.pendingTransfer && h('p', { className: 'field-help', id: 'quick-new-transfer-privacy' }, 'Puoi digitare il nuovo importo. Le cifre e gli importi salvati restano nascosti.')),
     !node && field('quick-transfer-label', 'Nome (facoltativo)', { name: 'transferLabel', maxLength: 60 }),
     editor.canHaveFee && field('quick-transfer-fee', 'Commissione (facoltativa)', {
       name: 'transferFee', inputMode: 'decimal', priv: true, help: 'Costo fisso in € a carico del conto di partenza, per ogni trasferimento eseguito.',

@@ -116,7 +116,32 @@ export async function checkParallelTransfers(browser, url) {
     await page.locator('#quick-delete').click();
     await named.waitFor({ state: 'detached' });
     assert.equal(await original.getAttribute('data-id'), otherId);
-    console.log('Chromium: parallel arrows can be added, named, saved, reloaded and deleted independently.');
+
+    const privacy = page.locator('#toggle-privacy');
+    await privacy.press('Enter');
+    assert.equal(await privacy.getAttribute('aria-pressed'), 'true');
+    await original.press('Enter');
+    await amount.waitFor({ state: 'hidden' });
+    await page.locator('#close-quick-editor').press('Enter');
+    await page.locator('#add-transfer').press('Enter');
+    await origin.press('Enter');
+    await destination.press('Enter');
+    await amount.waitFor({ state: 'visible' });
+    assert.equal(await amount.getAttribute('type'), 'password');
+    assert.equal(await amount.inputValue(), '');
+    assert.equal(await amount.evaluate((input) => input === input.ownerDocument.activeElement), true);
+    assert.equal(await origin.locator('.node-balance').textContent(), '••••');
+    await page.locator('#quick-transfer-label').fill('Quota privata');
+    await amount.fill('58,23');
+    await amount.press('Enter');
+    const privateLink = page.getByRole('button', { name: /^Quota privata: Conto principale verso Conto deposito / });
+    await privateLink.waitFor();
+    assert.equal(await privacy.getAttribute('aria-pressed'), 'true');
+    assert.equal(await origin.locator('.node-balance').textContent(), '••••');
+    assert.equal((await transfers()).find((transfer) => transfer.label === 'Quota privata')?.amountCents, 5823);
+    await privateLink.press('Enter');
+    await amount.waitFor({ state: 'hidden' });
+    console.log('Chromium: parallel arrows, saved values masked, and new mandatory amount editable in privacy mode.');
   } finally {
     await page.close();
   }
