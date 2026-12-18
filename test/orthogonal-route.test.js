@@ -40,3 +40,26 @@ test('short diagonals use a small rounded elbow', () => {
   assert.equal(route.length, 6);
   assert.equal(renderRoute(route, []).hitPath, 'M 10 10 L 11.5 10 Q 13 10 13 11.5 L 13 13');
 });
+
+test('roomy elbows start after a lead and never add length', () => {
+  const route = shortestRoute([at(0, 0, 'right')], [at(100, 40, 'left')], []);
+  assert.equal(route.length, 140);
+  assert.ok(route.points[1].x >= 24);
+  assert.ok(100 - route.points.at(-2).x >= 24);
+  const match = renderRoute(route, []).hitPath.match(/^M 0 0 L ([\d.]+) 0 Q /);
+  assert.ok(match && Number(match[1]) >= 15);
+});
+
+test('a nearby card reduces the lead instead of creating a loop', () => {
+  const route = shortestRoute([at(0, 0, 'right')], [at(0, 28, 'right')],
+    [{ left: 7, right: 100, top: -50, bottom: 60 }]);
+  assert.ok(route.points[1].x < 7);
+  assert.equal(route.points[1].x, 2);
+  assert.equal(route.length, 32);
+});
+
+test('a same-face turn can add a bounded lead instead of bending at the card', () => {
+  const route = shortestRoute([at(0, 0, 'right')], [at(0, 50, 'right')], []);
+  assert.equal(route.points[1].x, 16);
+  assert.equal(route.length, 82);
+});
