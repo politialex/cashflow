@@ -123,10 +123,15 @@ export async function checkGrossFlows(browser, url) {
     await page.goto(url);
     const press = (selector) => page.locator(selector).press('Enter');
     const current = () => page.evaluate(() => globalThis.__cashflowStore.getSnapshot().board);
-    const demo = page.getByRole('tab', { name: 'Demo', exact: true });
-    await demo.click();
+    const selectScenario = async (name) => {
+      const tab = page.getByRole('tab', { name, exact: true });
+      await tab.click();
+      await tab.and(page.locator('[aria-selected="true"]')).waitFor();
+    };
+    await selectScenario('Demo');
     const untouched = await current();
-    await page.getByRole('tab', { name: 'Scenario principale', exact: true }).click();
+    assert.ok(untouched.nodes.length);
+    await selectScenario('Scenario principale');
     const account = { ...makeNode('deposit', 3400, 2200), openingCents: 20000, annualRate: 12,
       monthlyInCents: 3000, monthlyOutCents: 1000, provider: 'Demo' };
     const board = { nodes: [makeNode('bank', 3000, 2200), account], transfers: [] };
@@ -164,7 +169,7 @@ export async function checkGrossFlows(browser, url) {
       const node = (await current()).nodes[1];
       assert.deepEqual([node.monthlyInCents, node.monthlyOutCents], [incoming, outgoing]);
     }
-    await demo.click();
+    await selectScenario('Demo');
     assert.deepEqual(await current(), untouched);
     console.log('Chromium: gross flows, private rename, backup, simulation, signed edits and scenario isolation.');
   } finally {
