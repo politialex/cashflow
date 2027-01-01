@@ -135,10 +135,11 @@ export async function checkGrossFlows(browser, url) {
       buffer: Buffer.from(JSON.stringify(createBoardBackup(board))) });
     await page.getByText('Backup valido.', { exact: true }).waitFor();
     await press('#restore-backup');
+    await page.locator('#backup').waitFor({ state: 'hidden' });
     const card = '.board-node[data-type="deposit"]';
     await page.locator(card).waitFor();
     const edit = async (selector, value) => {
-      await press(card);
+      await page.locator(card).dblclick();
       await page.locator(selector).fill(value);
       await press(selector);
       await page.locator('#quick-editor').waitFor({ state: 'hidden' });

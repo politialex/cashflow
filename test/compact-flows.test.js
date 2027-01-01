@@ -124,8 +124,12 @@ test('account metadata edits keep both amounts, intentional edits replace the ne
       monthlyInCents: 1000, monthlyOutCents: 3000,
       schedule: { frequency: 'annual', anchor: 'simulation' },
       balanceSnapshot: { date: '2027-01-03', balanceCents: 20100 },
-      observedMovements: [{ date: '2027-01-02', amountCents: 100, id: 'demo' }] };
+      observedMovements: [{ date: '2027-01-02', amountCents: 100, description: 'Verificato', id: 'demo' }] };
     const board = { nodes: [makeNode('bank', 0, 0), account], transfers: [] };
+    const renamed = edit(board, { 'quick-name': 'Riserva' }).board;
+    assert.deepEqual(renamed.nodes[1], { ...account, name: 'Riserva' });
+    const month = simulateBoard(renamed, 1, '2027-01')[0].nodes[1];
+    assert.deepEqual([month.inflow, month.outflow], [1000, 3000]);
     assert.deepEqual(edit(board, { 'quick-provider': 'Demo' }).board.nodes[1], { ...account, provider: 'Demo' });
     for (const [amount, monthlyInCents, monthlyOutCents] of [['+15', 1500, 0], ['-15', 0, 1500], ['0', 0, 0]]) {
       const updated = edit(board, { 'quick-flow': amount }).board.nodes[1];
