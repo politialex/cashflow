@@ -141,7 +141,7 @@ export async function checkGrossFlows(browser, url) {
     await page.getByText('Backup valido.', { exact: true }).waitFor();
     await press('#restore-backup');
     await page.locator('#backup').waitFor({ state: 'hidden' });
-    const card = '.board-node[data-type="deposit"]';
+    const card = '#node-' + account.id;
     await page.locator(card).waitFor();
     const edit = async (selector, value) => {
       await page.locator(card).dblclick();
