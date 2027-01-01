@@ -105,3 +105,35 @@ test('an actual one-off or interval payment is dated, not a monthly amount', () 
     assert.equal(cards[1].caption, rule.frequency === 'once' ? 'Una tantum' : 'Ogni 3 mesi');
   }
 });
+
+test('renaming an account preserves gross flows through backup and simulation', () => {
+  const account = { ...makeNode('deposit', 300, 0), openingCents: 20000, annualRate: 12,
+    monthlyInCents: 3000, monthlyOutCents: 1000, provider: 'Demo' };
+  const board = { nodes: [makeNode('bank', 0, 0), account], transfers: [] };
+  const renamed = edit(board, { 'quick-name': 'Riserva' }).board;
+  const restored = readBoardBackup(JSON.parse(JSON.stringify(createBoardBackup(renamed))), (data) => data);
+  const month = simulateBoard(restored, 1, '2027-01')[0].nodes[1];
+  assert.equal(month.balance, 22209);
+  assert.deepEqual(restored.nodes[1], { ...account, name: 'Riserva' });
+  assert.deepEqual([month.inflow, month.outflow], [3000, 1000]);
+});
+
+test('account metadata edits keep both amounts, intentional edits replace the net flow', () => {
+  for (const type of ['bank', 'deposit', 'investment', 'cash', 'savings']) {
+    const account = { ...makeNode(type, 300, 0), openingCents: 20000, annualRate: type === 'bank' ? 0 : 12,
+      monthlyInCents: 1000, monthlyOutCents: 3000,
+      schedule: { frequency: 'annual', anchor: 'simulation' },
+      balanceSnapshot: { date: '2027-01-03', balanceCents: 20100 },
+      observedMovements: [{ date: '2027-01-02', amountCents: 100, description: 'Verificato', id: 'demo' }] };
+    const board = { nodes: [makeNode('bank', 0, 0), account], transfers: [] };
+    const renamed = edit(board, { 'quick-name': 'Riserva' }).board;
+    assert.deepEqual(renamed.nodes[1], { ...account, name: 'Riserva' });
+    const month = simulateBoard(renamed, 1, '2027-01')[0].nodes[1];
+    assert.deepEqual([month.inflow, month.outflow], [1000, 3000]);
+    assert.deepEqual(edit(board, { 'quick-provider': 'Demo' }).board.nodes[1], { ...account, provider: 'Demo' });
+    for (const [amount, monthlyInCents, monthlyOutCents] of [['+15', 1500, 0], ['-15', 0, 1500], ['0', 0, 0]]) {
+      const updated = edit(board, { 'quick-flow': amount }).board.nodes[1];
+      assert.deepEqual(updated, { ...account, monthlyInCents, monthlyOutCents });
+    }
+  }
+});

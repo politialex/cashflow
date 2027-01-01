@@ -45,7 +45,8 @@ export function applyQuickEdit(board, target, fields) {
       const type = read('quick-type');
       const account = accountTypes.has(type);
       const isFlow = ['source', 'expense'].includes(current.type) && ['source', 'expense'].includes(type);
-      const draft = isFlow ? editorDraft(board, target).fields : null;
+      const sameAccount = account && type === current.type;
+      const draft = isFlow || sameAccount ? editorDraft(board, target).fields : null;
       const readPosition = (axis, limit) => read('quick-position-' + axis, (value) => {
         if (String(value) === String(current[axis])) return current[axis];
         const position = Number(value);
@@ -76,11 +77,13 @@ export function applyQuickEdit(board, target, fields) {
         updated = { ...current, name, type, x, y };
         if (flow !== signedFlow(current) || type !== current.type) updated = applySignedFlow(updated, flow);
       } else {
-        updated = applySignedFlow({
+        updated = {
           ...current, name, type, x, y,
           openingCents: account ? read('quick-opening', (value) => toCents(value, 'Saldo iniziale', true)) : 0,
           annualRate: account ? read('quick-rate', (value) => parseDecimal(value, 'Rendimento', -100, 100, 4)) : 0,
-        }, flow);
+        };
+        // The editor shows only the net amount of a potentially two-sided flow.
+        if (!sameAccount || flow !== signedFlow(current)) updated = applySignedFlow(updated, flow);
         const observedDate = fields['quick-observed-date'];
         const observedBalance = fields['quick-observed-balance'];
         if (account && (observedDate || String(observedBalance ?? '').trim())) {
@@ -95,15 +98,17 @@ export function applyQuickEdit(board, target, fields) {
         } else {
           delete updated.balanceSnapshot;
         }
-        const movements = account ? read('quick-observed-movements', parseObservedMovements) : [];
-        if (!movements.length) delete updated.observedMovements;
-        else if (JSON.stringify(movements) !== JSON.stringify(current.observedMovements)) updated.observedMovements = movements;
+        if (!sameAccount || fields['quick-observed-movements'] !== draft['quick-observed-movements']) {
+          const movements = account ? read('quick-observed-movements', parseObservedMovements) : [];
+          if (!movements.length) delete updated.observedMovements;
+          else if (JSON.stringify(movements) !== JSON.stringify(current.observedMovements)) updated.observedMovements = movements;
+        }
       }
       if (sharing !== current.sharedExpense) updated.sharedExpense = sharing;
       if (provider !== providerName(current)) updated.provider = provider;
       const scheduleMode = read('quick-schedule');
       let schedule;
-      if (isFlow && ['quick-schedule', 'quick-schedule-start', 'quick-schedule-interval']
+      if (draft && ['quick-schedule', 'quick-schedule-start', 'quick-schedule-interval']
         .every((key) => fields[key] === draft[key])) {
         schedule = current.schedule;
       } else if (isFlow && scheduleMode === 'annual' && !current.schedule?.startDate && !fields['quick-schedule-start']) {

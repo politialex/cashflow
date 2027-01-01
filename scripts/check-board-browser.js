@@ -1,6 +1,6 @@
 import { checkFeedbackEntry } from './check-feedback-entry.js';
 import { checkConnectionMotion } from './check-connection-motion.js';
-import { checkCompactFlows } from './check-compact-flows.js';
+import { checkCompactFlows, checkGrossFlows } from './check-compact-flows.js';
 import { checkEdgeThirds } from './check-edge-thirds.js';
 import { readFile } from 'node:fs/promises';
 import { checkFlowUI } from './check-flow-ui.js';
@@ -28,6 +28,7 @@ try {
   await checkFeedbackEntry(browser, 'http://127.0.0.1:' + port);
   await checkConnectionMotion(browser, 'http://127.0.0.1:' + port);
   await checkCompactFlows(browser, 'http://127.0.0.1:' + port);
+  await checkGrossFlows(browser, 'http://127.0.0.1:' + port);
   await checkEdgeThirds(browser, 'http://127.0.0.1:' + port);
   await checkTabConflict(browser, 'http://127.0.0.1:' + port);
   await checkParallelTransfers(browser, 'http://127.0.0.1:' + port);

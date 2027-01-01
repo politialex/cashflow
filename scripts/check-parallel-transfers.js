@@ -144,7 +144,6 @@ export async function checkParallelTransfers(browser, url) {
     await privateLink.press('Enter');
     await amount.waitFor({ state: 'hidden' });
     await page.locator('#close-quick-editor').press('Enter');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const beforeZero = await transfers();
     await page.evaluate(() => {
       const root = globalThis.document.querySelector('#root');
@@ -156,6 +155,8 @@ export async function checkParallelTransfers(browser, url) {
       });
       observer.observe(root, { subtree: true, childList: true });
     });
+    // Resuming motion must not replay the preceding private transfer.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.locator('#add-transfer').press('Enter');
     await origin.press('Enter');
     await destination.press('Enter');

@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { createBoardBackup } from '../public/board-storage.js';
+import { makeNode } from '../src/board-geometry.js';
 import assert from 'node:assert/strict';
 
 export async function checkCompactFlows(browser, url) {
@@ -107,6 +110,68 @@ export async function checkCompactFlows(browser, url) {
     await press('#quick-name');
     assert.match(await page.locator('.board-node[data-type="source"] .node-balance').textContent(), /€\/m/);
     console.log('Chromium: compact flows, annual 960, simulation start, privacy, backup and one-off.');
+  } finally {
+    await page.close();
+  }
+}
+
+export async function checkGrossFlows(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(8000);
+  try {
+    await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'));
+    await page.goto(url);
+    const press = (selector) => page.locator(selector).press('Enter');
+    const current = () => page.evaluate(() => globalThis.__cashflowStore.getSnapshot().board);
+    const selectScenario = async (name) => {
+      const tab = page.getByRole('tab', { name, exact: true });
+      await tab.click();
+      await tab.and(page.locator('[aria-selected="true"]')).waitFor();
+    };
+    await selectScenario('Demo');
+    const untouched = await current();
+    assert.ok(untouched.nodes.length);
+    await selectScenario('Scenario principale');
+    const account = { ...makeNode('deposit', 3400, 2200), openingCents: 20000, annualRate: 12,
+      monthlyInCents: 3000, monthlyOutCents: 1000, provider: 'Demo' };
+    const board = { nodes: [makeNode('bank', 3000, 2200), account], transfers: [] };
+    await press('#open-backup');
+    await page.locator('#backup-file').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(createBoardBackup(board))) });
+    await page.getByText('Backup valido.', { exact: true }).waitFor();
+    await press('#restore-backup');
+    await page.locator('#backup').waitFor({ state: 'hidden' });
+    const card = '#node-' + account.id;
+    await page.locator(card).waitFor();
+    const edit = async (selector, value) => {
+      await page.locator(card).dblclick();
+      await page.locator(selector).fill(value);
+      await press(selector);
+      await page.locator('#quick-editor').waitFor({ state: 'hidden' });
+    };
+    await press('#toggle-privacy');
+    await edit('#quick-name', 'Riserva');
+    assert.equal(await page.locator(card + ' .node-balance').textContent(), '••••');
+    await press('#toggle-privacy');
+    await press('#open-backup');
+    const download = page.waitForEvent('download');
+    await press('#export-backup');
+    const saved = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+    assert.deepEqual(saved.board.nodes[1], { ...account, name: 'Riserva' });
+    await press('#open-table');
+    await page.locator('#projection-month').selectOption('1');
+    const cells = page.locator('#projection-rows tr').filter({ hasText: 'Riserva' }).locator('td');
+    assert.deepEqual((await cells.allTextContents()).map(text => text.replace(/[^0-9,]/g, '')),
+      ['200,00', '30,00', '10,00', '2,09', '222,09']);
+    await press('#close-simulation');
+    for (const [amount, incoming, outgoing] of [['+15', 1500, 0], ['-15', 0, 1500], ['0', 0, 0]]) {
+      await edit('#quick-flow', amount);
+      const node = (await current()).nodes[1];
+      assert.deepEqual([node.monthlyInCents, node.monthlyOutCents], [incoming, outgoing]);
+    }
+    await selectScenario('Demo');
+    assert.deepEqual(await current(), untouched);
+    console.log('Chromium: gross flows, private rename, backup, simulation, signed edits and scenario isolation.');
   } finally {
     await page.close();
   }

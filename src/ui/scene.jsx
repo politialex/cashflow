@@ -119,7 +119,7 @@ function EdgeShape({ edge, intro, privacy, amountRef, bindEdge, onEdgeKeyDown, o
   const enter = useRef(Boolean(edge.entering)).current;
   const feedback = edge.feedback;
   const entryDelay = useRef(intro).current;
-  const reduced = prefersReducedMotion();
+  const reduced = feedback?.reduced || prefersReducedMotion();
   const groupProps = {
     id: 'edge-' + edge.id,
     className: 'edge-group' + (edge.moving ? ' is-moving' : '') + (edge.selected ? ' is-selected' : '') + (edge.linked ? ' is-linked' : ''),
