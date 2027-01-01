@@ -1,27 +1,10 @@
 import { pointOnEdge } from './check-edge-thirds.js';
 import assert from 'node:assert/strict';
 
-import { createHash } from 'node:crypto';
-
 export async function checkParallelTransfers(browser, url) {
-  const main = Buffer.from(await (await fetch('https://politialex.github.io/cashflow/public/cashflow.js')).arrayBuffer());
-  assert.equal(createHash('sha256').update(main).digest('hex'), 'daeec491b7b3d04fc0e48fb789eec64a942b71f10dc6bbdad79ec885cf943406');
-  const errors = [];
-  for (const bundle of [main, null]) {
-    for (let i = 0; i < 5; i++) {
-      console.log(bundle ? 'main 3b5b420' : 'PR 73b0c19', i);
-      try { await probe(browser, url, bundle); }
-      catch (error) { console.error(error); errors.push(error); break; }
-    }
-  }
-  if (errors.length) throw errors[0];
-}
-
-async function probe(browser, url, bundle) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(7500);
   try {
-    if (bundle) await page.route('**/public/cashflow.js*', route => route.fulfill({ contentType: 'application/javascript', body: bundle }));
     await page.goto(url);
     const demo = page.getByRole('tab', { name: 'Demo', exact: true });
     await demo.click();
@@ -161,22 +144,19 @@ async function probe(browser, url, bundle) {
     await privateLink.press('Enter');
     await amount.waitFor({ state: 'hidden' });
     await page.locator('#close-quick-editor').press('Enter');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const beforeZero = await transfers();
     await page.evaluate(() => {
       const root = globalThis.document.querySelector('#root');
-      globalThis.zeroTransferPulses = 0; globalThis.pulseIds = [];
+      globalThis.zeroTransferPulses = 0;
       const observer = new globalThis.MutationObserver((changes) => {
         for (const change of changes) for (const node of change.addedNodes) {
-          if (node.matches?.('.flow-pulse, .is-flow-arrival') || node.querySelector?.('.flow-pulse, .is-flow-arrival')) {
-            globalThis.zeroTransferPulses++;
-            const edge = node.closest?.('.edge-group');
-            globalThis.pulseIds.push([edge?.id, edge?.hasAttribute('data-flow-confirmed')]);
-          }
+          if (node.matches?.('.flow-pulse, .is-flow-arrival') || node.querySelector?.('.flow-pulse, .is-flow-arrival')) globalThis.zeroTransferPulses++;
         }
       });
       observer.observe(root, { subtree: true, childList: true });
     });
+    // Resuming motion must not replay the preceding private transfer.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.locator('#add-transfer').press('Enter');
     await origin.press('Enter');
     await destination.press('Enter');
@@ -187,7 +167,6 @@ async function probe(browser, url, bundle) {
     await amount.press('Enter');
     const zeroLink = page.getByRole('button', { name: /^Collegamento a zero: Conto principale verso Conto deposito / });
     await zeroLink.waitFor();
-    console.log('private, zero, observed IDs and reduced flag', await privateLink.getAttribute('id'), await zeroLink.getAttribute('id'), await page.evaluate(() => globalThis.pulseIds));
     assert.equal(await page.evaluate(() => globalThis.zeroTransferPulses), 0);
     assert.equal(await privacy.getAttribute('aria-pressed'), 'true');
     assert.equal((await transfers()).length, beforeZero.length + 1);
